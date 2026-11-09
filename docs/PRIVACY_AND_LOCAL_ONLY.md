@@ -42,7 +42,7 @@ Masking is minimization, not anonymization. Names inside subjects or bodies, add
 
 SQLite stores account-scoped source mail, ingestion cursors, predictions, feedback, processing attempts, notification state, semantic-index reconciliation, source-labelled analysis, Action Center rows, reminders, token-usage events, intelligence-backfill state, and worker/account runtime state. With the October features it also keeps security signals, scam reports, ledger entries (amounts, merchants, evidence quotes), Ask questions with their answers and step traces, a cache of sent-mail headers and previews, follow-up drafts with a learned style profile, and daily briefs with their traces. Traces record tool names, counts and timings, never email text.
 
-Token events contain provider/operation/outcome categories and non-negative counts when available. They do not contain prompts, email text, action text, or provider responses. Provider-billed and locally processed tokens are reported separately and are not interchangeable cost figures.
+Token events contain provider/operation/outcome categories and non-negative counts when available. They do not contain prompts, email text, action text, or provider responses. Only Gemini and Groq usage is recorded; local processing records no token events.
 
 Embedded Chroma stores:
 

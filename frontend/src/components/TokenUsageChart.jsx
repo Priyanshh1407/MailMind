@@ -31,14 +31,12 @@ export function TokenUsageChart({ daily }) {
       <summary>View daily token values</summary>
       <div className='table-scroll'>
         <table>
-          <thead><tr><th>Date</th><th>Input</th><th>Output</th><th>Total</th><th>Cloud billed</th><th>Local processed</th></tr></thead>
+          <thead><tr><th>Date</th><th>Input</th><th>Output</th><th>Total</th></tr></thead>
           <tbody>{daily.map(row => <tr key={row.date}>
             <th scope='row'>{row.date}</th>
             <td>{formatCount(row.input_tokens)}</td>
             <td>{formatCount(row.output_tokens)}</td>
             <td>{formatCount(row.total_tokens)}</td>
-            <td>{formatCount(row.provider_billed_tokens)}</td>
-            <td>{formatCount(row.local_processed_tokens)}</td>
           </tr>)}</tbody>
         </table>
       </div>

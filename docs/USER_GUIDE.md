@@ -51,7 +51,7 @@ Below the navbar, one overview of eight cards in the same design covers the whol
 - **Feedback** separates confirmations and corrections.
 - **Average classification** uses measured samples, shown in seconds with one decimal, rounded up; it does not invent a value when none exist.
 - **Open actions**, **Due soon** (next 7 days) and **Overdue** summarise the Action Center.
-- **Tokens today** counts cloud and local token usage since midnight.
+- **Tokens today** counts the tokens sent to Gemini and Groq since midnight: the usage their free-tier limits count. The local models run on your computer for free and are not counted.
 - **Risky emails** (with scam checks on) counts high-risk emails you have not marked as checked.
 - **Spent this month** (with the Money tab on) totals this month's receipts; amounts never leave your computer.
 
@@ -97,7 +97,7 @@ Automatic dashboard reminders require explicit configuration. Telegram action re
 
 ### Usage
 
-Usage shows day, week, and month token totals with a daily bar chart, an accessible data table, and ranked per-provider and per-operation breakdowns with share bars. Rows whose events have no reported token count read **Not measured** rather than zero. Provider-billed tokens and locally processed tokens are separate. Counts can be provider-reported, tokenizer-counted, estimated, or unavailable; they are usage measurements, not prices.
+Usage shows day, week, and month token totals with a daily bar chart, an accessible data table, and ranked per-provider and per-operation breakdowns with share bars. Rows whose events have no reported token count read **Not measured** rather than zero. The tiles show input, output and total tokens and the number of AI requests (free tiers limit both). Only Gemini and Groq usage is shown. Counts are reported by the providers, or unavailable; they are usage measurements, not prices.
 
 ### Scam check
 

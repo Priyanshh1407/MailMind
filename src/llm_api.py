@@ -152,7 +152,11 @@ OUTPUT_SCHEMA = {
     'additionalProperties': False,
 }
 MAX_PRECEDENTS = 3
-MAX_PRECEDENT_CHARS = 2000
+# Free-tier limits are counted in tokens. A category is decided by the start of an
+# email, and an example only has to show what kind of email it was, so long
+# texts are cut. (On real mail, 30% of emails and every example ran longer.)
+MAX_PRECEDENT_CHARS = 600
+MAX_CLASSIFICATION_TEXT_CHARS = 2000
 MAX_PROVIDER_OUTPUT_CHARS = 12_000
 
 
@@ -178,7 +182,7 @@ def _model_succeeded(version):
 # used to trigger the next one).
 GROQ_TOKEN_RESERVE = 2500  # about one classification request with its answer
 GROQ_MAX_PAUSE_SECONDS = 6 * 3600
-GROQ_PAUSE_KEY = 'groq:rate-limit'  # kept with the model cooldowns, so one reset clears both
+GROQ_PAUSE_KEY = 'groq:rate-limit:'  # + model; kept with the model cooldowns, so one reset clears both
 _DURATION = re.compile(r'(\d+(?:\.\d+)?)(ms|h|m|s)')
 
 
@@ -196,25 +200,32 @@ def _duration_seconds(value):
     return total if found else None
 
 
-def _groq_available():
+def groq_models(settings):
+    """The Groq models to try in order. Limits are per model, so a second
+    model is a second free allowance."""
+    return (settings.groq_model, *getattr(settings, 'groq_fallback_models', ()))
+
+
+def _groq_available(model):
     with _model_cooldown_lock:
-        return _model_cooldowns.get(GROQ_PAUSE_KEY, 0) <= monotonic()
+        return _model_cooldowns.get(GROQ_PAUSE_KEY + model, 0) <= monotonic()
 
 
-def _pause_groq(seconds):
+def _pause_groq(model, seconds):
     seconds = min(max(seconds, 1.0), GROQ_MAX_PAUSE_SECONDS)
+    key = GROQ_PAUSE_KEY + model
     with _model_cooldown_lock:
-        _model_cooldowns[GROQ_PAUSE_KEY] = max(_model_cooldowns.get(GROQ_PAUSE_KEY, 0), monotonic() + seconds)
+        _model_cooldowns[key] = max(_model_cooldowns.get(key, 0), monotonic() + seconds)
 
 
-def _note_groq_limits(response):
+def _note_groq_limits(response, model):
     """Pause Groq after a 429, or when too little is left for the next request."""
     headers = getattr(response, 'headers', None) or {}
     if getattr(response, 'status_code', None) == 429:
         wait = (_duration_seconds(headers.get('retry-after'))
                 or _duration_seconds(headers.get('x-ratelimit-reset-tokens'))
                 or MODEL_FAILURE_COOLDOWN_SECONDS)
-        _pause_groq(wait)
+        _pause_groq(model, wait)
         return
     try:
         tokens_left = int(headers.get('x-ratelimit-remaining-tokens'))
@@ -225,9 +236,9 @@ def _note_groq_limits(response):
     except (TypeError, ValueError):
         requests_left = None
     if requests_left is not None and requests_left <= 0:
-        _pause_groq(_duration_seconds(headers.get('x-ratelimit-reset-requests')) or MODEL_FAILURE_COOLDOWN_SECONDS)
+        _pause_groq(model, _duration_seconds(headers.get('x-ratelimit-reset-requests')) or MODEL_FAILURE_COOLDOWN_SECONDS)
     elif tokens_left is not None and tokens_left < GROQ_TOKEN_RESERVE:
-        _pause_groq(_duration_seconds(headers.get('x-ratelimit-reset-tokens')) or 1.0)
+        _pause_groq(model, _duration_seconds(headers.get('x-ratelimit-reset-tokens')) or 1.0)
 
 
 def build_classification_payload(sender, subject, body, examples, *, source_timestamp=None):
@@ -250,8 +261,10 @@ def build_classification_payload(sender, subject, body, examples, *, source_time
     # Fewer than three independent examples are too easy to poison and add no context.
     if len(safe) < MAX_PRECEDENTS:
         safe = []
-    email = {'sender': minimized['sender'],
-             'text': provider_email_text(subject, body)}
+    text = provider_email_text(subject, body)
+    if len(text) > MAX_CLASSIFICATION_TEXT_CHARS:
+        text = text[:MAX_CLASSIFICATION_TEXT_CHARS] + '...'
+    email = {'sender': minimized['sender'], 'text': text}
     if source_timestamp is not None:
         received_at = normalize_text(source_timestamp, limit=65)
         try:
@@ -665,54 +678,55 @@ def classify_email(sender, subject, body_snippet, *, account_id=None, collection
             return routes_failed()
         source,version='groq',settings.groq_model
         return result(outcome='UNAVAILABLE',reason='fallback_not_configured')
-    source,version='groq',settings.groq_model
-    if not _groq_available():
-        # Groq asked us to wait; this email retries later without a request.
-        failures.append(Failure('provider_quota',True))
-        return routes_failed()
-    attempted, captured = Event(), []
-    try:
-        import requests
-        timeout=budget.timeout(settings.provider_timeout_seconds)
-        def generate_groq():
-            with guard():
-                attempted.set()
-                response=requests.post(GROQ_URL,
-                    headers={'Authorization':f'Bearer {key}'},timeout=(timeout/2,timeout/2),
-                    json=groq_request_body(version,contents))
-                _note_groq_limits(response)
-                response.raise_for_status()
-                payload=response.json()
-                captured.append(payload)
-                return payload
-        payload=GROQ_CALLS.run(generate_groq,timeout)
-        measurement=groq_usage_measurement(payload)
+    for index,groq_version in enumerate(groq_models(settings)):
+        source,version='groq',groq_version
+        if not _groq_available(version):
+            # Groq asked us to wait for this model; try the next one without a request.
+            failures.append(Failure('provider_quota',True))
+            continue
+        attempted, captured = Event(), []
+        route_key='groq' if index == 0 else f'groq:{index}'
         try:
-            text=payload['choices'][0]['message']['content']
-            category,analysis=parse_provider_analysis(
-                text, source='groq', model_version=version,
-                retrieval_used=bool(precedent_count),
-                source_text=evidence_source,
-            )
-            record_route('groq', 'groq', version, TokenOutcome.SUCCESS.value, measurement)
-            return result(category, analysis=analysis)
-        except (KeyError,IndexError,ValueError,TypeError):
-            record_route('groq', 'groq', version, TokenOutcome.FAILED.value, measurement)
-            log_event('groq_invalid_output')
-            failures.append(Failure('invalid_provider_output',False))
-            return routes_failed()
-    except Exception as error:
-        if attempted.is_set():
-            record_route('groq', 'groq', version, failure_outcome(error),
-                         groq_usage_measurement(captured[0]) if captured
-                         else unavailable_measurement())
-        if isinstance(error, WorkCancelled):
-            raise
-        log_event('groq_failed',error=error)
+            import requests
+            timeout=budget.timeout(settings.provider_timeout_seconds)
+            def generate_groq(version=version):
+                with guard():
+                    attempted.set()
+                    response=requests.post(GROQ_URL,
+                        headers={'Authorization':f'Bearer {key}'},timeout=(timeout/2,timeout/2),
+                        json=groq_request_body(version,contents))
+                    _note_groq_limits(response,version)
+                    response.raise_for_status()
+                    payload=response.json()
+                    captured.append(payload)
+                    return payload
+            payload=GROQ_CALLS.run(generate_groq,timeout)
+            measurement=groq_usage_measurement(payload)
+            try:
+                text=payload['choices'][0]['message']['content']
+                category,analysis=parse_provider_analysis(
+                    text, source='groq', model_version=version,
+                    retrieval_used=bool(precedent_count),
+                    source_text=evidence_source,
+                )
+                record_route(route_key, 'groq', version, TokenOutcome.SUCCESS.value, measurement)
+                return result(category, analysis=analysis)
+            except (KeyError,IndexError,ValueError,TypeError):
+                record_route(route_key, 'groq', version, TokenOutcome.FAILED.value, measurement)
+                log_event('groq_invalid_output')
+                failures.append(Failure('invalid_provider_output',False))
+        except Exception as error:
+            if attempted.is_set():
+                record_route(route_key, 'groq', version, failure_outcome(error),
+                             groq_usage_measurement(captured[0]) if captured
+                             else unavailable_measurement())
+            if isinstance(error, WorkCancelled):
+                raise
+            log_event('groq_failed',error=error)
+            failures.append(provider_failure(error))
         if budget.remaining() < 0.05:
             return result(outcome='ERROR',reason='provider_budget_exhausted')
-        failures.append(provider_failure(error))
-        return routes_failed()
+    return routes_failed()
 
 
 # --- structured answers for the assistant features ------------------------------
@@ -824,56 +838,58 @@ def call_structured(contents, *, system, schema, schema_name, settings, operatio
     key = os.getenv('GROQ_API_KEY')
     if not key or budget.remaining() < 0.05:
         finish()
-    if not _groq_available():
-        failures.append(Failure('provider_quota', True))
-        finish()
-    version = settings.groq_model
-    attempted, captured = Event(), []
-    try:
-        import requests
-        timeout = budget.timeout(settings.provider_timeout_seconds)
-        def generate_groq():
-            with guard():
-                attempted.set()
-                response = requests.post(GROQ_URL, headers={'Authorization': f'Bearer {key}'},
-                                         timeout=(timeout / 2, timeout / 2),
-                                         json=structured_groq_body(version, system, schema, schema_name,
-                                                                   contents, max_output_tokens))
-                _note_groq_limits(response)
-                if response.status_code == 400 and salvage is not None:
-                    # Some Groq models answer a JSON-schema request with a native
-                    # function call, which the API rejects but returns as
-                    # failed_generation. `salvage` may turn it into an answer;
-                    # it is still validated like any other.
-                    try:
-                        failed = response.json()['error']
-                        if failed.get('code') == 'tool_use_failed':
-                            payload = {'choices': [{'message': {'content': json.dumps(
-                                salvage(failed['failed_generation']))}}], 'usage': response.json().get('usage')}
-                            captured.append(payload)
-                            return payload
-                    except (ValueError, KeyError, TypeError, AttributeError):
-                        pass
-                response.raise_for_status()
-                payload = response.json()
-                captured.append(payload)
-                return payload
-        payload = ASSIST_GROQ_CALLS.run(generate_groq, timeout)
-        measurement = groq_usage_measurement(payload)
+    for index, version in enumerate(groq_models(settings)):
+        if not _groq_available(version):
+            failures.append(Failure('provider_quota', True))
+            continue
+        attempted, captured = Event(), []
         try:
-            value = validate(_provider_object(payload['choices'][0]['message']['content'], max_chars=max_chars))
-            record(f'{record_key}:groq', 'groq', version, TokenOutcome.SUCCESS.value, measurement)
-            return value, 'groq', version
-        except (KeyError, IndexError, ValueError, TypeError):
-            record(f'{record_key}:groq', 'groq', version, TokenOutcome.FAILED.value, measurement)
-            log_event('assist_invalid_output')
-            failures.append(Failure('invalid_provider_output', False))
-    except Exception as error:
-        if attempted.is_set():
-            record(f'{record_key}:groq', 'groq', version, failure_outcome(error),
-                   groq_usage_measurement(captured[0]) if captured else unavailable_measurement())
-        if isinstance(error, WorkCancelled):
-            raise
-        log_event('assist_provider_failed', error=error)
-        failures.append(provider_failure(error))
+            import requests
+            timeout = budget.timeout(settings.provider_timeout_seconds)
+            def generate_groq(version=version):  # bound now: a late answer must pause its own model
+                with guard():
+                    attempted.set()
+                    response = requests.post(GROQ_URL, headers={'Authorization': f'Bearer {key}'},
+                                             timeout=(timeout / 2, timeout / 2),
+                                             json=structured_groq_body(version, system, schema, schema_name,
+                                                                       contents, max_output_tokens))
+                    _note_groq_limits(response, version)
+                    if response.status_code == 400 and salvage is not None:
+                        # Some Groq models answer a JSON-schema request with a native
+                        # function call, which the API rejects but returns as
+                        # failed_generation. `salvage` may turn it into an answer;
+                        # it is still validated like any other.
+                        try:
+                            failed = response.json()['error']
+                            if failed.get('code') == 'tool_use_failed':
+                                payload = {'choices': [{'message': {'content': json.dumps(
+                                    salvage(failed['failed_generation']))}}], 'usage': response.json().get('usage')}
+                                captured.append(payload)
+                                return payload
+                        except (ValueError, KeyError, TypeError, AttributeError):
+                            pass
+                    response.raise_for_status()
+                    payload = response.json()
+                    captured.append(payload)
+                    return payload
+            payload = ASSIST_GROQ_CALLS.run(generate_groq, timeout)
+            measurement = groq_usage_measurement(payload)
+            try:
+                value = validate(_provider_object(payload['choices'][0]['message']['content'], max_chars=max_chars))
+                record(f'{record_key}:groq' + (f':{index}' if index else ''), 'groq', version, TokenOutcome.SUCCESS.value, measurement)
+                return value, 'groq', version
+            except (KeyError, IndexError, ValueError, TypeError):
+                record(f'{record_key}:groq' + (f':{index}' if index else ''), 'groq', version, TokenOutcome.FAILED.value, measurement)
+                log_event('assist_invalid_output')
+                failures.append(Failure('invalid_provider_output', False))
+        except Exception as error:
+            if attempted.is_set():
+                record(f'{record_key}:groq' + (f':{index}' if index else ''), 'groq', version, failure_outcome(error),
+                       groq_usage_measurement(captured[0]) if captured else unavailable_measurement())
+            if isinstance(error, WorkCancelled):
+                raise
+            log_event('assist_provider_failed', error=error)
+            failures.append(provider_failure(error))
+        if budget.remaining() < 0.05:
+            break
     finish()

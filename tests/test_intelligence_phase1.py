@@ -367,10 +367,11 @@ class IntelligencePhaseOneTests(unittest.TestCase):
         )
         self.assertEqual((result["start_at"], result["end_at"]),
                          ("2026-09-27T18:30:00.000000Z", "2026-09-28T18:30:00.000000Z"))
-        self.assertEqual(result["totals"]["event_count"], 3)
+        # Only cloud events count: the local one (7 tokens) is ignored.
+        self.assertEqual(result["totals"]["event_count"], 2)
         self.assertEqual(result["totals"]["unknown_events"], 1)
         self.assertEqual(result["provider_billed_tokens"], 15)
-        self.assertEqual(result["local_processed_tokens"], 7)
+        self.assertNotIn("local_processed_tokens", result)
         week = aggregate_token_usage(
             A, window="week", timezone_name="Asia/Kolkata", now=now,
             db_path=self.path,

@@ -224,16 +224,17 @@ class GroqRateLimitTests(ProviderFailoverRegressionTests):
         result, _called = self.classify(self.raises(503), fallback=self.raises(503), groq=self.groq_answer_with(
             answer, {'x-ratelimit-remaining-tokens': '6000', 'x-ratelimit-reset-tokens': '7.5s'}))
         self.assertEqual(result.category, 'UPDATES')
-        self.assertTrue(llm_api._groq_available())
+        model = self.settings.groq_model
+        self.assertTrue(llm_api._groq_available(model))
         self.classify(self.raises(503), fallback=self.raises(503), groq=self.groq_answer_with(
             answer, {'x-ratelimit-remaining-tokens': '900', 'x-ratelimit-reset-tokens': '7.5s'}))
-        self.assertFalse(llm_api._groq_available())
+        self.assertFalse(llm_api._groq_available(model))
         later = llm_api.monotonic() + 8
         with patch.object(llm_api, 'monotonic', lambda: later):
-            self.assertTrue(llm_api._groq_available())
+            self.assertTrue(llm_api._groq_available(model))
 
     def test_the_assistant_features_share_the_same_pause(self):
-        llm_api._pause_groq(30)
+        llm_api._pause_groq(self.settings.groq_model, 30)
         with patch.object(llm_api, 'get_client', side_effect=RuntimeError('no gemini')), \
                 patch.dict(llm_api.os.environ, {'GROQ_API_KEY': 'synthetic'}, clear=False), \
                 patch('requests.post') as post:
@@ -242,6 +243,27 @@ class GroqRateLimitTests(ProviderFailoverRegressionTests):
                                         settings=self.settings, operation='inbox_question', validate=lambda value: value)
         post.assert_not_called()
         self.assertEqual((raised.exception.code, raised.exception.retryable), ('provider_quota', True))
+
+    def test_a_second_groq_model_takes_over_while_the_first_is_paused(self):
+        # Limits are per model: a paused first model is skipped without a
+        # request, and the next one answers.
+        from dataclasses import replace as replace_settings
+        self.settings = replace_settings(self.settings, groq_fallback_models=('openai/gpt-oss-120b',))
+        llm_api._pause_groq(self.settings.groq_model, 30)
+        sent = []
+
+        def groq_post(*args, **kwargs):
+            sent.append(kwargs['json']['model'])
+            return self.groq_answer(json.dumps(enriched_output('UPDATES')))()
+        client = Mock()
+        client.models.generate_content.side_effect = ProviderError(503)
+        with patch.object(llm_api, 'get_client', return_value=client), \
+                patch.object(llm_api.vector_db, 'search_similar_emails', return_value=[]), \
+                patch.dict(llm_api.os.environ, {'GROQ_API_KEY': 'synthetic'}, clear=False), \
+                patch('requests.post', side_effect=groq_post):
+            result = llm_api.classify_email('s@example.test', 'Digest', 'Weekly news.', settings=self.settings)
+        self.assertEqual(sent, ['openai/gpt-oss-120b'])
+        self.assertEqual((result.outcome, result.model_version), ('CLASSIFIED', 'openai/gpt-oss-120b'))
 
     def test_groq_durations(self):
         self.assertEqual([llm_api._duration_seconds(value) for value in ('585ms', '7.66s', '2h9m36s', '12', None)],
@@ -313,9 +335,9 @@ class ReanalyzeAuthorityRegressionTests(Phase4Base):
         self.assertEqual((latest['local']['source'], latest['local']['category']),
                          ('local', 'SPAM'))
         with connection(self.settings.db_path) as conn:
-            operations = {row[0] for row in conn.execute(
-                'SELECT operation FROM token_usage_events')}
-        self.assertIn('local_shadow', operations)
+            providers = {row[0] for row in conn.execute(
+                'SELECT provider FROM token_usage_events')}
+        self.assertEqual(providers, {'gemini'})  # the free local shadow is not counted
 
     def test_reanalyze_keeps_cloud_authority_and_extracts_actions(self):
         client = Mock()

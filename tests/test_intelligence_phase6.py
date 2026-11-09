@@ -112,7 +112,7 @@ class IntelligencePhaseSixTests(unittest.TestCase):
         self.assertEqual(result['overdue'], 1)
         self.assertEqual(result['due_soon'], 1)
 
-    def test_daily_token_series_uses_local_day_and_separates_cloud_from_local(self):
+    def test_daily_token_series_uses_local_day_and_counts_only_cloud(self):
         self.seed_email(A, 'token-owner')
         events = (
             ('before', 'gemini', '2026-09-27T18:29:59Z', 100),
@@ -143,10 +143,10 @@ class IntelligencePhaseSixTests(unittest.TestCase):
         self.assertEqual(len(result['daily']), 1)
         day = result['daily'][0]
         self.assertEqual(day['date'], '2026-09-28')
-        self.assertEqual(day['event_count'], 2)
-        self.assertEqual(day['total_tokens'], 18)
+        self.assertEqual(day['event_count'], 1)  # the local event is not counted
+        self.assertEqual(day['total_tokens'], 15)
         self.assertEqual(day['provider_billed_tokens'], 15)
-        self.assertEqual(day['local_processed_tokens'], 3)
+        self.assertNotIn('local_processed_tokens', day)
 
     def test_source_email_requires_connection_and_never_crosses_accounts(self):
         private_text = 'PRIVATE_OTHER_ACCOUNT_CONTENT_6B2D'

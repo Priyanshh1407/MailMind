@@ -135,7 +135,7 @@ function emptyTokenSummary(session, window) {
   return {
     account_id: session.email, generation: session.generation, window, timezone: null, start_at: null, end_at: null,
     totals: { event_count: 0, input_tokens: 0, output_tokens: 0, total_tokens: 0, unknown_events: 0 },
-    provider_billed_tokens: 0, local_processed_tokens: 0, providers: [],
+    provider_billed_tokens: 0, providers: [],
     operations: [], count_methods: [], outcomes: [], daily: [],
   };
 }

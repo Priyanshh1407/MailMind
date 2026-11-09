@@ -252,14 +252,15 @@ test('Phase 6 usage renders Recharts, window controls, breakdowns and accessible
   await setup(page);
   await page.getByRole('tab',{name:'Usage'}).click();
   await expect(page.locator('.recharts-responsive-container')).toBeVisible();
-  await expect(page.locator('.usage-metric').filter({hasText:'Cloud billed'})).toBeVisible();
-  await expect(page.locator('.usage-metric').filter({hasText:'Local processed'})).toBeVisible();
-  await expect(page.getByText('Token counts are operational usage, not a cost estimate.')).toBeVisible();
+  await expect(page.locator('.usage-metric').filter({hasText:'AI requests'})).toBeVisible();
+  // Only cloud usage counts toward the free-tier limits; local models are not shown.
+  await expect(page.locator('.usage-metric').filter({hasText:'Local processed'})).toHaveCount(0);
+  await expect(page.getByText('Tokens sent to Gemini and Groq', {exact:false})).toBeVisible();
   await page.getByRole('button',{name:'Month'}).click();
   await expect(page.getByRole('button',{name:'Month'})).toHaveAttribute('aria-pressed','true');
   await page.getByText('View daily token values').click();
-  await expect(page.getByRole('columnheader',{name:'Cloud billed'})).toBeVisible();
-  await expect(page.getByRole('cell',{name:'130'})).toBeVisible();
+  await expect(page.getByRole('columnheader',{name:'Local processed'})).toHaveCount(0);
+  await expect(page.getByRole('cell',{name:'150'})).toBeVisible();
 });
 test('Phase 6 section failures stay local and preserve the inbox',async({page})=>{
   const state=await setup(page);
@@ -515,7 +516,7 @@ test('animations settle on exact values: counters, share bars, tab pill and pane
   await page.getByRole('tab',{name:'Usage'}).click();
   const panel=page.locator('#panel-usage');
   await expect(panel).toHaveCSS('opacity','1');
-  await expect(page.locator('.usage-metric').filter({hasText:'Cloud billed'}).locator('strong')).toHaveText('130');
+  await expect(page.locator('.usage-metric').filter({hasText:'Total'}).locator('strong')).toHaveText('150');
   await expect(page.locator('.usage-metric').filter({hasText:'Input'}).locator('strong')).toHaveText('120');
   const bar=page.locator('.breakdown-bar').first();
   await expect(bar).toHaveCSS('transform','none');
@@ -537,7 +538,7 @@ test('reduced motion skips the power-on sequence',async({page})=>{
 test('reduced motion shows final numbers and bars immediately',async({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'});await setup(page);
   await page.getByRole('tab',{name:'Usage'}).click();
-  await expect(page.locator('.usage-metric').filter({hasText:'Cloud billed'}).locator('strong')).toHaveText('130',{timeout:500});
+  await expect(page.locator('.usage-metric').filter({hasText:'Total'}).locator('strong')).toHaveText('150',{timeout:500});
   await expect(page.locator('.breakdown-bar').first()).toHaveCSS('transform','none',{timeout:500});
 });
 test('reduced motion disables hover movement and transitions',async({page})=>{

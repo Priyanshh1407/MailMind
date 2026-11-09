@@ -262,7 +262,7 @@ Validated provider output can add a bounded explanation and action candidates to
 - `_parse_due_at` backs this up in code: a deadline with no offset is local, and an exact-time deadline marked UTC is treated as local unless the email itself mentions UTC/GMT or a +00:00 offset. A zone the email states (e.g. EDT) is kept, and a bare date can't claim to be an exact time.
 - Before this fix the model saw the received time in UTC and returned "5 pm" as 17:00Z, which the browser showed as 22:30 in India. The 14 affected stored deadlines were repaired once (backup first, fingerprints recomputed, one pending reminder shifted).
 
-Token events contain counts and operational metadata, never email text or provider responses. Provider-billed and locally processed totals stay separate. Day, week, and month aggregation uses configured local-calendar boundaries.
+Token events contain counts and operational metadata, never email text or provider responses. Only Gemini and Groq usage is recorded and aggregated: it is what the free-tier limits count, while the local classifier and embedding model run on this computer for free (older local rows are ignored). Day, week, and month aggregation uses configured local-calendar boundaries.
 
 ## Classification model
 
@@ -289,6 +289,8 @@ Failover classifies each failure by what it proves (every case is tested in [the
 - rejected Gemini key (401/403): skip the other Gemini models, go to Groq;
 - invalid answer: try the next route without a cooldown;
 - Groq rate limit (429, or an answer whose `x-ratelimit-remaining-*` headers leave too little for the next request): pause Groq for its `retry-after` or reset time and skip it without a request until then. Classification and the assistant features share this pause, because they share one key and one per-minute limit.
+
+Groq models are tried in order (`MAILMIND_GROQ_MODEL`, then up to two `MAILMIND_GROQ_FALLBACK_MODELS`); each has its own allowance and its own pause. To keep requests small, the email text in a classification request is capped at 2,000 characters and each past example at 600.
 
 An email fails only after every route is tried. It stays retryable if any route failed temporarily; otherwise it goes to Needs Review. Gemini 3+ models are sent `thinking_level: low`; older models, which reject it, are not.
 

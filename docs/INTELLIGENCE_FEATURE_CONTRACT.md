@@ -174,9 +174,10 @@ are:
 - `follow_up_draft` (Follow-ups); and
 - `daily_brief` (the brief).
 
-Gemini and Groq are provider-billed cloud usage. Local classifier and embedding
-tokens are locally processed usage. These groups are returned and displayed
-separately; they are never combined into a monetary estimate.
+Only Gemini and Groq usage is recorded and reported: it is what the providers'
+free-tier limits count. The local classifier and embedding model run on this
+computer for free and record no events (rows from before this change are
+ignored by aggregation). Token counts are never turned into a monetary estimate.
 
 Count methods are `provider_reported`, `tokenizer_counted`, `estimated`, and
 `unavailable`. Outcomes are `success`, `failed`, `timeout`, and `cancelled`.

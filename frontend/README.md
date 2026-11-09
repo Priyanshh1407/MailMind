@@ -98,7 +98,7 @@ section-local, while a session/account mismatch cancels the complete snapshot.
 | <code>ConnectivityBanner</code> | Gmail-style system alerts, one at a time: crash-loop warning with a shutdown countdown, offline, service restarting, "Can't reach Gmail" with a retry countdown, "AI free-tier limit reached" or "AI providers are overloaded" with the emails waiting, the next try and **Retry all now**, then "back online" / "running again" / "AI is sorting mail again". Service alerts come from the supervisor status file via <code>useSupervisorStatus</code>, so they work while the API is down |
 | <code>ActionCenter</code> | Status filters, a type filter built from the account's type counts, lifecycle controls, snoozing, and source navigation. Cards show no confidence row; tasks the AI was unsure about get a "Double-check this" badge (<code>needsDoubleCheck</code>) |
 | <code>ClassificationExplanation</code> | Rendered inside each email card: validated rationale, signals with quoted evidence, source, and model |
-| <code>TokenUsagePanel</code> | Daily bar chart (Recharts, loaded on first visit), cloud/local split, and ranked provider/operation share bars |
+| <code>TokenUsagePanel</code> | Gemini and Groq usage only: input, output, total and AI requests, a daily bar chart (Recharts, loaded on first visit) and ranked provider/operation share bars |
 | <code>ui/AnimatedCount</code> | Counts a number from its previous value to the new one; shows the final value at once under reduced motion |
 
 ## Search behavior

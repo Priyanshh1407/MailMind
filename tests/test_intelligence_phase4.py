@@ -456,8 +456,8 @@ class Phase4ApiTests(Phase4Base):
 
         def reanalyze(*args, **kwargs):
             kwargs["usage_recorder"].record(
-                "synthetic-provider",provider="local",
-                model_version="synthetic-local",
+                "synthetic-provider",provider="gemini",
+                model_version="synthetic-gemini",
                 operation=kwargs["usage_operation"],outcome="success",
                 measurement=tokenizer_usage_measurement(7))
             return prediction

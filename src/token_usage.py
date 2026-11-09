@@ -207,7 +207,9 @@ class TokenRecorder:
 
     def record(self, attempt, *, provider, model_version, operation, outcome,
                measurement=None):
-        if not self.enabled:
+        # Only cloud usage is tracked: it is what the free-tier limits count.
+        # The local classifier and embedding model run on this computer for free.
+        if not self.enabled or provider in LOCAL_PROCESSED_TOKEN_PROVIDERS:
             return None
         measurement = measurement or unavailable_measurement()
         request_id = usage_request_prefix(
@@ -404,6 +406,10 @@ def usage_window(window, *, timezone_name=DEFAULT_TIMEZONE, now=None):
     return utc_timestamp(start), utc_timestamp(end)
 
 
+# Usage figures are cloud only (older local rows are ignored).
+_CLOUD_ONLY = "provider IN (" + ",".join(f"'{name}'" for name in sorted(CLOUD_BILLED_TOKEN_PROVIDERS)) + ")"
+
+
 def _breakdown(conn, account_id, start, end, column):
     allowed = {"provider", "operation", "count_method", "outcome"}
     if column not in allowed:
@@ -413,7 +419,7 @@ def _breakdown(conn, account_id, start, end, column):
         COALESCE(SUM(output_tokens),0) AS output_tokens,
         COALESCE(SUM(total_tokens),0) AS total_tokens,
         SUM(total_tokens IS NULL) AS unknown_events
-        FROM token_usage_events WHERE account_id=? AND created_at>=? AND created_at<?
+        FROM token_usage_events WHERE account_id=? AND created_at>=? AND created_at<? AND {_CLOUD_ONLY}
         GROUP BY {column} ORDER BY {column}""", (account_id, start, end)).fetchall()
     return [dict(row) for row in rows]
 
@@ -434,12 +440,9 @@ def _daily_trend(conn, account_id, start, end, timezone_name):
             COALESCE(SUM(output_tokens),0) AS output_tokens,
             COALESCE(SUM(total_tokens),0) AS total_tokens,
             COALESCE(SUM(total_tokens IS NULL),0) AS unknown_events,
-            COALESCE(SUM(CASE WHEN provider IN ('gemini','groq')
-                THEN total_tokens ELSE 0 END),0) AS provider_billed_tokens,
-            COALESCE(SUM(CASE WHEN provider IN ('local','embedding')
-                THEN total_tokens ELSE 0 END),0) AS local_processed_tokens
+            COALESCE(SUM(total_tokens),0) AS provider_billed_tokens
             FROM token_usage_events
-            WHERE account_id=? AND created_at>=? AND created_at<?''',
+            WHERE account_id=? AND created_at>=? AND created_at<? AND ''' + _CLOUD_ONLY,
             (account_id, day_start, day_end),
         ).fetchone())
         rows.append({
@@ -462,7 +465,7 @@ def aggregate_token_usage(account_id, *, window="day",
             COALESCE(SUM(output_tokens),0) AS output_tokens,
             COALESCE(SUM(total_tokens),0) AS total_tokens,
             SUM(total_tokens IS NULL) AS unknown_events
-            FROM token_usage_events WHERE account_id=? AND created_at>=? AND created_at<?""",
+            FROM token_usage_events WHERE account_id=? AND created_at>=? AND created_at<? AND """ + _CLOUD_ONLY,
             (account_id, start, end)).fetchone())
         providers = _breakdown(conn, account_id, start, end, "provider")
         provider_totals = {row["key"]: row["total_tokens"] for row in providers}
@@ -475,9 +478,6 @@ def aggregate_token_usage(account_id, *, window="day",
             "totals": total,
             "provider_billed_tokens": sum(
                 provider_totals.get(key, 0) for key in CLOUD_BILLED_TOKEN_PROVIDERS
-            ),
-            "local_processed_tokens": sum(
-                provider_totals.get(key, 0) for key in LOCAL_PROCESSED_TOKEN_PROVIDERS
             ),
             "providers": providers,
             "operations": _breakdown(conn, account_id, start, end, "operation"),

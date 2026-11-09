@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { m } from 'motion/react';
-import { BarChart3, Cloud, Cpu, Info, MoveDown, MoveUp } from 'lucide-react';
+import { BarChart3, Cloud, Info, MoveDown, MoveUp, Send } from 'lucide-react';
 import { formatCount } from '../dashboard';
 import { countLabel, hasEstimatedUsage, operationLabel, sourceLabel } from '../intelligence';
 import { Surface, SectionTitle } from './ui/Surface';
@@ -64,10 +64,10 @@ export function TokenUsagePanel({ snapshot, setQuery }) {
       <div className='usage-metrics'>
         <UsageMetric icon={MoveDown} label='Input' value={summary.totals.input_tokens} />
         <UsageMetric icon={MoveUp} label='Output' value={summary.totals.output_tokens} />
-        <UsageMetric icon={Cloud} label='Cloud billed' value={summary.provider_billed_tokens} />
-        <UsageMetric icon={Cpu} label='Local processed' value={summary.local_processed_tokens} />
+        <UsageMetric icon={Cloud} label='Total' value={summary.totals.total_tokens} />
+        <UsageMetric icon={Send} label='AI requests' value={summary.totals.event_count} />
       </div>
-      <p className='usage-note'><Info size={14} />Token counts are operational usage, not a cost estimate. Local processing is shown separately from provider-billed usage.</p>
+      <p className='usage-note'><Info size={14} />Tokens sent to Gemini and Groq, the usage their free-tier limits count. It is not a cost estimate; the local models run on this computer and are not counted.</p>
       <Suspense fallback={<p className='usage-note' role='status'>Loading chart...</p>}>
         <TokenUsageChart daily={summary.daily} />
       </Suspense>

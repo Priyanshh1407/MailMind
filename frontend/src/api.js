@@ -170,7 +170,7 @@ function validDailyTrend(rows) {
       && Date.parse(row.start_at) < Date.parse(row.end_at)
       && keysAreIntegers(row, [
         'event_count', 'input_tokens', 'output_tokens', 'total_tokens',
-        'unknown_events', 'provider_billed_tokens', 'local_processed_tokens',
+        'unknown_events', 'provider_billed_tokens',
       ]));
 }
 
@@ -216,7 +216,7 @@ export function validateResponse(path, method, data) {
   if (valid && method === 'GET' && route === '/actions/summary') valid = identity(data) && integer(data.total) && integer(data.overdue) && integer(data.due_soon) && keysAreIntegers(data.status_counts, ACTION_STATUSES) && keysAreIntegers(data.reminder_counts, REMINDER_STATUSES) && data.total === ACTION_STATUSES.reduce((sum, key) => sum + data.status_counts[key], 0);
   // Only action types the account has; each a known type with an integer count.
   if (valid && method === 'GET' && route === '/actions/summary' && data.type_counts !== undefined) valid = record(data.type_counts) && Object.entries(data.type_counts).every(([key, value]) => ACTION_TYPES.includes(key) && integer(value));
-  if (valid && method === 'GET' && route === '/analytics/tokens') valid = identity(data) && ['day', 'week', 'month'].includes(data.window) && typeof data.timezone === 'string' && timestamp(data.start_at) && timestamp(data.end_at) && Date.parse(data.start_at) < Date.parse(data.end_at) && keysAreIntegers(data.totals, ['event_count', 'input_tokens', 'output_tokens', 'total_tokens', 'unknown_events']) && integer(data.provider_billed_tokens) && integer(data.local_processed_tokens) && validTokenBreakdown(data.providers, TOKEN_PROVIDERS) && validTokenBreakdown(data.operations, TOKEN_OPERATIONS) && validTokenBreakdown(data.count_methods, TOKEN_COUNT_METHODS) && validTokenBreakdown(data.outcomes, TOKEN_OUTCOMES) && validDailyTrend(data.daily);
+  if (valid && method === 'GET' && route === '/analytics/tokens') valid = identity(data) && ['day', 'week', 'month'].includes(data.window) && typeof data.timezone === 'string' && timestamp(data.start_at) && timestamp(data.end_at) && Date.parse(data.start_at) < Date.parse(data.end_at) && keysAreIntegers(data.totals, ['event_count', 'input_tokens', 'output_tokens', 'total_tokens', 'unknown_events']) && integer(data.provider_billed_tokens) && validTokenBreakdown(data.providers, TOKEN_PROVIDERS) && validTokenBreakdown(data.operations, TOKEN_OPERATIONS) && validTokenBreakdown(data.count_methods, TOKEN_COUNT_METHODS) && validTokenBreakdown(data.outcomes, TOKEN_OUTCOMES) && validDailyTrend(data.daily);
   if (valid && method === 'GET' && route === '/status') valid = [data.processing_counts,data.notification_counts].every(counts => Object.values(counts).every(integer)) && data.ingestion_failures.every(row => record(row) && typeof row.email_id === 'string' && typeof row.error_code === 'string' && integer(row.attempt_count) && ['retry','dead'].includes(row.status));
   if (valid && method === 'GET' && route === '/status') valid = record(data.semantic_search_index) && ['pending','indexed','failed'].every(key => integer(data.semantic_search_index[key]));
   if (valid && method === 'GET' && route.endsWith('/history')) valid = data.feedback.every(row => record(row) && integer(row.revision_id) && [null,'IMPORTANT','UPDATES','SPAM'].includes(row.label) && typeof row.created_at === 'string' && ['pending','indexed','failed'].includes(row.indexing_state)) && data.processing.every(row => record(row) && typeof row.stage === 'string' && typeof row.outcome === 'string' && typeof row.created_at === 'string');

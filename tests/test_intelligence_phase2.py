@@ -367,10 +367,7 @@ class IntelligencePhaseTwoTests(unittest.TestCase):
             row for row in self.provider_events("embedding")
             if row["operation"] == TokenOperation.DOCUMENT_EMBEDDING.value
         ]
-        self.assertEqual(len(events), 1)
-        self.assertEqual(events[0]["metadata"]["document_count"], 2)
-        self.assertEqual(events[0]["count_method"], "estimated")
-        self.assertGreater(events[0]["total_tokens"], 0)
+        self.assertEqual(events, [])  # local embedding runs free on this computer; not counted
 
     def test_feedback_document_embedding_is_metered(self):
         manager = AccountManager(self.settings)
@@ -399,12 +396,7 @@ class IntelligencePhaseTwoTests(unittest.TestCase):
             if row["operation"] == TokenOperation.DOCUMENT_EMBEDDING.value
             and row["email_id"] == "feedback-document"
         ]
-        self.assertEqual(len(events), 1)
-        self.assertEqual(
-            (events[0]["count_method"], events[0]["outcome"]),
-            ("estimated", "success"),
-        )
-        self.assertGreater(events[0]["total_tokens"], 0)
+        self.assertEqual(events, [])  # local embedding runs free on this computer; not counted
 
     def api_client(self, *, visible=True, search_collection=None):
         settings = Settings(
@@ -438,12 +430,21 @@ class IntelligencePhaseTwoTests(unittest.TestCase):
             "/predict", json={"subject": "Synthetic", "body": secret}
         )
         self.assertEqual(prediction.status_code, 200)
+        self.assertEqual(self.provider_events("local"), [])  # the free local model is not counted
+        record_token_usage(
+            account_id=A, request_id="own-cloud-event",
+            provider="gemini", model_version="synthetic-gemini",
+            operation="manual_prediction", input_tokens=7,
+            output_tokens=2, total_tokens=9,
+            count_method="provider_reported", outcome="success",
+            db_path=self.settings.db_path,
+        )
         record_token_usage(
             account_id=B, request_id="other-account-event",
-            provider="local", model_version="synthetic-local-v1",
+            provider="gemini", model_version="synthetic-gemini",
             operation="manual_prediction", input_tokens=999,
             output_tokens=0, total_tokens=999,
-            count_method="tokenizer_counted", outcome="success",
+            count_method="provider_reported", outcome="success",
             db_path=self.settings.db_path,
         )
         response = client.get("/analytics/tokens?window=month")
@@ -452,7 +453,8 @@ class IntelligencePhaseTwoTests(unittest.TestCase):
         self.assertEqual(data["account_id"], A)
         self.assertEqual(data["totals"]["event_count"], 1)
         self.assertEqual(data["totals"]["total_tokens"], 9)
-        self.assertEqual(data["local_processed_tokens"], 9)
+        self.assertEqual(data["provider_billed_tokens"], 9)
+        self.assertNotIn("local_processed_tokens", data)
         serialized = json.dumps(data)
         self.assertNotIn(secret, serialized)
         self.assertNotIn("request_id", serialized)
@@ -478,8 +480,7 @@ class IntelligencePhaseTwoTests(unittest.TestCase):
             row for row in self.provider_events("embedding")
             if row["operation"] == TokenOperation.QUERY_EMBEDDING.value
         ]
-        self.assertEqual(len(queries), 1)
-        self.assertEqual(queries[0]["count_method"], "estimated")
+        self.assertEqual(queries, [])  # local embedding runs free on this computer; not counted
 
         hidden_root = tempfile.TemporaryDirectory(
             prefix="mailmind-hidden-token-analytics-"

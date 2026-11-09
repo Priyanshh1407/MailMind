@@ -43,6 +43,8 @@ class Settings:
     max_processing_attempts: int = 3
     gemini_models: tuple = ('gemini-3.8-flash', 'gemini-3.5-flash-lite')
     groq_model: str = 'openai/gpt-oss-20b'
+    # Tried after groq_model; each Groq model has its own free-tier allowance.
+    groq_fallback_models: tuple = ()
     default_timezone: str = DEFAULT_TIMEZONE
     week_start: str = WEEK_START
     action_extraction_enabled: bool = False
@@ -111,6 +113,11 @@ class Settings:
             raise ValueError('MAILMIND_GEMINI_MODELS must contain one to three unique model IDs')
         if not isinstance(self.groq_model, str) or not model_pattern.fullmatch(self.groq_model):
             raise ValueError('Invalid MAILMIND_GROQ_MODEL')
+        if (not isinstance(self.groq_fallback_models, tuple) or len(self.groq_fallback_models) > 2
+                or len(set(self.groq_fallback_models)) != len(self.groq_fallback_models)
+                or self.groq_model in self.groq_fallback_models
+                or any(not isinstance(value, str) or not model_pattern.fullmatch(value) for value in self.groq_fallback_models)):
+            raise ValueError('MAILMIND_GROQ_FALLBACK_MODELS must list up to two other unique model IDs')
 
     @property
     def shadow_active(self):
@@ -152,6 +159,7 @@ class Settings:
             max_processing_attempts=int(os.environ.get('MAILMIND_MAX_PROCESSING_ATTEMPTS',3)),
             gemini_models=tuple(value.strip() for value in os.environ.get('MAILMIND_GEMINI_MODELS','gemini-3.8-flash,gemini-3.5-flash-lite').split(',') if value.strip()),
             groq_model=os.environ.get('MAILMIND_GROQ_MODEL','openai/gpt-oss-20b').strip(),
+            groq_fallback_models=tuple(value.strip() for value in os.environ.get('MAILMIND_GROQ_FALLBACK_MODELS','').split(',') if value.strip()),
             default_timezone=os.environ.get('MAILMIND_DEFAULT_TIMEZONE',DEFAULT_TIMEZONE).strip(),
             week_start=os.environ.get('MAILMIND_WEEK_START',WEEK_START).strip().lower(),
             action_extraction_enabled=_environment_bool('MAILMIND_ACTION_EXTRACTION_ENABLED',False),
