@@ -1927,3 +1927,21 @@ class RetryUntilRecoveredTests(Phase4Base):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class EmbeddingTokenEstimateTests(unittest.TestCase):
+    """TOKENS-01 (found in use, 9 Nov): "Tokens today" counted local embedding
+    tokens over the whole email text, up to 4,535 for one long email, but the
+    embedding model reads at most 256 tokens of each text. 151,372 of the day's
+    268,207 tokens were such estimates."""
+
+    def test_each_text_counts_at_most_what_the_model_reads(self):
+        from src.token_usage import EMBEDDING_MAX_TOKENS, estimate_text_tokens
+        self.assertEqual(EMBEDDING_MAX_TOKENS, 256)
+        short = estimate_text_tokens('Dinner on Saturday?')
+        self.assertEqual((short.total_tokens, short.metadata), (5, {'document_count': 1}))
+        long = estimate_text_tokens('x' * 18_000)  # about 4,500 tokens of text
+        self.assertEqual((long.total_tokens, long.metadata['truncated_documents']), (256, 1))
+        batch = estimate_text_tokens(['x' * 18_000, 'short text', 'y' * 2_000])
+        self.assertEqual(batch.total_tokens, 256 + 3 + 256)
+        self.assertEqual(batch.metadata, {'document_count': 3, 'truncated_documents': 2})

@@ -20,6 +20,9 @@ from .intelligence_contract import (
 
 
 MAX_TOKEN_COUNT = 1_000_000_000
+# The local embedding model (all-MiniLM-L6-v2) reads at most this many tokens of
+# each text and ignores the rest, so a longer text never costs more than this.
+EMBEDDING_MAX_TOKENS = 256
 MAX_USAGE_EVENTS_PER_READ = 500
 EMBEDDING_MODEL_VERSION = "chroma-default-embedding-v1"
 _METADATA_KEYS = {"document_count", "cached_tokens", "thinking_tokens"}
@@ -159,15 +162,23 @@ def estimate_text_tokens(values):
         documents = list(values)
     else:
         raise ValueError("Text token estimation requires non-empty text")
-    count = sum(max(1, (len(value.encode("utf-8")) + 3) // 4) for value in documents)
+    # About four bytes per token, but never more than the embedding model reads:
+    # it truncates every text at EMBEDDING_MAX_TOKENS (counting the whole text
+    # overstated a long email up to 18 times).
+    estimates = [max(1, (len(value.encode("utf-8")) + 3) // 4) for value in documents]
+    count = sum(min(estimate, EMBEDDING_MAX_TOKENS) for estimate in estimates)
     if count > MAX_TOKEN_COUNT:
         raise ValueError("Estimated token count exceeds the supported limit")
+    metadata = {"document_count": len(documents)}
+    truncated = sum(estimate > EMBEDDING_MAX_TOKENS for estimate in estimates)
+    if truncated:
+        metadata["truncated_documents"] = truncated
     return TokenMeasurement(
         input_tokens=count,
         output_tokens=0,
         total_tokens=count,
         count_method=TokenCountMethod.ESTIMATED.value,
-        metadata={"document_count": len(documents)},
+        metadata=metadata,
     )
 
 
