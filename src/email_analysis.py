@@ -40,6 +40,7 @@ SYSTEM_REASON_MESSAGES = {
     'provider_invalid_request': 'The provider rejected the classification request.',
     'provider_budget_exhausted': 'The classification request exceeded its time budget.',
     'invalid_provider_output': 'The provider returned a result MailMind could not safely use.',
+    'provider_generation_failed': 'The AI could not produce a usable answer this time; MailMind will try again.',
     'cloud_not_configured_or_unavailable': 'No configured cloud classifier was available.',
     'fallback_not_configured': 'No configured fallback classifier was available.',
     'cloud_disabled_local_only': 'Cloud classification is disabled in local-only mode.',

@@ -85,6 +85,19 @@ class CheckTests(unittest.TestCase):
     def test_a_good_draft_passes(self):
         self.assertEqual(self.issues(answer()), [])
 
+    def test_the_date_the_user_wrote_is_a_fact_and_a_near_miss_on_length_is_fine(self):
+        # MODELS-02 (found by the 9 Nov model check): drafts citing "my email of
+        # 13 October" were flagged as inventing "13", although every message's
+        # date is in the request; and 58 words failed a 60-word minimum.
+        thread = [{**item, 'date': '13 Oct 2026'} for item in self.thread]
+        dated = answer(body=answer()['body_paragraphs'][0] + ' I wrote on 13 October.')
+        self.assertFalse(any('"13"' in issue for issue in check_draft(dated, thread, STYLE, 'standard')))
+        self.assertTrue(any('"19"' in issue for issue in check_draft(
+            answer(body=answer()['body_paragraphs'][0].replace('12 September', '19 September')), thread, STYLE, 'standard')))
+        short = answer(body=' '.join(['word'] * 55))
+        self.assertFalse(any('words' in issue for issue in check_draft(short, thread, STYLE, 'standard')))
+        self.assertTrue(any('words' in issue for issue in check_draft(answer(body='Any update?'), thread, STYLE, 'standard')))
+
     def test_ai_tells_invented_facts_and_style_mismatches_are_caught(self):
         stock = answer(body=answer()['body_paragraphs'][0].replace('I am writing about', 'I hope this email finds you well. Just circling back on'))
         self.assertTrue(any('stock phrase' in issue for issue in self.issues(stock)))

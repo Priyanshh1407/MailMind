@@ -281,24 +281,39 @@ class Tools:
 
 
 def salvage_step(text):
-    """A Groq model sometimes answers with a native function call
-    ({"name": "search_mail", "arguments": {...}}) instead of the JSON step.
-    Rebuild the step it meant; it is validated like any other."""
+    """Groq's gpt-oss often answers the JSON-schema request almost right, and
+    Groq rejects the whole answer (tool_use_failed / json_validate_failed). The
+    shapes seen on 9 Nov: the step wrapped as a function call ({"name": ...,
+    "arguments": {...}}), a plain step without its empty "final", and a final
+    answer given as a bare list of sentences. Rebuild the step it meant; it is
+    then validated, and its citations verified, like any other."""
     value = json.loads(text)
     if not isinstance(value, dict):
-        raise ValueError('Not a function call')
-    name, arguments = value.get('name'), value.get('arguments') or {}
-    if isinstance(arguments, str):
-        arguments = json.loads(arguments)
-    if not isinstance(arguments, dict):
-        raise ValueError('Invalid function arguments')
-    if 'action' in arguments:  # the whole step, wrapped as a call
-        return {'action': arguments['action'], 'args': {**dict.fromkeys(_ARGS), **(arguments.get('args') or {})},
-                'final': arguments.get('final')}
-    if name == 'final' or 'sentences' in arguments:
-        return {'action': 'final', 'args': dict.fromkeys(_ARGS), 'final': arguments.get('final', arguments)}
-    return {'action': name, 'args': {**dict.fromkeys(_ARGS), **{key: item for key, item in arguments.items() if key in _ARGS}},
-            'final': None}
+        raise ValueError('Not a step')
+    if 'arguments' in value:  # a native function call
+        name, arguments = value.get('name'), value.get('arguments') or {}
+        if isinstance(arguments, str):
+            arguments = json.loads(arguments)
+        if not isinstance(arguments, dict):
+            raise ValueError('Invalid function arguments')
+        if 'action' in arguments:  # the whole step, wrapped as a call
+            step = arguments
+        elif name == 'final' or 'sentences' in arguments:
+            step = {'action': 'final', 'final': arguments.get('final', arguments)}
+        else:
+            step = {'action': name, 'args': {key: item for key, item in arguments.items() if key in _ARGS}}
+    elif 'action' in value:  # the step itself, missing a field
+        step = value
+    else:
+        raise ValueError('Not a step')
+    final = step.get('final')
+    if isinstance(final, list):  # sentences given without their wrapper
+        final = {'sentences': final, 'unanswerable': not final}
+    if isinstance(final, dict) and 'unanswerable' not in final:
+        final = {**final, 'unanswerable': not final.get('sentences')}
+    args = step.get('args') if isinstance(step.get('args'), dict) else {}
+    return {'action': step.get('action'), 'args': {**dict.fromkeys(_ARGS), **{key: item for key, item in args.items() if key in _ARGS}},
+            'final': final if step.get('action') == 'final' else None}
 
 
 def validate_step(value):

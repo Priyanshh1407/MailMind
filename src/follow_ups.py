@@ -253,7 +253,9 @@ def check_draft(value, thread, style, length, *, final_text=None, named=True):
         issues.append('Avoid rhetorical lists of three adjectives or benefits.')
     low, high = LENGTHS[length]
     count = words(body)
-    if count < low or count > high:
+    # The request asks for low to high words; a draft a few words either side
+    # (10%) reads the same, and is not worth a revision or a warning.
+    if count < round(low * 0.9) or count > round(high * 1.1):
         issues.append(f'The body has {count} words; write {low} to {high}.')
     expected = greeting_line(style, named)
     if value['greeting'].strip().casefold().rstrip(',') != expected.casefold().rstrip(','):
@@ -269,7 +271,9 @@ def check_draft(value, thread, style, length, *, final_text=None, named=True):
     elif len(verified) < len(references):
         issues.append('One reference is not an exact quote from the thread; copy quotes exactly.')
     # A number or date the thread never mentions is an invented fact.
-    source = ' '.join(item['masked'] for item in thread).casefold()
+    # The model is shown each message's date (e.g. "13 Oct 2026"), so citing it
+    # ("my email of 13 October") is a fact from the thread, not an invention.
+    source = ' '.join(f"{item['masked']} {item.get('date') or ''}" for item in thread).casefold()
     for number in set(re.findall(r'(?<![\w\[])\d[\d:,./-]*(?:\s?(?:am|pm))?', lowered)):
         if number.rstrip('.,') and number.rstrip('.,') not in source:
             issues.append(f'"{number.rstrip(".,")}" does not appear in the thread; use only facts from the thread.')

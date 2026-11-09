@@ -54,7 +54,7 @@ Never commit environment files, OAuth JSON, tokens, databases, launcher logs, ex
 | <code>MAILMIND_ACTION_EXTRACTION_ENABLED</code> | <code>false</code> | Persist action candidates and enable explicit saved-mail backfill |
 | <code>MAILMIND_ACTION_REMINDERS_ENABLED</code> | <code>false</code> | Enable dashboard action reminders |
 | <code>MAILMIND_TELEGRAM_ACTION_REMINDERS_ENABLED</code> | <code>false</code> | Separately opt in to Telegram action reminders |
-| <code>MAILMIND_GEMINI_MODELS</code> | <code>gemini-3.8-flash,gemini-3.5-flash-lite</code> | Gemini models in the order tried (one to three); put the one that answers fastest first |
+| <code>MAILMIND_GEMINI_MODELS</code> | <code>gemini-3.8-flash,gemini-3.5-flash-lite</code> | Gemini models in the order tried (one to three); put the one that answers fastest first. Check a model's free daily limit before relying on it: gemini-2.5-flash-lite allows only 20 requests a day |
 | <code>MAILMIND_GROQ_FALLBACK_MODELS</code> | empty | Up to two more Groq models tried after <code>MAILMIND_GROQ_MODEL</code>; each has its own free-tier allowance (e.g. <code>openai/gpt-oss-120b</code>) |
 | <code>MAILMIND_RISK_ANALYSIS_ENABLED</code> | <code>false</code> | Local scam and phishing checks, badges and the Risky emails KPI |
 | <code>MAILMIND_LEDGER_ENABLED</code> | <code>false</code> | Money tab; amounts reach providers only as placeholders |
@@ -227,7 +227,7 @@ Each rewrites its report in `docs/`; `git status` should then show no change.
 .\venv\Scripts\python.exe -m scripts.check_clean_release
 ~~~
 
-At the latest automated verification (20 October 2026), all 722 backend tests, 65 frontend unit tests and 49 browser scenarios, frontend lint, and the production build passed; the no-mock live check (`npm run test:live`) passed 42 of 42 against a copy of real data. The clean-release check passed every step from a fresh copy and newly installed environment (with the 687 backend tests at that point).
+At the latest automated verification (20 October 2026), all 725 backend tests, 65 frontend unit tests and 49 browser scenarios, frontend lint, and the production build passed; the no-mock live check (`npm run test:live`) passed 42 of 42 against a copy of real data. The clean-release check passed every step from a fresh copy and newly installed environment (with the 687 backend tests at that point).
 
 ## Release checklist
 

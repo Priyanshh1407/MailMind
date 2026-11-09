@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 
 # Failure codes that mean "the provider cannot take more work now", by cause.
 QUOTA_CODES = ('provider_quota',)
-BUSY_CODES = ('provider_transient', 'provider_timeout', 'provider_connect_timeout', 'provider_connection',
+BUSY_CODES = ('provider_transient', 'provider_generation_failed', 'provider_timeout', 'provider_connect_timeout', 'provider_connection',
               'provider_budget_exhausted')
 CONSECUTIVE_FAILURES = 3
 RECENT_SECONDS = 15 * 60

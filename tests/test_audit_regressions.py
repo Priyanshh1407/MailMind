@@ -265,6 +265,47 @@ class GroqRateLimitTests(ProviderFailoverRegressionTests):
         self.assertEqual(sent, ['openai/gpt-oss-120b'])
         self.assertEqual((result.outcome, result.model_version), ('CLASSIFIED', 'openai/gpt-oss-120b'))
 
+    @staticmethod
+    def groq_generation_failure(code='json_validate_failed'):
+        import requests
+
+        def route():
+            response = Mock(status_code=400, status=400, headers={})
+            response.json.return_value = {'error': {'code': code, 'message': 'Failed to validate JSON.'}}
+            response.raise_for_status.side_effect = requests.HTTPError('400 Bad Request', response=response)
+            return response
+        return route
+
+    def test_a_groq_bad_roll_is_retried_once_not_treated_as_a_rejected_request(self):
+        # MODELS-01 (found by the 9 Nov model check): gpt-oss sometimes calls a
+        # tool or breaks the schema, and Groq answers 400. That counted as a
+        # permanent "invalid request", so an email could go to Needs Review.
+        answers = iter([self.groq_generation_failure('tool_use_failed')(),
+                        self.groq_answer(json.dumps(enriched_output('UPDATES')))()])
+        result, called = self.classify(self.raises(503), fallback=self.raises(503), groq=lambda: next(answers))
+        self.assertEqual(called, ['audit-primary', 'audit-fallback', 'groq', 'groq'])
+        self.assertEqual((result.outcome, result.category), ('CLASSIFIED', 'UPDATES'))
+        llm_api._model_cooldowns.clear()
+        result, called = self.classify(self.raises(400), fallback=self.raises(404),
+                                       groq=self.groq_generation_failure())
+        self.assertEqual(called.count('groq'), 2)  # one retry, then give up on this model
+        self.assertEqual((result.outcome, result.reason), ('ERROR', 'provider_generation_failed'))  # retryable, not Needs Review
+
+    def test_assistant_requests_retry_a_groq_bad_roll_and_give_gpt_oss_room_to_think(self):
+        body = llm_api.structured_groq_body('openai/gpt-oss-20b', 's', {'type': 'object'}, 'n', '{}', 1024)
+        self.assertEqual((body['reasoning_effort'], body['max_completion_tokens']), ('low', 1024 + llm_api.GROQ_REASONING_HEADROOM))
+        other = llm_api.structured_groq_body('llama-3.3-70b', 's', {'type': 'object'}, 'n', '{}', 1024)
+        self.assertNotIn('reasoning_effort', other)
+        self.assertEqual(other['max_completion_tokens'], 1024)
+        self.assertNotIn('reasoning_effort', llm_api.groq_request_body('openai/gpt-oss-20b', '{}'))  # classification unchanged
+        self.assertGreaterEqual(llm_api.ASSIST_PROVIDER_TIMEOUT_SECONDS, 20)
+        answers = iter([self.groq_generation_failure()(), self.groq_answer('{"ok": true}')()])
+        with patch.object(llm_api, 'get_client', side_effect=RuntimeError('no gemini')),                 patch.dict(llm_api.os.environ, {'GROQ_API_KEY': 'synthetic'}, clear=False),                 patch('requests.post', side_effect=lambda *a, **k: next(answers)) as post:
+            value, source, _model = llm_api.call_structured('{}', system='s', schema={'type': 'object'}, schema_name='t',
+                                                            settings=self.settings, operation='inbox_question',
+                                                            validate=lambda v: v)
+        self.assertEqual((value, source, post.call_count), ({'ok': True}, 'groq', 2))
+
     def test_groq_durations(self):
         self.assertEqual([llm_api._duration_seconds(value) for value in ('585ms', '7.66s', '2h9m36s', '12', None)],
                          [0.585, 7.66, 7776.0, 12.0, None])
