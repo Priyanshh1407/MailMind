@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Activity, CheckCircle2, CircleDot, ClockAlert, Coins, Database, IndianRupee, ShieldAlert, Tag, TriangleAlert } from 'lucide-react';
 import { Surface } from './ui/Surface';
 import { formatCount, formatTenthsAsSeconds, millisecondsToTenthsUp } from '../dashboard';
@@ -14,7 +15,8 @@ function Stat({ label, value, detail, icon: Icon }) {
 
 // One overview for the whole dashboard: inbox health on the first row, your
 // follow-through (actions) and usage on the second, all in the same card design.
-export function DashboardStats({ snapshot }) {
+export function DashboardStats({ snapshot, compact = false }) {
+  const [expanded, setExpanded] = useState(false);
   const totals = snapshot?.telemetry?.totals;
   const timing = snapshot?.telemetry?.classification_timing;
   const actions = snapshot?.actions;
@@ -29,6 +31,21 @@ export function DashboardStats({ snapshot }) {
   const actionValue = value => actionsReady ? <AnimatedCount value={value} /> : '-';
   // Eight cards fit two rows of four; with the two optional ones, two rows of five.
   const wide = Boolean(risk?.enabled || snapshot?.status?.ledger?.enabled);
+  if (compact && !expanded) {
+    const show = value => value == null ? '-' : value;
+    const items = [
+      ['Saved emails', show(totals?.saved)],
+      ['Open actions', actionsReady ? summary?.status_counts.open : '-'],
+      ['Due soon', actionsReady ? summary?.due_soon : '-'],
+      ['Overdue', actionsReady ? summary?.overdue : '-'],
+      ...(risk?.enabled ? [['Risky emails', risk.high_unreviewed]] : []),
+      ...(snapshot?.status?.ledger?.enabled ? [['Spent this month', spent == null ? '-' : formatMoney(spent, ledger.summary.currency)]] : []),
+    ];
+    return <section className='stats-strip' aria-label='Overview'>
+      <ul>{items.map(([label, value]) => <li key={label}><span>{label}</span><strong>{value}</strong></li>)}</ul>
+      <button type='button' className='link-button' aria-expanded='false' onClick={() => setExpanded(true)}>Show all</button>
+    </section>;
+  }
   return <section className={'stats-grid overview-grid' + (wide ? ' five' : '')} aria-label="Overview">
     <Stat icon={Database} label="Saved emails" value={<AnimatedCount value={totals?.saved} />} detail="Securely stored for this account" />
     <Stat icon={CheckCircle2} label="Processed" value={<AnimatedCount value={totals?.completed} />} detail={totals ? completionPct : 'Messages that completed the workflow'} />

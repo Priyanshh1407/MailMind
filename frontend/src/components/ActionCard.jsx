@@ -3,6 +3,14 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { actionTypeLabel, formatDeadline, needsDoubleCheck, sourceLabel } from '../intelligence';
 import { SourceEmailDialog } from './SourceEmailDialog';
 
+// One-click snoozes, all at 9 am local time.
+const atNine = (days, from = new Date()) => { const date = new Date(from); date.setDate(date.getDate() + days); date.setHours(9, 0, 0, 0); return date; };
+const SNOOZE_PRESETS = [
+  ['Tomorrow 9 am', () => atNine(1)],
+  ['In 3 days', () => atNine(3)],
+  ['Next Monday', () => { const today = new Date(); return atNine(((8 - today.getDay()) % 7) || 7, today); }],
+];
+
 function defaultSnoozeTime() {
   const date = new Date(Date.now() + 86400000);
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
@@ -32,16 +40,17 @@ export function ActionCard({ action, busy, disabled, readDisabled = disabled, mu
       body: { status, expected_revision: action.revision },
     },
   );
-  const snooze = () => mutate(
+  const snoozeTo = when => mutate(
     mutationKey,
     '/actions/' + action.action_id + '/snooze',
     {
       body: {
-        snoozed_until: new Date(snoozedUntil).toISOString(),
+        snoozed_until: when.toISOString(),
         expected_revision: action.revision,
       },
     },
   );
+  const snooze = () => snoozeTo(new Date(snoozedUntil));
 
   return <article className='action-card' aria-busy={busy}>
     <div className='action-card-heading'>
@@ -71,6 +80,7 @@ export function ActionCard({ action, busy, disabled, readDisabled = disabled, mu
       <label htmlFor={'snooze-' + action.action_id}>Snooze until</label>
       <input id={'snooze-' + action.action_id} type='datetime-local' disabled={disabled} value={snoozedUntil} onChange={event => setSnoozedUntil(event.target.value)} />
       <button className='button secondary compact' disabled={busy || disabled || !snoozeValid} onClick={snooze}>Snooze</button>
+      <span className='snooze-presets' role='group' aria-label='Snooze quickly'>{SNOOZE_PRESETS.map(([label, when]) => <button key={label} type='button' className='filter-chip' disabled={busy || disabled} onClick={() => snoozeTo(when())}>{label}</button>)}</span>
     </div>}
     {busy && <p className='pending-line' role='status'>Saving action...</p>}
     {showSource && <SourceEmailDialog api={api} emailId={action.email_id} evidence={action.evidence} generation={generation}

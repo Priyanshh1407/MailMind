@@ -170,6 +170,9 @@ class InvestmentApiTests(ApiBase):
         invested = client.get('/ledger/investments?month=2026-09').json()
         self.assertEqual((invested['invested_minor'], invested['count']), (600000, 5))
         self.assertEqual(len(invested['trend']), 12)
+        # The chart by fund adds up to the month's total, in every month.
+        for month in invested['trend']:
+            self.assertEqual(sum(month['funds'].values()), month['invested_minor'], month['month'])
         summary = client.get('/ledger/summary?month=2026-09').json()
         self.assertEqual(summary['invested'], {'amount_minor': 600000, 'count': 5, 'unstated': 0, 'incomplete': False,
                                                'problems': 0, 'needs_check': 0})

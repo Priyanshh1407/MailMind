@@ -264,12 +264,38 @@ def ledger_summary(conn, account_id, month, today=None):
     for entry in book.entries:
         counts[entry['currency']] = counts.get(entry['currency'], 0) + 1
     currency = max(sorted(counts), key=counts.get) if counts else 'INR'
-    trend = []
+    trend, category_trend, twelve = [], [], {}
     for offset in range(-11, 1):
         label = _shift_month(month, offset)
-        bucket = _totals([entry for entry in book.entries if _in(entry, *month_bounds(label))]).get(currency, {})
+        in_month = [entry for entry in book.entries if _in(entry, *month_bounds(label))]
+        bucket = _totals(in_month).get(currency, {})
         trend.append({'month': label, 'spent_minor': bucket.get('spent_minor', 0),
                       'refunds_minor': bucket.get('refunds_minor', 0)})
+        # Charts: each month's counted spending by category. The categories of
+        # a month add up exactly to that month's spent.
+        spent = {}
+        for entry in in_month:
+            if entry['status'] == 'counted' and entry['reason'] == 'spent' and entry['currency'] == currency:
+                spent[entry['category']] = spent.get(entry['category'], 0) + entry['amount_minor']
+                twelve[entry['category']] = twelve.get(entry['category'], 0) + entry['amount_minor']
+        category_trend.append({'month': label, 'categories': spent})
+    # The five largest categories over the twelve months keep one colour in
+    # every chart; everything else is drawn as "Other".
+    top_categories = [key for key, _amount in sorted(twelve.items(), key=lambda pair: (-pair[1], pair[0]))][:5]
+    month_start, month_end = month_bounds(month)
+    first_day = date.fromisoformat(month + '-01')
+    last_day = (date(first_day.year + (first_day.month == 12), first_day.month % 12 + 1, 1) - timedelta(days=1))
+    daily = {}
+    for entry in book.entries:
+        if (entry['status'] == 'counted' and entry['reason'] == 'spent' and entry['currency'] == currency
+                and _in(entry, month_start, month_end)):
+            day = _received(entry['occurred_at']).isoformat()
+            count, amount = daily.get(day, (0, 0))
+            daily[day] = (count + 1, amount + entry['amount_minor'])
+    from .festivals import occurrences
+    festival_days = [{'name': item['name'], 'from': item['start'].isoformat(), 'to': item['end'].isoformat()}
+                     for item in occurrences(first_day - timedelta(days=40), last_day + timedelta(days=40))
+                     if item['start'] <= last_day and item['end'] >= first_day]
     merchants = {}
     for entry in rows:
         if entry['status'] == 'counted' and entry['reason'] == 'spent':
@@ -294,6 +320,13 @@ def ledger_summary(conn, account_id, month, today=None):
             'merchants': sorted(merchants.values(), key=lambda item: (-item['spent_minor'], item['merchant']))[:10],
             'calculation': month_calculation(rows, currency),
             'by_category': by_category(rows, currency),
+            'category_trend': category_trend,
+            'top_categories': top_categories,
+            'daily': [{'day': (first_day + timedelta(days=offset)).isoformat(),
+                       'count': daily.get((first_day + timedelta(days=offset)).isoformat(), (0, 0))[0],
+                       'spent_minor': daily.get((first_day + timedelta(days=offset)).isoformat(), (0, 0))[1]}
+                      for offset in range((last_day - first_day).days + 1)],
+            'festival_days': festival_days,
             'categories': [{'key': key, 'label': label, 'group': group} for key, label, group in CATEGORIES],
             # One count everywhere: payments waiting for you (all months) plus
             # investment confirmations that could not be counted, exactly the
@@ -314,9 +347,18 @@ def investments(conn, account_id, month, today=None):
     view = month_view(installments, schedules, problems, month, today, unrecognised, orders)
     from .investment_privacy import records_in_spam
     view['in_spam'] = records_in_spam(conn, account_id)
-    view['trend'] = [{'month': label, 'invested_minor': sum(item.amount_minor or 0 for item in installments
-                                                            if item.trade_date.strftime('%Y-%m') == label)}
-                     for label in (_shift_month(month, offset) for offset in range(-11, 1))]
+    def by_fund(label):
+        funds = {}
+        for item in installments:
+            if item.trade_date.strftime('%Y-%m') == label and item.amount_minor is not None and (
+                    item.check is not None or any(proof['source'] == 'distributor' for proof in item.proofs)):
+                funds[item.fund] = funds.get(item.fund, 0) + item.amount_minor
+        return funds
+    view['trend'] = []
+    for label in (_shift_month(month, offset) for offset in range(-11, 1)):
+        funds = by_fund(label)
+        # A month's funds add up exactly to its invested total (proved installments only).
+        view['trend'].append({'month': label, 'invested_minor': sum(funds.values()), 'funds': funds})
     return view
 
 
@@ -370,8 +412,13 @@ def list_entries(conn, account_id, *, month=None, merchant=None, status='all', c
     return [public_entry(entry) for entry in entries[offset:offset + limit]], len(entries)
 
 
-EXPORT_COLUMNS = ('date', 'merchant', 'category', 'kind', 'status', 'reason', 'direction', 'amount', 'currency', 'quote',
-                  'found_by', 'email_id')
+EXPORT_COLUMNS = ('Date', 'Merchant', 'Category', 'Type', 'Status', 'Why', 'Money', 'Amount', 'Currency',
+                  'Quote from the email', 'Read by', 'Email ID')
+KIND_WORDS = {'purchase': 'Purchase', 'subscription': 'Subscription', 'refund': 'Refund', 'bill': 'Bill due',
+              'debit': 'Debit', 'investment': 'Investment', 'transfer': 'Transfer (own accounts)'}
+STATUS_WORDS = {'counted': 'Counted', 'not_counted': 'Not counted', 'needs_check': 'Needs your check'}
+SOURCE_WORDS = {'local': 'Rules on this computer', 'gemini': 'Gemini (amount filled in locally)',
+                'groq': 'Groq (amount filled in locally)'}
 
 
 def _cell(value):
@@ -380,21 +427,42 @@ def _cell(value):
     return "'" + text if text[:1] in ('=', '+', '-', '@', '\t', '\r') else text
 
 
+def _plain(amount_minor):
+    """1234.50: a plain number a spreadsheet adds up (no symbol, no commas)."""
+    return f"{amount_minor // 100}.{amount_minor % 100:02d}"
+
+
 def export_csv(conn, account_id, **filters):
-    """The filtered transactions as CSV, built on this computer: every row
-    with its category, status and reason, so the file explains itself."""
+    """The filtered transactions as CSV, built on this computer: one row per
+    payment in words a person reads (not internal keys), its amount as a
+    plain number, the quote on one line, then the totals that the Money tab
+    shows, so the file explains and checks itself."""
     import csv
     import io
     stream = io.StringIO()
-    writer = csv.writer(stream)
+    writer = csv.writer(stream, lineterminator='\r\n')
     writer.writerow(EXPORT_COLUMNS)
-    for entry in filter_entries(load_book(conn, account_id).entries, **filters):
-        direction = 'in' if entry['kind'] == 'refund' else 'out'
+    rows = filter_entries(load_book(conn, account_id).entries, **filters)
+    totals = {}
+    for entry in rows:
+        money_in = entry['kind'] == 'refund'
+        quote = ' '.join((entry.get('evidence') or '').split())
         writer.writerow([_cell(item) for item in (
             _received(entry['occurred_at']).isoformat(), entry['merchant_display'], entry['category_label'],
-            entry['kind'], entry['status'], entry['reason_label'], direction,
-            f"{entry['amount_minor'] // 100}.{entry['amount_minor'] % 100:02d}", entry['currency'],
-            entry.get('evidence') or '', entry['source'], entry['email_id'])])
+            KIND_WORDS.get(entry['kind'], entry['kind']), STATUS_WORDS.get(entry['status'], entry['status']),
+            entry['reason_label'], 'In' if money_in else 'Out', _plain(entry['amount_minor']), entry['currency'],
+            quote, 'Corrected by you' if entry.get('user_corrected') else SOURCE_WORDS.get(entry['source'], entry['source']),
+            entry['email_id'])])
+        if entry['status'] == 'counted':
+            bucket = totals.setdefault(entry['currency'], [0, 0])
+            bucket[1 if money_in else 0] += entry['amount_minor']
+    if rows:
+        writer.writerow([])
+        for currency, (spent, refunds) in sorted(totals.items()):
+            writer.writerow(['', 'Total counted as spent', '', '', '', '', 'Out', _plain(spent), currency])
+            if refunds:
+                writer.writerow(['', 'Total refunds', '', '', '', '', 'In', _plain(refunds), currency])
+        writer.writerow(['', f'{len(rows)} payments listed; only rows with status Counted are in the totals.'])
     return stream.getvalue()
 
 

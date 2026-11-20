@@ -108,6 +108,15 @@ class CategoryApiTests(ApiBase):
         self.assertEqual(sum(groups.values()), summary['totals']['INR']['spent_minor'])
         self.assertIn('food_delivery', groups)
         self.assertEqual(len(summary['categories']), len(CATEGORIES))
+        # Every chart adds up to the number beside it: the 12 months by category
+        # to each month's spent, and the days of the month to the month.
+        spent = summary['totals']['INR']['spent_minor']
+        by_month = {row['month']: row['spent_minor'] for row in summary['trend']}
+        for row in summary['category_trend']:
+            self.assertEqual(sum(row['categories'].values()), by_month[row['month']], row['month'])
+        self.assertEqual(sum(day['spent_minor'] for day in summary['daily']), spent)
+        self.assertEqual(len(summary['daily']), 30)  # September, one row a day
+        self.assertLessEqual(len(summary['top_categories']), 5)
         entries = {item['email_id']: item for item in client.get('/ledger/entries').json()['entries']}
         self.assertEqual(entries['shoe']['category'], 'uncategorised')
         # One choice applies to every payment from that merchant, and undoes cleanly.
@@ -128,10 +137,18 @@ class CategoryApiTests(ApiBase):
         export = client.get('/ledger/export.csv?month=2026-09')
         self.assertEqual(export.status_code, 200)
         self.assertIn('attachment; filename="mailmind-transactions-2026-09.csv"', export.headers['content-disposition'])
-        rows = list(csv.DictReader(io.StringIO(export.text.lstrip('﻿'))))
-        self.assertEqual(sorted(row['merchant'] for row in rows), ['Indian Oil', 'Swiggy'])
-        self.assertEqual({row['amount'] for row in rows}, {'470.00', '2000.00'})
-        self.assertTrue(all(row['category'] and row['status'] == 'counted' for row in rows))
+        lines = list(csv.reader(io.StringIO(export.text.lstrip('﻿'))))
+        rows = [dict(zip(lines[0], line)) for line in lines[1:] if len(line) == len(lines[0])]
+        self.assertEqual(lines[0][:3], ['Date', 'Merchant', 'Category'])
+        self.assertEqual(sorted(row['Merchant'] for row in rows), ['Indian Oil', 'Swiggy'])
+        self.assertEqual({row['Amount'] for row in rows}, {'470.00', '2000.00'})
+        self.assertTrue(all(row['Category'] and row['Status'] == 'Counted' and row['Money'] == 'Out' for row in rows))
+        # The file ends with its own total: the sum of the counted rows.
+        self.assertIn(['', 'Total counted as spent', '', '', '', '', 'Out', '2470.00', 'INR'], lines)
+        self.assertIn('2 payments listed', lines[-1][1])
+        # A month with nothing is an honest empty file (headers only), never an error.
+        empty = list(csv.reader(io.StringIO(client.get('/ledger/export.csv?month=2026-01').text.lstrip('﻿'))))
+        self.assertEqual(len(empty), 1)
         review = client.get('/ledger/review').json()
         self.assertEqual(review['total'], len(review['entries']) + len(review['investments']))
         self.assertEqual(client.get('/status').status_code, 200)

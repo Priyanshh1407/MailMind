@@ -86,7 +86,7 @@ async function setup(page) {
     else if(path==='/questions'&&method==='POST'){state.asked=route.request().postDataJSON();state.askPolls=0;status=202;data={question_id:9,status:'running',message:'Searching your saved mail...'};}
     else if(path==='/questions/9'){state.askPolls++;const done=state.askPolls>1;data={...identity,question_id:9,question:state.asked.question,status:done?'answered':'running',answer:done?{sentences:[{text:'Please review the synthetic request by Friday.',citations:[{email_id:'synthetic-0',quote:'It is due on Friday',subject:'Synthetic email 0',date:'2026-09-18'}]}],unanswerable:false,dropped_sentences:1,citations_total:2,citations_verified:1}:null,trace:done?[{step:1,action:'search_mail',query:'synthetic request',results:3,elapsed_ms:900},{step:2,action:'read_email',email_id:'synthetic-0',ok:true,elapsed_ms:800},{step:3,action:'final',elapsed_ms:1100}]:[{step:1,action:'search_mail',query:'synthetic request',results:3,elapsed_ms:900}],total_tokens:done?2400:null,latency_ms:done?2800:null,error_code:null,created_at:stamp,updated_at:stamp};}
     else if(path==='/questions'){data={...identity,questions:[]};}
-    else if(path==='/ledger/summary'){const month=url.searchParams.get('month')||'2026-09';state.ledgerMonths=[...(state.ledgerMonths||[]),month];const spent=state.ledgerSpent??152400;data={...identity,month,currency:'INR',totals:{INR:{spent_minor:spent,refunds_minor:49900,bills_minor:99900,count:5,net_minor:spent-49900}},trend:Array.from({length:12},(_,i)=>({month:'2026-'+String(i+1).padStart(2,'0'),spent_minor:i*10000,refunds_minor:0})),merchants:[{merchant:'Swiggy',currency:'INR',count:3,spent_minor:87600},{merchant:'Netflix',currency:'INR',count:1,spent_minor:64900}],scan:{done:6,not_transaction:18,retry:0,waiting:0},needs_check:2,needs_check_payments:1,categories:[{key:'food_delivery',label:'Food delivery',group:'Everyday'},{key:'groceries',label:'Groceries',group:'Everyday'},{key:'entertainment',label:'Entertainment and subscriptions',group:'Lifestyle'},{key:'uncategorised',label:'Not categorised yet',group:'Other'}],by_category:[{category:state.swiggyCategory||'food_delivery',label:state.swiggyCategory==='groceries'?'Groceries':'Food delivery',spent_minor:87600,refunds_minor:0,net_minor:87600,count:3},{category:'entertainment',label:'Entertainment and subscriptions',spent_minor:spent-87600,refunds_minor:49900,net_minor:spent-87600-49900,count:1}],invested:{amount_minor:400000,count:4,unstated:0,incomplete:Boolean(state.investmentsIncomplete),problems:0,needs_check:0},calculation:{currency:'INR',spent:{count:4,amount_minor:spent},refunds:{count:1,amount_minor:49900},not_counted:[{reason:'duplicate',label:'Duplicate copy',explanation:'Another email for the same payment is already counted.',count:1,amount_minor:26500,needs_check:false},{reason:'possible_duplicate',label:'Needs your check: possible duplicate',explanation:'Same merchant and amount within 2 days.',count:1,amount_minor:47000,needs_check:true}]}};}
+    else if(path==='/ledger/summary'){const month=url.searchParams.get('month')||'2026-09';state.ledgerMonths=[...(state.ledgerMonths||[]),month];const spent=state.ledgerSpent??152400;data={...identity,month,currency:'INR',totals:{INR:{spent_minor:spent,refunds_minor:49900,bills_minor:99900,count:5,net_minor:spent-49900}},trend:Array.from({length:12},(_,i)=>({month:'2026-'+String(i+1).padStart(2,'0'),spent_minor:i*10000,refunds_minor:0})),category_trend:Array.from({length:12},(_,i)=>({month:'2026-'+String(i+1).padStart(2,'0'),categories:i?{food_delivery:i*6000,entertainment:i*4000}:{}})),top_categories:['food_delivery','entertainment'],daily:Array.from({length:30},(_,i)=>({day:'2026-09-'+String(i+1).padStart(2,'0'),count:[3,9,17].includes(i)?1:0,spent_minor:i===3?26500:i===9?64900:i===17?61000:0})),festival_days:[{name:'Ganesh Chaturthi',from:'2026-09-08',to:'2026-09-16'}],merchants:[{merchant:'Swiggy',currency:'INR',count:3,spent_minor:87600},{merchant:'Netflix',currency:'INR',count:1,spent_minor:64900}],scan:{done:6,not_transaction:18,retry:0,waiting:0},needs_check:2,needs_check_payments:1,categories:[{key:'food_delivery',label:'Food delivery',group:'Everyday'},{key:'groceries',label:'Groceries',group:'Everyday'},{key:'entertainment',label:'Entertainment and subscriptions',group:'Lifestyle'},{key:'uncategorised',label:'Not categorised yet',group:'Other'}],by_category:[{category:state.swiggyCategory||'food_delivery',label:state.swiggyCategory==='groceries'?'Groceries':'Food delivery',spent_minor:87600,refunds_minor:0,net_minor:87600,count:3},{category:'entertainment',label:'Entertainment and subscriptions',spent_minor:spent-87600,refunds_minor:49900,net_minor:spent-87600-49900,count:1}],invested:{amount_minor:400000,count:4,unstated:0,incomplete:Boolean(state.investmentsIncomplete),problems:0,needs_check:0},calculation:{currency:'INR',spent:{count:4,amount_minor:spent},refunds:{count:1,amount_minor:49900},not_counted:[{reason:'duplicate',label:'Duplicate copy',explanation:'Another email for the same payment is already counted.',count:1,amount_minor:26500,needs_check:false},{reason:'possible_duplicate',label:'Needs your check: possible duplicate',explanation:'Same merchant and amount within 2 days.',count:1,amount_minor:47000,needs_check:true}]}};}
     else if(path==='/ledger/entries'&&method==='GET'){state.ledgerEntry||={entry_id:5,email_id:'synthetic-0',kind:'purchase',amount_minor:26500,currency:'INR',merchant:'Swiggy',occurred_at:stamp,renews_on:null,period:null,evidence:'Order total: Rs 265',source:'gemini',revision:0,user_corrected:false,merchant_display:'Swiggy',status:'counted',reason:'spent',reason_label:'Counted as spent',reason_text:'Money that left your account.',related_to:null,decision:null,merchant_key:'swiggy',category:'food_delivery',category_label:'Food delivery',category_reason:'The merchant name contains "swiggy".',category_source:'directory'};state.ledgerQueries=[...(state.ledgerQueries||[]),url.search];state.ledgerStatuses=[...(state.ledgerStatuses||[]),url.searchParams.get('status')||'all'];const wanted=url.searchParams.get('status');const rows=[state.ledgerEntry].filter(row=>!wanted||row.status===wanted);data={...identity,entries:rows,total:rows.length,limit:50,offset:0,status:wanted||'all'};}
     else if(path.startsWith('/ledger/entries/')&&method==='PATCH'){const body=route.request().postDataJSON();state.ledgerPatch=body;state.ledgerEntry={...state.ledgerEntry,...body,expected_revision:undefined,revision:state.ledgerEntry.revision+1,user_corrected:true};delete state.ledgerEntry.expected_revision;state.ledgerSpent=152400-26500+body.amount_minor;data={...identity,entry:state.ledgerEntry,message:'Saved. Your correction is kept.'};}
     else if(path==='/ledger/decisions'&&method==='PUT'){const body=route.request().postDataJSON();state.ledgerDecisions=[...(state.ledgerDecisions||[]),body];if(body.target==='entry'){const excluded=body.decision==='exclude';state.ledgerEntry={...state.ledgerEntry,decision:body.decision,status:excluded?'not_counted':'counted',reason:excluded?'excluded_by_you':'spent',reason_label:excluded?'Excluded by you':'Counted as spent'};state.ledgerSpent=excluded?152400-26500:152400;}else state.netflixDecision=body.decision;data={...identity,...body,message:body.decision===null?'Undone. Totals recalculated.':'Saved. Totals recalculated.'};}
@@ -95,7 +95,7 @@ async function setup(page) {
     else if(path.startsWith('/ledger/reminders/')&&method==='POST'){state.reminderDismissed=decodeURIComponent(path.split('/')[3]);data={...identity,key:state.reminderDismissed,message:'Reminder dismissed.'};}
     else if(path==='/ledger/plan'){const tip={amount_minor:900000,weeks:4,weekly_minor:225000,covers_minor:900000,basis:'extra over usual'};data={...identity,today:'2026-11-20',first_mail:'2026-07-28',festival_dates_checked_on:'2026-11-20',disclaimer:'Calculated from your previous spending habits in your saved mail. Your actual spending may differ; this is not financial advice.',festivals:[{key:'diwali',name:'Diwali',day:'2027-10-29',days_away:343,moon:false,window:{from:'2027-10-10',to:'2027-10-31'},suggestion:tip,why_none:null,last:{day:'2026-11-08',from:'2026-10-22',to:'2026-11-10',days:20,total_minor:1100000,count:2,usual:{from:'2026-07-24',to:'2026-10-21',days:80,total_minor:800000,per_day_minor:10000,for_window_minor:200000},by_category:[{category:'Shopping (clothes, electronics)',amount_minor:1100000}],payments:[{entry_id:71,email_id:'synthetic-7',merchant:'Jeweller',category:'Shopping (clothes, electronics)',occurred_at:'2026-11-01T08:00:00.000000Z',amount_minor:900000},{entry_id:72,email_id:'synthetic-8',merchant:'Sweets',category:'Food and dining',occurred_at:'2026-11-07T08:00:00.000000Z',amount_minor:200000}]}},{key:'holi',name:'Holi',day:'2027-03-23',days_away:123,moon:false,window:{from:'2027-03-17',to:'2027-03-24'},suggestion:null,why_none:"Your saved mail starts on 2026-07-28, after last year's Holi window began (2026-02-26), so there is nothing to base a suggestion on. Nothing is estimated.",last:{day:'2026-03-04',from:'2026-02-26',to:'2026-03-05',days:8}}],trips:{upcoming:[{provider:'irctc',day:'2026-12-12',days_away:22,subject:'Booking Confirmed',email_id:'synthetic-9',emails:2,booking_paid_minor:250000,suggestion:null,why_none:'No past trip in your saved mail to compare with, so no amount is suggested.'}],past:[],average_minor:null,trip_days:7},upcoming:{days:30,total_minor:364900,items:[{kind:'renewal',name:'Netflix',day:'2026-12-05',amount_minor:64900,certainty:'at its last charged price',email_id:'synthetic-2'},{kind:'sip',name:'SIP debit (expected)',day:'2026-12-16',amount_minor:300000,certainty:'expected: your last two months were each this amount on about this day',email_id:null}]}};}
     else if(path==='/ledger/review'){data={...identity,entries:[{...(state.ledgerEntry||{}),entry_id:9,email_id:'synthetic-9',merchant:'Spice Garden',merchant_display:'Spice Garden',merchant_key:'spice garden',status:'needs_check',reason:'from_you',reason_label:'Needs your check: sent by you',reason_text:'This email came from your own address.',kind:'purchase',amount_minor:47000,currency:'INR',occurred_at:stamp,renews_on:null,period:null,evidence:'Order total: Rs 470',source:'local',revision:0,user_corrected:false,related_to:null,decision:null,category:'uncategorised',category_label:'Not categorised yet',category_reason:'No rule matches this merchant yet.',category_source:'none'}],investments:[{kind:'unrecognised',fund:null,trade_date:null,amount_minor:null,email_id:'inv-odd',why:'An investment transaction confirmation in a layout MailMind cannot read yet.'}],total:2};}
-    else if(path==='/ledger/investments'){const month=url.searchParams.get('month')||'2026-09';const line=(fund,amount,ref,proofs)=>({fund,scheme:fund+' Fund - Gr',folio:'1000001',trade_date:'2026-09-05',amount_minor:amount,source:'distributor',reference:ref,counted:true,check:'printed total',units:null,nav:null,proofs:[{email_id:'nj-1',source:'distributor',evidence:'1 '+ref+' '+amount/100+'(A)'},...(proofs?[{email_id:'cams-'+ref,source:'registrar',evidence:'for Rs. '+(amount/100-0.04)}]:[])]});data={...identity,month,invested_minor:400000,count:4,unstated:0,unstated_emails:0,unverified:0,orders:1,unrecognised:[],in_spam:state.investmentInSpam?[{email_id:'inv-spam',received_at:stamp,description:'an investment transaction confirmation from a mutual fund registrar'}]:[],net_of_stamp_duty:false,funds:[{fund:'Alpha',count:2,amount_minor:300000},{fund:'Beta',count:2,amount_minor:100000}],installments:[line('Alpha',250000,'5100000001',true),line('Alpha',50000,'5100000002',true),line('Beta',50000,'5100000003',false),line('Beta',50000,'5100000004',false)],schedule:{debit_on:'2026-09-04',amount_minor:400000,installments:4,funds:['Alpha','Beta'],email_id:'nj-notice',evidence:'Total Debit Amount 4000',upcoming:false},incomplete:state.investmentsIncomplete?{found:4,usual:6,usual_month:'2026-10',missing_funds:['Gamma']}:null,problems:[],plan:null,by_folio:[{fund:'Alpha',folio:'1000001',scheme:'Alpha Fund - Gr',count:2,amount_minor:300000},{fund:'Beta',folio:'1000001',scheme:'Beta Fund - Gr',count:2,amount_minor:100000}],trend:Array.from({length:12},(_,i)=>({month:'2026-'+String(i+1).padStart(2,'0'),invested_minor:i>7?400000:0}))};}
+    else if(path==='/ledger/investments'){const month=url.searchParams.get('month')||'2026-09';const line=(fund,amount,ref,proofs)=>({fund,scheme:fund+' Fund - Gr',folio:'1000001',trade_date:'2026-09-05',amount_minor:amount,source:'distributor',reference:ref,counted:true,check:'printed total',units:null,nav:null,proofs:[{email_id:'nj-1',source:'distributor',evidence:'1 '+ref+' '+amount/100+'(A)'},...(proofs?[{email_id:'cams-'+ref,source:'registrar',evidence:'for Rs. '+(amount/100-0.04)}]:[])]});data={...identity,month,invested_minor:400000,count:4,unstated:0,unstated_emails:0,unverified:0,orders:1,unrecognised:[],in_spam:state.investmentInSpam?[{email_id:'inv-spam',received_at:stamp,description:'an investment transaction confirmation from a mutual fund registrar'}]:[],net_of_stamp_duty:false,funds:[{fund:'Alpha',count:2,amount_minor:300000},{fund:'Beta',count:2,amount_minor:100000}],installments:[line('Alpha',250000,'5100000001',true),line('Alpha',50000,'5100000002',true),line('Beta',50000,'5100000003',false),line('Beta',50000,'5100000004',false)],schedule:{debit_on:'2026-09-04',amount_minor:400000,installments:4,funds:['Alpha','Beta'],email_id:'nj-notice',evidence:'Total Debit Amount 4000',upcoming:false},incomplete:state.investmentsIncomplete?{found:4,usual:6,usual_month:'2026-10',missing_funds:['Gamma']}:null,problems:[],plan:null,by_folio:[{fund:'Alpha',folio:'1000001',scheme:'Alpha Fund - Gr',count:2,amount_minor:300000},{fund:'Beta',folio:'1000001',scheme:'Beta Fund - Gr',count:2,amount_minor:100000}],trend:Array.from({length:12},(_,i)=>({month:'2026-'+String(i+1).padStart(2,'0'),invested_minor:i>7?400000:0,funds:i>7?{Alpha:300000,Beta:100000}:{}}))};}
     else if(path==='/ledger/subscriptions'){const cancelled=state.netflixDecision==='cancelled';const sub=(merchant,key,amount,status,email)=>({key,merchant,currency:'INR',period:'monthly',amount_minor:amount,monthly_minor:amount,counted_monthly_minor:status==='active'?amount:0,last_charged_at:stamp,renews_on:state.renewSoon||'2099-10-05',spending_category:'Entertainment and subscriptions',charges:3,category:'streaming',email_id:email,evidence:'Rs '+amount/100+' charged',basis:'stated',status,status_reason:status==='active'?'Charged recently.':'You marked it cancelled.',decision:status==='active'?null:'cancelled',cancel_email_id:null,cancel_evidence:null,history:[{entry_id:31,email_id:email,occurred_at:'2026-08-05T08:00:00.000000Z',amount_minor:amount-1000},{entry_id:32,email_id:email,occurred_at:'2026-09-05T08:00:00.000000Z',amount_minor:amount}]});const netflix=sub('Netflix','netflix|INR',64900,cancelled?'cancelled':'active','synthetic-2');const spotify=sub('Spotify','spotify|INR',11900,'active','synthetic-4');const active=[netflix,spotify].filter(item=>item.status==='active');data={...identity,subscriptions:[...active,...[netflix].filter(item=>item.status!=='active')],totals:[{currency:'INR',monthly_minor:active.reduce((sum,item)=>sum+item.monthly_minor,0),count:active.length}],insights:active.length>1?[{kind:'overlap',category:'streaming',currency:'INR',merchants:active.map(item=>item.merchant),monthly_minor:76800}]:[]};}
     else if(path.endsWith('/risk/review')){state.riskReviewed=true;state.rows[1].risk.reviewed_at='2026-09-28T10:00:00.000000Z';data={email_id:'synthetic-1',reviewed_at:'2026-09-28T10:00:00.000000Z',message:'Marked as reviewed.'};}
     else if(path==='/tasks/retry-all'){state.retryAll=(state.retryAll||0)+1;data={tasks:11,downloads:14,message:'11 email(s) and 14 download(s) will be retried.'};}
@@ -112,7 +112,7 @@ async function setup(page) {
 
 test('stats are account totals and readiness is honest',async({page})=>{
   await setup(page);
-  await expect(page.getByText('1–20 of 24 matching saved emails')).toBeVisible();
+  await expect(page.getByText('1–20 of 24 matching saved emails').first()).toBeVisible();
   await expect(page.getByRole('heading',{name:'Saved emails',exact:true}).locator('..')).toContainText('24');
   await expect(page.getByText('1.3 s',{exact:true})).toBeVisible(); // 1201 ms, one decimal, rounded up
   await page.getByRole('button',{name:'Systems healthy'}).click();
@@ -334,11 +334,13 @@ test('Money tab shows spending, subscriptions and corrections without amounts le
   await expect(panel.getByText('Amounts never leave this computer')).toBeVisible();
   await expect(panel.locator('.money-metric').filter({hasText:/^Spent/})).toContainText('₹1,524');
   await expect(panel.locator('.money-metric').filter({hasText:'Subscriptions'})).toContainText('₹768 / month');
-  await expect(panel.getByText('You pay for 2 streaming services (Netflix, Spotify): ₹768 a month.')).toBeVisible();
-  await expect(panel.getByRole('img',{name:/Monthly spending/})).toBeVisible();
+  await expect(panel.getByRole('region',{name:'Spending by month'})).toBeVisible();
   await panel.getByRole('button',{name:'Previous month'}).click();
   await expect.poll(()=>state.ledgerMonths.includes('2026-08')).toBe(true);
   await panel.getByRole('button',{name:'Next month'}).click();
+  await panel.locator('.money-views').getByRole('button',{name:'Subscriptions'}).click();
+  await expect(panel.getByText('You pay for 2 streaming services (Netflix, Spotify): ₹768 a month.')).toBeVisible();
+  await panel.locator('.money-views').getByRole('button',{name:'Transactions'}).click();
   const entry=panel.locator('.money-entry').first();
   await expect(entry).toContainText('₹265');
   await entry.getByRole('button',{name:'Correct'}).click();
@@ -361,22 +363,28 @@ test('Money tab shows its working and recalculates when you exclude a payment or
   await expect(working).toContainText('The sum of 4 counted payments');
   await expect(working.locator('.money-left-out')).toContainText('Duplicate copy');
   await expect(working.locator('.money-left-out')).toContainText('Needs your check: possible duplicate');
-  await expect(panel.locator('.money-subscriptions-section .money-equation')).toContainText('₹649 + ₹119 = ₹768 a month');
   await panel.locator('.money-metric').filter({hasText:'Needs your check'}).click();
   await expect(panel.getByRole('region',{name:'Payments to check'})).toContainText('Spice Garden');
-  await panel.getByRole('button',{name:'Overview'}).click();
+  await panel.locator('.money-views').getByRole('button',{name:'Subscriptions'}).click();
+  await expect(panel.locator('.money-subscriptions-section .money-equation')).toContainText('₹649 + ₹119 = ₹768 a month');
+  await panel.locator('.money-views').getByRole('button',{name:'Transactions'}).click();
   const entry=panel.locator('.money-entry').first();
   await expect(entry.locator('.money-status')).toContainText('Counted');
   await entry.getByRole('button',{name:"Don't count"}).click();
   await expect.poll(()=>state.ledgerDecisions?.[0]).toEqual({target:'entry',key:'synthetic-0',decision:'exclude'});
+  await panel.locator('.money-views').getByRole('button',{name:'Overview'}).click();
   await expect(panel.locator('.money-metric').filter({hasText:/^Spent/})).toContainText('₹1,259');
+  await panel.locator('.money-views').getByRole('button',{name:'Transactions'}).click();
   await expect(panel.locator('.money-entry').first()).toContainText('Excluded by you');
   await panel.locator('.money-entry').first().getByRole('button',{name:'Undo my choice'}).click();
   await expect.poll(()=>state.ledgerDecisions?.[1]).toEqual({target:'entry',key:'synthetic-0',decision:null});
+  await panel.locator('.money-views').getByRole('button',{name:'Subscriptions'}).click();
   await panel.locator('.money-subscription').filter({hasText:'Netflix'}).getByRole('button',{name:'I cancelled it'}).click();
   await expect.poll(()=>state.ledgerDecisions?.[2]).toEqual({target:'subscription',key:'netflix|INR',decision:'cancelled'});
-  await expect(panel.locator('.money-metric').filter({hasText:'Subscriptions'})).toContainText('₹119 / month');
   await expect(panel.locator('.money-subscriptions-section .money-equation')).toContainText('₹119 = ₹119 a month');
+  await panel.locator('.money-views').getByRole('button',{name:'Overview'}).click();
+  await expect(panel.locator('.money-metric').filter({hasText:'Subscriptions'})).toContainText('₹119 / month');
+  await panel.locator('.money-views').getByRole('button',{name:'Subscriptions'}).click();
   await expect(panel.locator('.money-ended')).toContainText('Ended, cancelled or removed (1)');
 });
 test('Invested counts each SIP installment once, with its proof, and is never spending',async({page})=>{
@@ -426,32 +434,44 @@ test('Money sections: categories, filters and export, subscriptions, investments
   const panel=page.locator('#panel-money');
   const where=panel.getByRole('region',{name:'Spending by category'});
   await expect(where).toContainText('Food delivery');
-  await expect(where).toContainText('Alcohol is counted under Food and dining');
+  await expect(where).toContainText('Alcohol counts as Food and dining');
   await where.getByRole('button',{name:/Food delivery/}).click();
   await expect.poll(()=>state.ledgerQueries.some(query=>query.includes('category=food_delivery')&&query.includes('status=counted')),{timeout:15000}).toBe(true);
   await expect(panel.getByRole('button',{name:'Transactions'})).toHaveAttribute('aria-pressed','true');
   const entry=panel.locator('.money-entry').first();
-  await expect(entry.locator('.money-category-chip')).toHaveText('Food delivery');
-  await entry.getByRole('button',{name:'Change category'}).click();
-  await entry.getByRole('combobox').selectOption('groceries');
+  await expect(entry.locator('.money-category-chip .chip-label')).toHaveText('Food delivery');
+  await entry.getByLabel('Category for every payment from Swiggy').selectOption('groceries');
   await expect.poll(()=>state.categoryChoices?.[0],{timeout:15000}).toEqual({merchant_key:'swiggy',category:'groceries'});
-  await expect(panel.locator('.money-entry').first().locator('.money-category-chip')).toHaveText('Groceries');
-  await panel.locator('.money-entry').first().getByRole('button',{name:'Undo category'}).click();
+  await expect(panel.locator('.money-entry').first().locator('.money-category-chip .chip-label')).toHaveText('Groceries');
+  await panel.locator('.money-entry').first().getByLabel('Category for every payment from Swiggy').selectOption('__auto');
   await expect.poll(()=>state.categoryChoices?.[1],{timeout:15000}).toEqual({merchant_key:'swiggy',category:null});
   await panel.getByPlaceholder('Search merchant, quote or category').fill('swig');
   await expect.poll(()=>state.ledgerQueries.some(query=>query.includes('search=swig')),{timeout:15000}).toBe(true);
   await panel.getByLabel('All months').check();
   await expect.poll(()=>state.ledgerQueries.some(query=>!query.includes('month=')&&query.includes('search=swig')),{timeout:15000}).toBe(true);
-  await page.route('**/ledger/export.csv**',route=>route.fulfill({status:200,headers:{'content-type':'text/csv','content-disposition':'attachment; filename="mailmind-transactions-all.csv"','access-control-allow-origin':'http://127.0.0.1:18106','access-control-allow-credentials':'true','access-control-expose-headers':'Content-Disposition'},body:'date,merchant\n'}));
+  state.exportQueries=[];
+  await page.route('**/ledger/export.csv**',route=>(state.exportQueries.push(route.request().url()),route.fulfill({status:200,headers:{'content-type':'text/csv','content-disposition':'attachment; filename="mailmind-transactions-all.csv"','access-control-allow-origin':'http://127.0.0.1:18106','access-control-allow-credentials':'true','access-control-expose-headers':'Content-Disposition'},body:'date,merchant\n'})));
   const download=page.waitForEvent('download');
   await panel.getByRole('button',{name:'Export CSV'}).click();
   expect((await download).suggestedFilename()).toBe('mailmind-transactions-all.csv');
-  await panel.getByRole('button',{name:'Subscriptions'}).click();
+  // A month with nothing never downloads an empty file: it exports every month and says so.
+  await panel.getByRole('checkbox',{name:'All months'}).uncheck();
+  await panel.getByPlaceholder('Search merchant, quote or category').fill('');
+  await panel.getByRole('button',{name:'Not counted',exact:true}).click();
+  await expect(panel.locator('.breakdown-empty')).toBeVisible({timeout:15000});
+  const exported=state.exportQueries.length;
+  const second=page.waitForEvent('download');
+  await panel.getByRole('button',{name:'Export CSV'}).click();
+  await second;
+  expect(state.exportQueries[exported]).not.toContain('month=');
+  await expect(panel.getByRole('status').filter({hasText:'so the file has every month'})).toBeVisible();
+  await panel.locator('.money-views').getByRole('button',{name:'Subscriptions'}).click();
   await expect(panel.getByRole('region',{name:'Renewals in the next 60 days'})).toContainText('Netflix');
   await panel.getByRole('region',{name:'Subscription history'}).getByText('Netflix').first().click();
   await expect(panel.getByRole('region',{name:'Subscription history'})).toContainText('Up ₹10');
-  await panel.getByRole('button',{name:'Investments'}).click();
-  await expect(panel.getByRole('region',{name:'Invested by month'})).toContainText('by fund and folio');
+  await panel.locator('.money-views').getByRole('button',{name:'Investments'}).click();
+  await expect(panel.getByRole('region',{name:'Invested by month'})).toContainText('Alpha');
+  await expect(panel.getByRole('region',{name:'This month by fund'})).toContainText('Beta');
   await panel.getByRole('button',{name:/Needs your check/}).click();
   await expect(panel.getByRole('region',{name:'Payments to check'})).toContainText('Spice Garden');
   await expect(panel.getByRole('region',{name:'Investment confirmations to check'})).toContainText('Layout not known yet');
@@ -466,6 +486,7 @@ test('Money filters reload at once with a visible loading state, and the review 
   // REGRESSION (seen in use): the list's "Needs your check" chip filtered this
   // month's payments and showed 0 while the card and the queue said 1. It now
   // opens the queue and shows the same number.
+  await panel.locator('.money-views').getByRole('button',{name:'Transactions'}).click();
   const chip=panel.locator('.money-review-link');
   await expect(chip).toContainText('2');
   await expect(panel.locator('.money-filters').getByRole('button',{name:'Needs your check',exact:true})).toHaveCount(0);
@@ -476,8 +497,8 @@ test('Money filters reload at once with a visible loading state, and the review 
   // A filter reloads straight away (not at the next poll) and says so meanwhile.
   await page.route('**/ledger/entries**',async route=>{await new Promise(resolve=>setTimeout(resolve,900));await route.fallback();});
   const before=state.ledgerQueries.length;
-  await panel.getByRole('button',{name:'Transactions'}).click();
-  await panel.getByLabel('Category').selectOption('groceries');
+  await panel.locator('.money-views').getByRole('button',{name:'Transactions'}).click();
+  await panel.locator('.money-filter-bar').getByRole('combobox',{name:'Category'}).selectOption('groceries');
   await expect(panel.getByRole('status').filter({hasText:'Updating'})).toBeVisible({timeout:1500});
   await expect.poll(()=>state.ledgerQueries.slice(before).some(query=>query.includes('category=groceries')),{timeout:2500}).toBe(true);
   await expect(panel.locator('.money-body')).toHaveAttribute('aria-busy','false',{timeout:5000});
@@ -493,6 +514,7 @@ test('Open in Inbox shows that the source email is being found, never the previo
   await setup(page);
   await page.route('**/emails?**',async route=>{if(route.request().url().includes('email_id='))await new Promise(resolve=>setTimeout(resolve,1200));await route.fallback();});
   await page.getByRole('tab',{name:'Money'}).click();
+  await page.locator('#panel-money .money-views').getByRole('button',{name:'Transactions'}).click();
   await page.locator('#panel-money .money-entry').first().getByRole('button',{name:'Open source'}).click();
   const dialog=page.getByRole('dialog');
   await expect(dialog).toBeVisible();
@@ -540,11 +562,45 @@ test('plan-ahead reminders: shown above the tabs with the disclaimer, open the p
   await expect.poll(()=>state.reminderDismissed).toBe('festival:diwali:2027-10-29:8w');
   await expect(bar).toHaveCount(0);
 });
+test('Money dashboard: every tile opens its section, and the summary is slim outside the Inbox',async({page})=>{
+  await setup(page);
+  await expect(page.locator('.stats-grid, .stats')).not.toHaveCount(0);
+  await page.getByRole('tab',{name:'Money'}).click();
+  const strip=page.locator('.stats-strip');
+  await expect(strip).toHaveClass(/stats-strip/);
+  await expect(strip).toContainText('Spent this month₹1,524');
+  const panel=page.locator('#panel-money');
+  const views=panel.locator('.money-views');
+  const opens=async(tile,link,section)=>{
+    await panel.getByRole('region',{name:tile}).getByRole('button',{name:link}).click();
+    await expect(views.getByRole('button',{name:section})).toHaveAttribute('aria-pressed','true');
+    await views.getByRole('button',{name:'Overview'}).click();
+  };
+  await opens('Spending by category',/^Transactions/,'Transactions');
+  await opens('Coming up',/^Plan ahead/,'Plan ahead');
+  await opens('Subscriptions overview',/^Subscriptions/,'Subscriptions');
+  // The counted bar: one click on a part shows those payments.
+  await panel.getByRole('button',{name:/^Counted as spent: .*show these payments/}).click();
+  await expect(views.getByRole('button',{name:'Transactions'})).toHaveAttribute('aria-pressed','true');
+  await expect(panel.locator('.filter-chips')).toContainText('Counted');
+  await panel.getByRole('button',{name:/Overview/}).first().click();
+  // Months move with the arrow keys.
+  await views.getByRole('button',{name:'Overview'}).focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(panel.getByRole('group',{name:'Month'})).toContainText('August 2026');
+});
 test('Money tab fits a narrow screen',async({page})=>{
   await page.setViewportSize({width:375,height:812});await setup(page);
   await page.getByRole('tab',{name:'Money'}).click();
+  const fits=()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth);
+  await expect(page.locator('#panel-money .money-dashboard')).toBeVisible();
+  await expect.poll(fits).toBe(true);
+  for (const name of ['Transactions','Subscriptions','Investments','Plan ahead']) {
+    await page.locator('#panel-money .money-views').getByRole('button',{name}).click();
+    await expect.poll(fits,{message:name+' fits'}).toBe(true);
+  }
+  await page.locator('#panel-money .money-views').getByRole('button',{name:'Transactions'}).click();
   await expect(page.locator('#panel-money .money-entry').first()).toBeVisible();
-  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
 });
 test('Ask tab answers with verified citations that open the source email',async({page})=>{
   const state=await setup(page);
@@ -637,14 +693,14 @@ test('failed feedback stays visible without false success',async({page})=>{
   await page.getByRole('button',{name:'Dismiss error'}).click();await expect(page.getByRole('alert')).toHaveCount(0);
 });
 test('pending feedback blocks duplicate actions',async({page})=>{
-  const state=await setup(page);state.feedbackDelay=500;const button=page.getByRole('article',{name:'Synthetic email 0',exact:true}).getByRole('button',{name:'Confirm'});
+  const state=await setup(page);state.feedbackDelay=2000;const button=page.getByRole('article',{name:'Synthetic email 0',exact:true}).getByRole('button',{name:'Confirm'});
   await button.dblclick();await expect(button).toBeDisabled();await expect.poll(()=>state.feedbackCalls).toBe(1);
   await expect(page.getByRole('article',{name:'Synthetic email 0',exact:true}).getByRole('button',{name:'Undo'})).toBeVisible();expect(state.feedbackCalls).toBe(1);
 });
 test('pagination, search empty results and clearing filters work',async({page})=>{
-  await setup(page);await page.getByRole('button',{name:'Next page'}).click();await expect(page.getByText('21–24 of 24 matching saved emails')).toBeVisible();
+  await setup(page);await page.getByRole('button',{name:'Next page'}).first().click();await expect(page.getByText('21–24 of 24 matching saved emails')).toBeVisible();
   await page.getByLabel('Search sender, subject, body, or meaning').fill('does-not-exist');
-  await expect(page.getByText('No emails match these filters.',{exact:false})).toBeVisible();await page.getByRole('button',{name:'Clear search'}).click();await expect(page.getByText('1–20 of 24 matching saved emails')).toBeVisible();
+  await expect(page.getByText('No emails match these filters.',{exact:false})).toBeVisible();await page.getByRole('button',{name:'Clear search'}).click();await expect(page.getByText('1–20 of 24 matching saved emails').first()).toBeVisible();
 });
 test('search and action feedback do not move the viewport or remove the current board',async({page})=>{
   test.setTimeout(45000); // waits ~6 s for a toast to auto-hide; slow under parallel load

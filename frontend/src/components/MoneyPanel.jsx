@@ -1,33 +1,29 @@
-import { lazy, Suspense, useState } from 'react';
-import { CalendarClock, Check, ChevronLeft, ChevronRight, CircleHelp, IndianRupee, ListChecks, Pencil, PiggyBank, Receipt, Repeat, RotateCcw, ShieldCheck, TriangleAlert, Undo2, X } from 'lucide-react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, IndianRupee, ListChecks, Pencil, PiggyBank, Receipt, Repeat, RotateCcw, ShieldCheck, TriangleAlert, Undo2, X } from 'lucide-react';
 import { Surface, SectionTitle } from './ui/Surface';
 import { SourceEmailDialog } from './SourceEmailDialog';
-import { CategoryBreakdown, CategoryControl, InvestmentTrend, PlanAhead, RenewalCalendar, ReviewQueue, SubscriptionHistory, TransactionFilters } from './MoneyViews';
-import { daysUntil, formatMoney, KIND_LABELS, monthLabel, monthlyWorking, OVERRULABLE, parseMoney, shiftMonth, SOURCE_LABELS, STATUS_LABELS, SUBSCRIPTION_STATUS } from '../money';
+import { CategorySelect, InvestmentTrend, PlanAhead, RenewalCalendar, ReviewQueue, SpendingCalendar, SubscriptionHistory, TransactionFilters } from './MoneyViews';
+import { MoneyDashboard, RenewalStrip } from './MoneyDashboard';
+import { SERIES, OTHER } from '../chartPalette';
+import { daysUntil, formatDay, formatMoney, KIND_LABELS, monthLabel, monthlyWorking, OVERRULABLE, parseMoney, shiftMonth, SOURCE_LABELS, STATUS_LABELS, SUBSCRIPTION_STATUS } from '../money';
 import { formatEmailTime } from '../dashboard';
 
-// Recharts is shared with the Usage tab and loads on demand.
-const MoneyChart = lazy(() => import('./MoneyChart').then(module => ({ default: module.MoneyChart })));
+const Donut = lazy(() => import('./MoneyCharts').then(module => ({ default: module.Donut })));
 
 // List filters. "Needs your check" is not one of them: it means one thing
 // everywhere, the queue across all months (payments and investment
 // confirmations), opened by its own button with the same count.
 const FILTERS = [['all', 'All'], ['counted', 'Counted'], ['not_counted', 'Not counted']];
-const shortDate = day => new Date(day + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-
-function Metric({ icon: Icon, label, value, note, tone, onClick }) {
-  const body = <><Icon size={16} aria-hidden='true' /><span>{label}</span><strong>{value}</strong>{note && <small>{note}</small>}</>;
-  return onClick ? <button type='button' className={'money-metric ' + (tone || '')} onClick={onClick}>{body}</button>
-    : <div className={'money-metric ' + (tone || '')}>{body}</div>;
-}
 
 // The working behind the month's numbers: what was added, what was left out
-// and why. Every amount here is the sum of rows in the list below.
+// and why. Collapsed by default; "What was counted" on the dashboard opens it.
 function Calculation({ calculation, totals, bills, needsCheck, showRows }) {
   const { currency, spent, refunds, not_counted: leftOut } = calculation;
   const money = minor => formatMoney(minor, currency);
-  return <details className='money-calculation' open>
-    <summary><ListChecks size={15} aria-hidden='true' />How these numbers were calculated</summary>
+  return <details className='money-calculation' id='money-working'>
+    <summary><ListChecks size={15} aria-hidden='true' />How these numbers were calculated
+      <span className='summary-line'>{money(spent.amount_minor)} spent from {spent.count} payment{spent.count === 1 ? '' : 's'}{leftOut.length ? ` · ${leftOut.reduce((sum, item) => sum + item.count, 0)} left out` : ''}</span>
+      <ChevronDown size={14} aria-hidden='true' className='summary-chevron' /></summary>
     <ol className='money-working'>
       <li><span>Spent</span><strong>{money(spent.amount_minor)}</strong>
         <small>The sum of {spent.count} counted payment{spent.count === 1 ? '' : 's'} (purchases, subscription charges and debits). <button type='button' className='link-button' onClick={() => showRows('counted')}>Show them</button></small></li>
@@ -50,6 +46,8 @@ function Calculation({ calculation, totals, bills, needsCheck, showRows }) {
   </details>;
 }
 
+// One payment in two compact lines: what, when, its category (a one-click
+// menu) and status, the amount; then why, the quote and the actions.
 function EntryRow({ entry, categories, disabled, mutate, onSource }) {
   const [editing, setEditing] = useState(false);
   const [amount, setAmount] = useState((entry.amount_minor / 100).toFixed(2));
@@ -72,26 +70,24 @@ function EntryRow({ entry, categories, disabled, mutate, onSource }) {
   const canExclude = !entry.decision && entry.status !== 'not_counted';
   const sign = entry.status === 'counted' && entry.reason === 'refund' ? '+' : '';
   return <li className={'money-entry ' + entry.kind + ' status-' + entry.status}>
-    <div className='money-entry-main'>
-      <div>
-        <strong>{entry.merchant_display}</strong>
-        <span className='money-entry-meta'>{KIND_LABELS[entry.kind]} · {formatEmailTime(entry.occurred_at)} · #{entry.entry_id}{entry.user_corrected ? ' · corrected by you' : ''}</span>
-      </div>
+    <div className='entry-line'>
+      <span className='entry-merchant'><strong>{entry.merchant_display}</strong>
+        <small className='money-entry-meta'>{formatEmailTime(entry.occurred_at)} · {KIND_LABELS[entry.kind]}{entry.user_corrected ? ' · corrected by you' : ''}</small></span>
+      {categories && <CategorySelect entry={entry} categories={categories} disabled={disabled} mutate={mutate} />}
+      <span className={'money-status ' + entry.status}><span className='money-status-chip'>{STATUS_LABELS[entry.status]}</span></span>
       <span className='money-amount'>{sign}{formatMoney(entry.amount_minor, entry.currency)}</span>
     </div>
-    <p className={'money-status ' + entry.status}>
-      <span className='money-status-chip'>{STATUS_LABELS[entry.status]}</span>
-      <span><strong>{entry.reason_label}.</strong> {entry.reason_text}{entry.related_to ? ` (see #${entry.related_to})` : ''}{entry.decision ? ' Your choice.' : ''}</span>
-    </p>
-    {categories && <CategoryControl entry={entry} categories={categories} disabled={disabled} mutate={mutate} />}
-    {entry.evidence ? <q className='signal-evidence'>{entry.evidence}</q> : <p className='money-entry-meta'>No quote was found for this amount.</p>}
-    <div className='actions money-entry-actions'>
-      {canCount && <button className='button ghost compact' disabled={disabled} onClick={() => decide('count')}><Check size={13} />Count it</button>}
-      {canExclude && <button className='button ghost compact' disabled={disabled} onClick={() => decide('exclude')}><X size={13} />Don&apos;t count</button>}
-      {entry.decision && <button className='button ghost compact' disabled={disabled} onClick={() => decide(null)}><RotateCcw size={13} />Undo my choice</button>}
-      <button className='button ghost compact' onClick={() => onSource(entry)}><Receipt size={13} />Open source</button>
-      <button className='button ghost compact' disabled={disabled} aria-expanded={editing} onClick={() => setEditing(value => !value)}><Pencil size={13} />{editing ? 'Cancel' : 'Correct'}</button>
-      <span className='money-source' title='How this amount was found'>{SOURCE_LABELS[entry.source]}</span>
+    <div className='entry-detail'>
+      <p className='entry-reason'><strong>{entry.reason_label}.</strong> {entry.reason_text}{entry.related_to ? ` (see #${entry.related_to})` : ''}{entry.decision ? ' Your choice.' : ''}
+        {entry.evidence ? <q className='entry-quote' title={entry.evidence}>{entry.evidence}</q> : <span className='entry-quote missing'>No quote was found for this amount.</span>}</p>
+      <div className='entry-actions'>
+        {canCount && <button className='button ghost compact' disabled={disabled} onClick={() => decide('count')}><Check size={13} />Count it</button>}
+        {canExclude && <button className='button ghost compact' disabled={disabled} onClick={() => decide('exclude')}><X size={13} />Don&apos;t count</button>}
+        {entry.decision && <button className='button ghost compact' disabled={disabled} onClick={() => decide(null)}><RotateCcw size={13} />Undo my choice</button>}
+        <button className='button ghost compact' onClick={() => onSource(entry)}><Receipt size={13} />Open source</button>
+        <button className='button ghost compact' disabled={disabled} aria-expanded={editing} onClick={() => setEditing(value => !value)}><Pencil size={13} />{editing ? 'Cancel' : 'Correct'}</button>
+        <span className='money-source' title='How this amount was found'>{SOURCE_LABELS[entry.source]}</span>
+      </div>
     </div>
     {editing && <form className='money-edit' onSubmit={save} onKeyDown={event => { if (event.key === 'Escape') setEditing(false); }}>
       <label>Amount ({entry.currency})<input inputMode='decimal' value={amount} onChange={event => setAmount(event.target.value)} aria-invalid={minor == null} /></label>
@@ -116,7 +112,7 @@ function SubscriptionRow({ item, disabled, mutate, onSource }) {
       </div>
       <span className={'money-status-chip ' + item.status}>{SUBSCRIPTION_STATUS[item.status]}</span>
     </div>
-    <p className='money-entry-meta'>{item.status_reason}{item.status === 'active' ? ` Renews ${shortDate(item.renews_on)}${days >= 0 ? ` (in ${days} day${days === 1 ? '' : 's'})` : ''}.` : ''}</p>
+    <p className='money-entry-meta'>{item.status_reason}{item.status === 'active' ? ` Renews ${formatDay(item.renews_on)}${days >= 0 ? ` (in ${days} day${days === 1 ? '' : 's'})` : ''}.` : ''}</p>
     {item.cancel_evidence && <q className='signal-evidence'>{item.cancel_evidence}</q>}
     <div className='actions money-entry-actions'>
       {item.status === 'active' && !item.decision && <>
@@ -158,7 +154,7 @@ function Investments({ data, onSource }) {
       <details className='money-installments'>
         <summary>All {data.installments.length} installment{data.installments.length === 1 ? '' : 's'} with their proof</summary>
         <ul>{data.installments.map((item, index) => <li key={index}>
-          <div><strong>{item.fund}</strong><small>{item.scheme} · folio {item.folio} · {shortDate(item.trade_date)}{item.reference ? ' · transaction ' + item.reference : ''}
+          <div><strong>{item.fund}</strong><small>{item.scheme} · folio {item.folio} · {formatDay(item.trade_date)}{item.reference ? ' · transaction ' + item.reference : ''}
             {item.check ? ' · ' + CHECKS[item.check] : ''}{!item.counted ? ' · not added' : ''}</small></div>
           <span className={'money-amount' + (item.counted ? '' : ' muted')}>{item.amount_minor === null ? 'Amount not stated' : money(item.amount_minor)}</span>
           <div className='actions'>{item.proofs.map(proof => <button key={proof.email_id} className='button ghost compact' onClick={() => onSource(proof)}><Receipt size={13} />{SOURCE_NAMES[proof.source]}</button>)}</div>
@@ -168,7 +164,7 @@ function Investments({ data, onSource }) {
     {data.in_spam?.length > 0 && <p className='money-warning' role='status'><TriangleAlert size={14} aria-hidden='true' />
       {data.in_spam.length} investment record{data.in_spam.length === 1 ? ' was' : 's were'} sorted into Spam. {data.in_spam.length === 1 ? 'It is' : 'They are'} still counted here; check {data.in_spam.length === 1 ? 'it' : 'them'} in Inbox under Spam, and correct the label so similar mail is not marked as spam again.
       <button type='button' className='link-button' onClick={() => onSource({ email_id: data.in_spam[0].email_id, evidence: '' })}>Open the latest</button></p>}
-    {data.schedule && <p className='money-rules'>Last SIP debit notice: {money(data.schedule.amount_minor)} for {data.schedule.installments} installments, debited on {shortDate(data.schedule.debit_on)}. A notice is a schedule, never counted. <button type='button' className='link-button' onClick={() => onSource({ email_id: data.schedule.email_id, evidence: data.schedule.evidence })}>Open notice</button></p>}
+    {data.schedule && <p className='money-rules'>Last SIP debit notice: {money(data.schedule.amount_minor)} for {data.schedule.installments} installments, debited on {formatDay(data.schedule.debit_on)}. A notice is a schedule, never counted. <button type='button' className='link-button' onClick={() => onSource({ email_id: data.schedule.email_id, evidence: data.schedule.evidence })}>Open notice</button></p>}
     {data.unrecognised.length > 0 && <ul className='money-left-out'>{data.unrecognised.map(item => <li key={item.email_id} className='needs-check'>
       <div><strong>Needs your check: a confirmation MailMind cannot read yet</strong><small>{item.description}. Its layout is not one MailMind knows, so it is not counted rather than guessed.</small></div>
       <button type='button' className='link-button' onClick={() => onSource({ email_id: item.email_id, evidence: '' })}>Open</button>
@@ -206,11 +202,46 @@ function Subscriptions({ data, currency, disabled, mutate, onSource }) {
 
 const VIEWS = [['overview', 'Overview'], ['transactions', 'Transactions'], ['subscriptions', 'Subscriptions'], ['investments', 'Investments'], ['plan', 'Plan ahead'], ['review', 'Needs your check']];
 
+// Subscriptions on their own page: the share of each, and when they renew.
+function SubscriptionShare({ data, currency }) {
+  const active = (data?.subscriptions || []).filter(item => item.status === 'active' && item.currency === currency)
+    .sort((a, b) => b.monthly_minor - a.monthly_minor || a.key.localeCompare(b.key));
+  if (!active.length) return null;
+  const total = active.reduce((sum, item) => sum + item.monthly_minor, 0);
+  const parts = active.slice(0, SERIES.length).map((item, index) => ({ key: item.key, label: item.merchant, value: item.monthly_minor, color: SERIES[index] }));
+  const rest = active.slice(SERIES.length).reduce((sum, item) => sum + item.monthly_minor, 0);
+  if (rest) parts.push({ key: 'other', label: 'Other', value: rest, color: OTHER });
+  return <section className='dash-tile' aria-label='Subscription share'>
+    <header><h3>Where the {formatMoney(total, currency)} a month goes</h3></header>
+    <div className='share-row'>
+      <Suspense fallback={null}><Donut parts={parts} total={total} currency={currency} centre='a month' label={'Active subscriptions: ' + formatMoney(total, currency) + ' a month'} /></Suspense>
+      <div><h4 className='dash-subhead'>Next 12 months</h4><RenewalStrip subscriptions={active} /></div>
+    </div>
+  </section>;
+}
+
 export function MoneyPanel({ snapshot, loading = false, query, setQuery, disabled, mutate, api, openSource }) {
   const ledger = snapshot.ledger;
   const [source, setSource] = useState(null);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
+  const [exportNote, setExportNote] = useState('');
+  const [day, setDay] = useState('');
+  const month = ledger?.summary?.month;
+  const view = query.ledgerView || 'overview';
+  // Keyboard: Left and Right change the month (not while typing).
+  useEffect(() => {
+    if (!month) return undefined;
+    const onKey = event => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.target.closest('input, select, textarea, [role="tab"], [contenteditable="true"]')) return;
+      if (document.getElementById('panel-money')?.hidden || ['review', 'plan'].includes(view)) return;
+      event.preventDefault();
+      setQuery(previous => ({ ...previous, ledgerMonth: shiftMonth(month, event.key === 'ArrowLeft' ? -1 : 1), ledgerOffset: 0 }));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [month, view, setQuery]);
   if (!ledger || ledger.state === 'disabled') return <Surface className='money-panel'><p className='empty-state'>The Money tab is switched off. Set MAILMIND_LEDGER_ENABLED=true and restart MailMind.</p></Surface>;
   if (ledger.state === 'unavailable') return <Surface className='money-panel'><p className='empty-state'>Connect Google to see this account&apos;s spending.</p></Surface>;
   if (ledger.state === 'error' || !ledger.summary) return <Surface className='money-panel'><div className='section-error' role='alert'><strong>Spending could not be loaded.</strong><p>{ledger.error?.message}</p></div></Surface>;
@@ -221,11 +252,7 @@ export function MoneyPanel({ snapshot, loading = false, query, setQuery, disable
   const subscriptionData = ledger.subscriptions;
   const active = (subscriptionData?.subscriptions || []).filter(item => item.status === 'active' && item.currency === currency);
   const monthly = (subscriptionData?.totals || []).find(item => item.currency === currency)?.monthly_minor ?? 0;
-  const next = active.filter(item => daysUntil(item.renews_on) >= 0).sort((a, b) => a.renews_on.localeCompare(b.renews_on))[0];
-  const entries = ledger.entries?.entries || [];
-  const month = summary.month;
   const status = FILTERS.some(([value]) => value === query.ledgerStatus) ? query.ledgerStatus : 'all';
-  const view = query.ledgerView || 'overview';
   // One number from the server, the same as the queue's length.
   const reviewCount = summary.needs_check;
   const top = () => {
@@ -235,18 +262,23 @@ export function MoneyPanel({ snapshot, loading = false, query, setQuery, disable
       panel.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
     }
   };
-  const setView = value => { setQuery(previous => ({ ...previous, ledgerView: value, ledgerOffset: 0 })); top(); };
-  const goMonth = delta => setQuery(previous => ({ ...previous, ledgerMonth: shiftMonth(month, delta), ledgerOffset: 0 }));
-  const showRows = value => {
-    if (value === 'needs_check') { setView('review'); return; }
-    setQuery(previous => ({ ...previous, ledgerView: 'transactions', ledgerStatus: value, ledgerCategory: '', ledgerOffset: 0 }));
+  const setView = value => { setDay(''); setQuery(previous => ({ ...previous, ledgerView: value, ledgerOffset: 0 })); top(); };
+  // Dashboard drill-down: open Transactions with exactly these filters.
+  const drill = ({ status: wanted = 'all', category = '', kind = '', search = '', allMonths = false }) => {
+    setDay('');
+    setQuery(previous => ({ ...previous, ledgerView: 'transactions', ledgerStatus: wanted, ledgerCategory: category, ledgerKind: kind,
+      ledgerSearch: search, ledgerAllMonths: allMonths, ledgerOffset: 0 }));
     top();
   };
-  const showCategory = category => { setQuery(previous => ({ ...previous, ledgerView: 'transactions', ledgerCategory: category, ledgerStatus: 'counted', ledgerOffset: 0 })); top(); };
+  const showRows = value => value === 'needs_check' ? setView('review') : drill({ status: value });
+  const goMonth = delta => setQuery(previous => ({ ...previous, ledgerMonth: shiftMonth(month, delta), ledgerOffset: 0 }));
   const exportCsv = async () => {
-    setExporting(true); setExportError('');
+    setExporting(true); setExportError(''); setExportNote('');
     const params = new URLSearchParams();
-    if (!query.ledgerAllMonths) params.set('month', month);
+    // A month with no payments would give a file with headers only: export
+    // every month instead, and say so (the list shows the same filters).
+    const emptyMonth = !query.ledgerAllMonths && (ledger.entries?.total ?? 0) === 0;
+    if (!query.ledgerAllMonths && !emptyMonth) params.set('month', month);
     if (status !== 'all') params.set('status', status);
     if (query.ledgerCategory) params.set('category', query.ledgerCategory);
     if (query.ledgerKind) params.set('kind', query.ledgerKind);
@@ -257,13 +289,34 @@ export function MoneyPanel({ snapshot, loading = false, query, setQuery, disable
       link.href = URL.createObjectURL(blob); link.download = name;
       document.body.appendChild(link); link.click(); link.remove();
       setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      if (emptyMonth) setExportNote('Nothing in ' + monthLabel(month) + ' with these filters, so the file has every month.');
     } catch (failure) { setExportError(failure.message); } finally { setExporting(false); }
   };
   const others = Object.entries(summary.totals).filter(([key]) => key !== currency);
-  const entryList = (title, showFilters) => <section className='money-entries' id='money-transactions' aria-label='Transactions'>
-    <h3>{title} <small>({ledger.entries?.total ?? 0}{status === 'all' ? '' : ' ' + STATUS_LABELS[status].toLowerCase()})</small></h3>
-    {showFilters && <TransactionFilters query={query} setQuery={setQuery} categories={categories} kinds={KIND_LABELS} onExport={exportCsv} exporting={exporting} />}
+  const labelOf = key => categories.find(item => item.key === key)?.label || key;
+  // The filters in force, each removable with one click.
+  const chips = [
+    status !== 'all' && { key: 'status', label: STATUS_LABELS[status], clear: { ledgerStatus: 'all' } },
+    query.ledgerCategory && { key: 'category', label: labelOf(query.ledgerCategory), clear: { ledgerCategory: '' } },
+    query.ledgerKind && { key: 'kind', label: KIND_LABELS[query.ledgerKind], clear: { ledgerKind: '' } },
+    query.ledgerSearch && { key: 'search', label: '"' + query.ledgerSearch + '"', clear: { ledgerSearch: '' } },
+    query.ledgerAllMonths && { key: 'months', label: 'All months', clear: { ledgerAllMonths: false } },
+    day && { key: 'day', label: formatDay(day), clear: null },
+  ].filter(Boolean);
+  const allEntries = ledger.entries?.entries || [];
+  const entries = day ? allEntries.filter(entry => new Date(entry.occurred_at).toLocaleDateString('en-CA') === day) : allEntries;
+  const entryList = (title, full) => <section className='money-entries' id='money-transactions' aria-label='Transactions'>
+    {full && <div className='money-back'>
+      <button type='button' className='link-button' onClick={() => setView('overview')}><ArrowLeft size={13} aria-hidden='true' />Overview</button>
+      {chips.length > 0 && <ul className='filter-chips' aria-label='Filters in use'>{chips.map(chip => <li key={chip.key}>
+        <button type='button' onClick={() => chip.clear ? setQuery(previous => ({ ...previous, ...chip.clear, ledgerOffset: 0 })) : setDay('')} aria-label={'Remove filter: ' + chip.label}>{chip.label}<X size={12} aria-hidden='true' /></button>
+      </li>)}</ul>}
+    </div>}
+    {full && !query.ledgerAllMonths && <SpendingCalendar summary={summary} selected={day} onDay={value => setDay(previous => previous === value ? '' : value)} />}
+    <h3>{title} <small>({day ? entries.length : ledger.entries?.total ?? 0}{status === 'all' ? '' : ' ' + STATUS_LABELS[status].toLowerCase()})</small></h3>
+    {full && <TransactionFilters query={query} setQuery={setQuery} categories={categories} kinds={KIND_LABELS} onExport={exportCsv} exporting={exporting} />}
     {exportError && <p className='section-error' role='alert'>{exportError}</p>}
+    {exportNote && <p className='usage-note' role='status'>{exportNote}</p>}
     <div className='window-selector money-filters' role='group' aria-label='Show transactions'>
       {FILTERS.map(([value, label]) => <button key={value} className={'filter-chip' + (status === value ? ' active' : '')} aria-pressed={status === value}
         onClick={() => setQuery(previous => ({ ...previous, ledgerStatus: value, ledgerOffset: 0 }))}>{label}</button>)}
@@ -271,8 +324,8 @@ export function MoneyPanel({ snapshot, loading = false, query, setQuery, disable
         title='Payments from every month and investment confirmations that are in no total until you decide'>Needs your check<span className='money-count'>{reviewCount}</span></button>
     </div>
     {entries.length ? <ul>{entries.map(entry => <EntryRow key={[entry.entry_id, entry.revision, entry.status, entry.decision, entry.category].join(':')} entry={entry} categories={categories} disabled={disabled} mutate={mutate} onSource={setSource} />)}</ul>
-      : <p className='breakdown-empty'>{status === 'all' && !query.ledgerCategory && !query.ledgerSearch && !query.ledgerKind ? 'No transactions found in this month’s saved mail.' : 'Nothing matches these filters.'}</p>}
-    {ledger.entries && ledger.entries.total > ledger.entries.limit && <div className='actions'>
+      : <p className='breakdown-empty'>{status === 'all' && !query.ledgerCategory && !query.ledgerSearch && !query.ledgerKind && !day ? 'No transactions found in this month’s saved mail.' : 'Nothing matches these filters.'}</p>}
+    {!day && ledger.entries && ledger.entries.total > ledger.entries.limit && <div className='actions'>
       <button className='button ghost compact' disabled={!query.ledgerOffset} onClick={() => setQuery(previous => ({ ...previous, ledgerOffset: Math.max(0, previous.ledgerOffset - 50) }))}><Undo2 size={13} />Newer</button>
       <button className='button ghost compact' disabled={ledger.entries.offset + ledger.entries.limit >= ledger.entries.total} onClick={() => setQuery(previous => ({ ...previous, ledgerOffset: previous.ledgerOffset + 50 }))}>Older</button>
     </div>}
@@ -280,45 +333,27 @@ export function MoneyPanel({ snapshot, loading = false, query, setQuery, disable
   return <Surface className='money-panel'>
     <SectionTitle icon={<IndianRupee size={18} />} eyebrow='From your receipts' title='Money' aside={<span className='assurance-badge'><ShieldCheck size={12} aria-hidden='true' />Amounts never leave this computer</span>} />
     <div className={'money-updating' + (loading ? ' visible' : '')} role='status' aria-live='polite'>{loading ? <><span className='money-spinner' aria-hidden='true' />Updating...</> : ''}</div>
-    <nav className='money-views' aria-label='Money sections'>
-      {VIEWS.map(([value, label]) => <button key={value} type='button' className={'filter-chip' + (view === value ? ' active' : '')} aria-pressed={view === value} onClick={() => setView(value)}>
-        {label}{value === 'review' && reviewCount ? <span className='money-count'>{reviewCount}</span> : null}</button>)}
-    </nav>
+    <div className='money-toolbar'>
+      <nav className='money-views' aria-label='Money sections'>
+        {VIEWS.map(([value, label]) => <button key={value} type='button' className={'filter-chip' + (view === value ? ' active' : '')} aria-pressed={view === value} onClick={() => setView(value)}>
+          {label}{value === 'review' && reviewCount ? <span className='money-count'>{reviewCount}</span> : null}</button>)}
+      </nav>
+      {!['review', 'plan'].includes(view) && <div className='window-selector money-month' role='group' aria-label='Month'>
+        <button className='filter-chip' aria-label='Previous month' title='Previous month (Left arrow)' onClick={() => goMonth(-1)}><ChevronLeft size={14} /></button>
+        <strong>{monthLabel(month)}</strong>
+        <button className='filter-chip' aria-label='Next month' title='Next month (Right arrow)' onClick={() => goMonth(1)}><ChevronRight size={14} /></button>
+      </div>}
+    </div>
     <div className={'money-body' + (loading ? ' busy' : '')} aria-busy={loading}>
-    {!['review', 'plan'].includes(view) && <div className='window-selector money-month' role='group' aria-label='Month'>
-      <button className='filter-chip' aria-label='Previous month' onClick={() => goMonth(-1)}><ChevronLeft size={14} /></button>
-      <strong>{monthLabel(month)}</strong>
-      <button className='filter-chip' aria-label='Next month' onClick={() => goMonth(1)}><ChevronRight size={14} /></button>
-    </div>}
-    {view === 'overview' && <>
-      <div className='money-metrics'>
-        <Metric icon={IndianRupee} label='Spent' value={formatMoney(totals.spent_minor, currency)} note={`${summary.calculation.spent.count} counted payment${summary.calculation.spent.count === 1 ? '' : 's'}${totals.refunds_minor ? ' · ' + formatMoney(totals.refunds_minor, currency) + ' refunded' : ''}`} />
-        <Metric icon={Receipt} label='Bills due' value={formatMoney(totals.bills_minor, currency)} note='Not added to spent' />
-        <Metric icon={Repeat} label='Subscriptions' value={formatMoney(monthly, currency) + ' / month'} note={active.length + ' active'} onClick={() => setView('subscriptions')} />
-        <Metric icon={CalendarClock} label='Next renewal' value={next ? next.merchant : 'None found'} note={next ? formatMoney(next.amount_minor, next.currency) + ' on ' + shortDate(next.renews_on) : null} />
-        <Metric icon={PiggyBank} label='Invested' value={formatMoney(summary.invested.amount_minor, 'INR')}
-          note={summary.invested.count ? `${summary.invested.count} installment${summary.invested.count === 1 ? '' : 's'}${summary.invested.incomplete ? ' · incomplete' : ''}` : 'None this month'}
-          tone={summary.invested.incomplete || summary.invested.problems ? 'attention' : ''} onClick={() => setView('investments')} />
-        <Metric icon={CircleHelp} label='Needs your check' value={String(reviewCount)} tone={reviewCount ? 'attention' : ''}
-          note={reviewCount ? 'Not in any total yet' : 'Nothing to check'} onClick={reviewCount ? () => setView('review') : undefined} />
-      </div>
+    {view === 'overview' && <MoneyDashboard summary={summary} ledger={ledger} monthly={monthly} activeCount={active.length} reviewCount={reviewCount}
+      drill={drill} setView={setView} setMonth={value => setQuery(previous => ({ ...previous, ledgerMonth: value, ledgerOffset: 0 }))}>
       {others.length > 0 && <p className='usage-note'>Also this month: {others.map(([key, value]) => formatMoney(value.spent_minor, key) + ' spent').join(', ')} (other currencies are never added together).</p>}
       <Calculation calculation={summary.calculation} totals={totals} bills={totals.bills_minor} needsCheck={summary.needs_check_payments} showRows={showRows} />
-      <CategoryBreakdown summary={summary} onCategory={showCategory} />
-      <Suspense fallback={<p className='usage-note' role='status'>Loading chart...</p>}><MoneyChart trend={summary.trend} currency={currency} /></Suspense>
-      <div className='breakdown-grid'>
-        <section className='usage-breakdown'>
-          <h3>Top merchants this month</h3>
-          {summary.merchants.length ? <ul className='money-merchants'>{summary.merchants.map(row => <li key={row.merchant + row.currency}>
-            <span>{row.merchant}</span><strong>{formatMoney(row.spent_minor, row.currency)}</strong><small>{row.count} counted payment{row.count === 1 ? '' : 's'}</small>
-          </li>)}</ul> : <p className='breakdown-empty'>No counted spending this month.</p>}
-        </section>
-        <Subscriptions data={subscriptionData} currency={currency} disabled={disabled} mutate={mutate} onSource={setSource} />
-      </div>
-      {entryList('Transactions in ' + monthLabel(month), false)}
-    </>}
+      <p className='usage-note'>Scanned {summary.scan.done + summary.scan.not_transaction} saved emails{summary.scan.waiting ? `, ${summary.scan.waiting} waiting` : ''}. Each amount is found on this computer and hidden from AI providers as a numbered placeholder; the provider only says which placeholder is the total.</p>
+    </MoneyDashboard>}
     {view === 'transactions' && entryList(query.ledgerAllMonths ? 'All transactions' : 'Transactions in ' + monthLabel(month), true)}
     {view === 'subscriptions' && <>
+      <SubscriptionShare data={subscriptionData} currency={currency} />
       <RenewalCalendar data={subscriptionData} currency={currency} />
       <Subscriptions data={subscriptionData} currency={currency} disabled={disabled} mutate={mutate} onSource={setSource} />
       <SubscriptionHistory data={subscriptionData} onSource={setSource} />
@@ -331,7 +366,6 @@ export function MoneyPanel({ snapshot, loading = false, query, setQuery, disable
     {view === 'review' && <ReviewQueue review={ledger.review} onSource={setSource}
       renderEntry={entry => <EntryRow key={[entry.entry_id, entry.revision, entry.status, entry.decision, entry.category].join(':')} entry={entry} categories={categories} disabled={disabled} mutate={mutate} onSource={setSource} />} />}
     </div>
-    <p className='usage-note'>Scanned {summary.scan.done + summary.scan.not_transaction} saved emails{summary.scan.waiting ? `, ${summary.scan.waiting} waiting` : ''}. Each amount is found on this computer and hidden from AI providers as a numbered placeholder; the provider only says which placeholder is the total.</p>
     {source && <SourceEmailDialog api={api} emailId={source.email_id} evidence={source.evidence} generation={snapshot.session.generation}
       onClose={() => setSource(null)} onOpenInInbox={() => { setSource(null); openSource(source.email_id); }} />}
   </Surface>;

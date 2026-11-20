@@ -6,6 +6,7 @@ const motionFeatures = () => import('./motionFeatures.js').then(module => module
 import './index.css'
 import './phase6.css'
 import './features.css'
+import './money-dashboard.css'
 import App from './App.jsx'
 
 createRoot(document.getElementById('root')).render(

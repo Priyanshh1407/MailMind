@@ -53,6 +53,13 @@ export function monthlyWorking(item) {
 export const PERIOD_LABELS = { weekly: 'week', monthly: 'month', quarterly: 'quarter', yearly: 'year' };
 export const SOURCE_LABELS = { local: 'Local rules', gemini: 'Gemini (amount filled in locally)', groq: 'Groq (amount filled in locally)' };
 
+// One date format across Money: "12 Oct 2026" (a day, "YYYY-MM-DD", or a timestamp).
+export function formatDay(value) {
+  if (!value) return '';
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(value + 'T12:00:00') : new Date(value);
+  return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
 export function daysUntil(day, today = new Date()) {
   const target = Date.UTC(...day.split('-').map((part, index) => Number(part) - (index === 1 ? 1 : 0)));
   const base = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());

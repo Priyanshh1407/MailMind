@@ -1,53 +1,58 @@
-import { useEffect, useState } from 'react';
-import { CalendarClock, Download, Luggage, PartyPopper, Receipt, Search, Tags, Wallet } from 'lucide-react';
-import { daysUntil, formatMoney, monthLabel, monthlyWorking, SUBSCRIPTION_STATUS } from '../money';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { CalendarClock, ChevronDown, Download, Luggage, PartyPopper, Receipt, Search, Wallet } from 'lucide-react';
+import { daysUntil, formatDay, formatMoney, monthLabel, monthlyWorking, SUBSCRIPTION_STATUS } from '../money';
+import { OTHER, SERIES } from '../chartPalette';
 
-const shortDate = day => new Date(day + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const Donut = lazy(() => import('./MoneyCharts').then(module => ({ default: module.Donut })));
+const StackedMonths = lazy(() => import('./MoneyCharts').then(module => ({ default: module.StackedMonths })));
 
-// What the month's counted money was spent on. Every bar is a sum of listed
-// payments, and the bars add up exactly to Spent.
-export function CategoryBreakdown({ summary, onCategory }) {
-  const currency = summary.currency;
-  const rows = summary.by_category || [];
-  const spending = rows.filter(row => row.spent_minor > 0);
-  const largest = Math.max(1, ...spending.map(row => row.spent_minor));
-  const spent = summary.totals[currency]?.spent_minor ?? 0;
-  const uncategorised = rows.find(row => row.category === 'uncategorised');
-  return <section className='money-categories' aria-label='Spending by category'>
-    <h3><Tags size={15} aria-hidden='true' />Where the money went in {monthLabel(summary.month)}</h3>
-    {spending.length ? <>
-      <ul>{spending.map(row => <li key={row.category}>
-        <button type='button' className='money-category-row' onClick={() => onCategory(row.category)} aria-label={`${row.label}: ${formatMoney(row.spent_minor, currency)}, show these payments`}>
-          <span className='money-category-name'>{row.label}<small>{row.count} payment{row.count === 1 ? '' : 's'}{row.refunds_minor ? ` · ${formatMoney(row.refunds_minor, currency)} refunded` : ''}</small></span>
-          <span className='money-category-bar' aria-hidden='true'><span style={{ width: `${Math.max(2, (row.spent_minor / largest) * 100)}%` }} /></span>
-          <strong>{formatMoney(row.spent_minor, currency)}</strong>
-        </button>
-      </li>)}</ul>
-      <p className='money-rules'>{spending.map(row => formatMoney(row.spent_minor, currency)).join(' + ')} = <strong>{formatMoney(spent, currency)}</strong> spent.
-        {' '}Categories come from the merchant name and the payment&apos;s kind, on this computer. Alcohol is counted under Food and dining.
-        {uncategorised ? ` ${uncategorised.count} payment${uncategorised.count === 1 ? ' is' : 's are'} not categorised yet: choose a category once and every payment from that merchant follows.` : ''}</p>
-    </> : <p className='breakdown-empty'>No counted spending this month.</p>}
-  </section>;
+const shortDate = formatDay;
+
+// The category of one payment as a chip that is itself the menu: one
+// click to change it for every payment from this merchant, one to undo.
+export function CategorySelect({ entry, categories, disabled, mutate }) {
+  const choose = category => mutate('ledger-category-' + entry.merchant_key, '/ledger/categories',
+    { method: 'PUT', body: { merchant_key: entry.merchant_key, category } });
+  const groups = [...new Set(categories.map(item => item.group))];
+  return <label className={'money-category-chip ' + entry.category_source} title={entry.category_reason}>
+    <span className='chip-label'>{entry.category_label}</span><ChevronDown size={12} aria-hidden='true' />
+    <select aria-label={'Category for every payment from ' + entry.merchant_display} value={entry.category_source === 'you' ? entry.category : ''} disabled={disabled}
+      onChange={event => choose(event.target.value === '__auto' ? null : event.target.value)}>
+      <option value='' disabled>{entry.category_label} ({entry.category_source === 'none' ? 'not categorised yet' : 'automatic'})</option>
+      {entry.category_source === 'you' && <option value='__auto'>Automatic again (undo my choice)</option>}
+      {groups.map(group => <optgroup key={group} label={group}>
+        {categories.filter(item => item.group === group && item.key !== 'uncategorised').map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
+      </optgroup>)}
+    </select>
+  </label>;
 }
 
-// The category of one payment, why it has it, and a merchant-wide change.
-export function CategoryControl({ entry, categories, disabled, mutate }) {
-  const [open, setOpen] = useState(false);
-  const choose = async category => {
-    if (await mutate('ledger-category-' + entry.merchant_key, '/ledger/categories', { method: 'PUT', body: { merchant_key: entry.merchant_key, category } })) setOpen(false);
-  };
-  return <div className='money-category-control'>
-    <span className={'money-category-chip ' + entry.category} title={entry.category_reason}>{entry.category_label}</span>
-    <small>{entry.category_reason}</small>
-    {entry.category_source === 'you'
-      ? <button type='button' className='link-button' disabled={disabled} onClick={() => choose(null)}>Undo category</button>
-      : <button type='button' className='link-button' disabled={disabled} aria-expanded={open} onClick={() => setOpen(value => !value)}>{open ? 'Cancel' : 'Change category'}</button>}
-    {open && <label className='money-category-select'>Every payment from {entry.merchant_display}
-      <select defaultValue='' onChange={event => event.target.value && choose(event.target.value)} disabled={disabled}>
-        <option value='' disabled>Choose a category</option>
-        {categories.filter(item => item.key !== 'uncategorised').map(item => <option key={item.key} value={item.key}>{item.group}: {item.label}</option>)}
-      </select></label>}
-  </div>;
+// The month as a calendar, each day shaded by what was spent (one hue,
+// light to dark); festival days are outlined. Clicking a day shows its payments.
+export function SpendingCalendar({ summary, selected, onDay }) {
+  const days = summary.daily || [];
+  if (!days.length) return null;
+  const largest = Math.max(1, ...days.map(row => row.spent_minor));
+  const first = new Date(days[0].day + 'T12:00:00');
+  const lead = (first.getDay() + 6) % 7;  // weeks start on Monday
+  const festive = day => (summary.festival_days || []).find(item => item.from <= day && day <= item.to);
+  const level = minor => minor ? Math.min(4, Math.ceil((minor / largest) * 4)) : 0;
+  return <section className='spend-calendar' aria-label={'Spending each day in ' + monthLabel(summary.month)}>
+    <div className='calendar-grid'>
+      {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(name => <span key={name} className='calendar-head' aria-hidden='true'>{name}</span>)}
+      {Array.from({ length: lead }, (_, index) => <span key={'blank' + index} aria-hidden='true' />)}
+      {days.map(row => {
+        const festival = festive(row.day);
+        return <button key={row.day} type='button' className={'calendar-day level-' + level(row.spent_minor) + (festival ? ' festival' : '') + (selected === row.day ? ' selected' : '')}
+          disabled={!row.count} aria-pressed={selected === row.day}
+          title={`${formatDay(row.day)}: ${formatMoney(row.spent_minor, summary.currency)} in ${row.count} payment${row.count === 1 ? '' : 's'}${festival ? ' · ' + festival.name : ''}`}
+          aria-label={`${formatDay(row.day)}: ${formatMoney(row.spent_minor, summary.currency)}${festival ? ', ' + festival.name : ''}`}
+          onClick={() => onDay(row.day)}>{Number(row.day.slice(8))}</button>;
+      })}
+    </div>
+    <p className='calendar-key'><span className='calendar-day level-1' aria-hidden='true' /> less <span className='calendar-day level-4' aria-hidden='true' /> more
+      {(summary.festival_days || []).length > 0 && <><span className='calendar-day festival' aria-hidden='true' /> {summary.festival_days.map(item => item.name).join(', ')}</>}</p>
+  </section>;
 }
 
 // Filters for the Transactions view; search waits for a pause in typing.
@@ -119,28 +124,45 @@ export function SubscriptionHistory({ data, onSource }) {
   </section>;
 }
 
-// Investments: twelve months of invested totals, and this month by fund and folio.
+// Investments: twelve months stacked by fund, this month's split by fund,
+// and the month by fund and folio.
 export function InvestmentTrend({ data }) {
   if (!data) return null;
-  const largest = Math.max(1, ...data.trend.map(row => row.invested_minor));
-  return <section className='money-invest-trend' aria-label='Invested by month'>
-    <h3>Invested by month</h3>
-    <ol>{data.trend.map(row => <li key={row.month}>
-      <span>{monthLabel(row.month, 'short')}</span>
-      <span className='money-category-bar' aria-hidden='true'><span style={{ width: `${row.invested_minor ? Math.max(2, (row.invested_minor / largest) * 100) : 0}%` }} /></span>
-      <strong>{formatMoney(row.invested_minor, 'INR')}</strong>
-    </li>)}</ol>
-    {data.by_folio?.length > 0 && <>
-      <h3>{monthLabel(data.month)} by fund and folio</h3>
-      <table className='money-table'>
+  const totals = {};
+  for (const row of data.trend) for (const [fund, amount] of Object.entries(row.funds || {})) totals[fund] = (totals[fund] || 0) + amount;
+  const order = Object.keys(totals).sort((a, b) => totals[b] - totals[a] || a.localeCompare(b));
+  const color = fund => order.indexOf(fund) < SERIES.length ? SERIES[order.indexOf(fund)] : OTHER;
+  const fold = funds => {
+    const parts = {};
+    for (const [fund, amount] of Object.entries(funds || {})) {
+      const key = order.indexOf(fund) < SERIES.length ? fund : 'other';
+      parts[key] = (parts[key] || 0) + amount;
+    }
+    return parts;
+  };
+  const series = [...order.slice(0, SERIES.length).map(fund => ({ key: fund, label: fund, color: color(fund) })),
+    ...(order.length > SERIES.length ? [{ key: 'other', label: 'Other', color: OTHER }] : [])];
+  const rows = data.trend.map(row => ({ month: row.month, total: row.invested_minor, parts: fold(row.funds) }));
+  const thisMonth = Object.entries(fold(data.trend.at(-1)?.funds)).map(([key, value]) => ({ key, label: key === 'other' ? 'Other' : key, value, color: key === 'other' ? OTHER : color(key) }));
+  return <div className='invest-charts'>
+    <section className='dash-tile' aria-label='Invested by month'>
+      <header><h3>Invested by month</h3></header>
+      {order.length ? <Suspense fallback={null}><StackedMonths rows={rows} series={series} label='Invested in each of the last 12 months, by fund' valueName='Invested' /></Suspense>
+        : <p className='breakdown-empty'>No proved installments in the last 12 months.</p>}
+    </section>
+    <section className='dash-tile' aria-label='This month by fund'>
+      <header><h3>{monthLabel(data.month)} by fund</h3></header>
+      {thisMonth.length ? <Suspense fallback={null}><Donut parts={thisMonth} total={data.invested_minor} centre='invested' label={'Invested in ' + monthLabel(data.month) + ' by fund'} /></Suspense>
+        : <p className='breakdown-empty'>Nothing invested this month.</p>}
+      {data.by_folio?.length > 0 && <table className='money-table'>
         <thead><tr><th scope='col'>Fund</th><th scope='col'>Folio</th><th scope='col'>Installments</th><th scope='col'>Amount</th></tr></thead>
         <tbody>{data.by_folio.map(row => <tr key={row.fund + row.folio + row.scheme}>
           <td>{row.fund}<small>{row.scheme}</small></td><td>{row.folio}</td><td>{row.count}</td><td>{formatMoney(row.amount_minor, 'INR')}</td>
         </tr>)}</tbody>
-      </table>
-    </>}
-    <p className='money-rules'>Only proved installments are counted; the months add up from the same confirmations listed under Invested.</p>
-  </section>;
+      </table>}
+      <p className='money-rules'>Only proved installments are counted. This is where this month&apos;s money went, not what your investments are worth today.</p>
+    </section>
+  </div>;
 }
 
 const REVIEW_KINDS = { unstated: 'Amount not stated', unverified: 'Amount not cross-checked', problem: 'Could not be used', unrecognised: 'Layout not known yet' };
@@ -202,8 +224,10 @@ export function PlanAhead({ plan, onSource }) {
   if (!plan) return <p className='breakdown-empty' role='status'><span className='money-spinner' aria-hidden='true' />Working out what is coming...</p>;
   const { festivals, trips, upcoming } = plan;
   const withTip = festivals.filter(item => item.suggestion && item.suggestion.weeks > 0);
+  const quiet = festivals.filter(item => !(item.suggestion && item.suggestion.weeks > 0));
   return <div className='plan-ahead'>
     <p className='plan-disclaimer' role='note'><strong>Projections, not guarantees.</strong> {plan.disclaimer}</p>
+    <PlanTimeline plan={plan} />
     <section className='plan-section' aria-label='Next 30 days'>
       <h3><CalendarClock size={15} aria-hidden='true' />The next {upcoming.days} days</h3>
       {upcoming.items.length ? <>
@@ -219,7 +243,11 @@ export function PlanAhead({ plan, onSource }) {
     <section className='plan-section' aria-label='Festivals'>
       <h3><PartyPopper size={15} aria-hidden='true' />Festivals in the next 12 months</h3>
       {withTip.length > 0 && <p className='money-rules'>Setting aside all of these together: {withTip.map(item => inr(item.suggestion.weekly_minor)).join(' + ')} = <strong>{inr(withTip.reduce((sum, item) => sum + item.suggestion.weekly_minor, 0))} a week</strong> for now (each one only until its own festival).</p>}
-      <ul className='plan-cards'>{festivals.map(item => <FestivalCard key={item.key + item.day} item={item} onSource={onSource} />)}</ul>
+      {withTip.length > 0 && <ul className='plan-cards'>{withTip.map(item => <FestivalCard key={item.key + item.day} item={item} onSource={onSource} />)}</ul>}
+      {quiet.length > 0 && <details className='plan-quiet'>
+        <summary>No amount yet for {quiet.map(item => `${item.name} (${formatDay(item.day)})`).join(', ')}</summary>
+        <ul className='plan-cards'>{quiet.map(item => <FestivalCard key={item.key + item.day} item={item} onSource={onSource} />)}</ul>
+      </details>}
       <p className='money-rules'>Each suggestion is what last year&apos;s same festival cost you over your usual spending, from your own counted payments. Festival dates were checked against published calendars on {shortDate(plan.festival_dates_checked_on)}. Your saved mail starts on {shortDate(plan.first_mail)}; festivals before that have nothing to go on, and nothing is estimated for them.</p>
     </section>
     <section className='plan-section' aria-label='Trips'>
@@ -234,4 +262,25 @@ export function PlanAhead({ plan, onSource }) {
       {trips.past.length > 0 && <p className='money-rules'>Past trips used: {trips.past.map(trip => `${shortDate(trip.day)} ${inr(trip.total_minor)}`).join(' · ')}; each is the counted spending in the {trips.trip_days} days from departure, not counting the booking itself.</p>}
     </section>
   </div>;
+}
+
+// The next twelve months on one line: festivals (sized by what to set aside),
+// trips, and the payments due in the next 30 days.
+function PlanTimeline({ plan }) {
+  const start = Date.parse(plan.today + 'T00:00:00Z');
+  const at = day => (Date.parse(day + 'T00:00:00Z') - start) / (365 * 86400000);
+  const marks = [
+    ...plan.festivals.map(item => ({ key: 'f' + item.key + item.day, kind: 'festival', at: at(item.day), label: `${item.name}, ${formatDay(item.day)}${item.suggestion?.weeks ? ': set aside ' + formatMoney(item.suggestion.weekly_minor, 'INR') + ' a week' : ''}`, big: Boolean(item.suggestion?.weeks), name: item.name })),
+    ...plan.trips.upcoming.map(trip => ({ key: 't' + trip.day + trip.provider, kind: 'trip', at: at(trip.day), label: `Trip, ${formatDay(trip.day)}` })),
+    ...plan.upcoming.items.map((item, index) => ({ key: 'u' + index + item.day, kind: item.kind, at: at(item.day), label: `${item.name}, ${formatDay(item.day)}: ${formatMoney(item.amount_minor, 'INR')}` })),
+  ].filter(mark => mark.at >= 0 && mark.at <= 1);
+  const today = new Date(plan.today + 'T12:00:00');
+  const months = Array.from({ length: 4 }, (_, index) => new Date(today.getFullYear(), today.getMonth() + index * 3, 1));
+  return <section className='plan-timeline' aria-label='The next 12 months'>
+    <div className='strip-track'>{marks.map(mark => <span key={mark.key} className={'strip-mark ' + mark.kind + (mark.big ? ' big' : '')} style={{ left: mark.at * 100 + '%' }} title={mark.label}>
+      {mark.kind === 'festival' && <em>{mark.name}</em>}</span>)}</div>
+    <div className='strip-scale' aria-hidden='true'>{months.map(month => <span key={month.toISOString()}>{month.toLocaleDateString(undefined, { month: 'short', year: '2-digit' })}</span>)}</div>
+    <p className='calendar-key'><span className='strip-mark festival' aria-hidden='true' /> festival <span className='strip-mark trip' aria-hidden='true' /> trip <span className='strip-mark renewal' aria-hidden='true' /> renewal or SIP</p>
+    <ul className='visually-hidden'>{marks.map(mark => <li key={mark.key}>{mark.label}</li>)}</ul>
+  </section>;
 }

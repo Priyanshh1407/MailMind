@@ -98,6 +98,17 @@ function App() {
   const reduceMotion = useReducedMotion();
   // Switching sections: Action Center and Usage scroll to where they start
   // (just below the navbar); Inbox returns to the top, where the overview is.
+  // "/" jumps to the search box of the section on screen (not while typing).
+  useEffect(() => {
+    const onKey = event => {
+      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.target.closest('input, select, textarea, [contenteditable="true"]')) return;
+      const field = document.querySelector('#panel-' + activeTab + ' input[type="search"], #panel-' + activeTab + ' input[type="text"]:not([readonly])');
+      if (field) { event.preventDefault(); field.focus(); field.select?.(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [activeTab]);
   const showSection = key => {
     setActiveTab(key);
     window.requestAnimationFrame(() => {
@@ -158,7 +169,7 @@ function App() {
         : <div className='disconnected-callout'><strong>Google is disconnected</strong><p>Connect Google to view this account&apos;s saved emails and resume processing. MailMind will not access or process mail before you connect.</p></div>)}
       {snapshot?.status.auth_in_progress && <div className='disconnected-callout'><strong>Finish Google sign-in</strong><p>Complete OAuth in the opened tab. This dashboard will update automatically after the connection succeeds.</p></div>}
       {showData && <>
-        <DashboardStats snapshot={snapshot} />
+        <DashboardStats key={activeTab === 'inbox' ? 'full' : 'compact'} snapshot={snapshot} compact={activeTab !== 'inbox'} />
         <PlanReminders data={snapshot.ledger?.reminders} disabled={disabled || readOnly} mutate={mutate}
           onOpen={() => { setQuery(previous => ({ ...previous, ledgerView: 'plan', ledgerOffset: 0 })); showSection('money'); }} />
         <TabPanel id='inbox' active={activeTab === 'inbox'}>
@@ -173,6 +184,7 @@ function App() {
             <Pagination page={page} query={query} setQuery={setQuery} loading={loading} status={snapshot.status} />
             {!page.emails.length && <p className='empty-state'>{page.total === 0 ? query.emailId ? 'The source email is not available for this connected account.' : query.search || query.category ? 'No emails match these filters. Clear them or try a different search.' : 'No saved emails yet. Sync new messages or wait for live monitoring.' : 'This page is now empty. Go to the previous page.'}</p>}
             <EmailBoard page={page} pending={pending} disabled={disabled || readOnly} readDisabled={disabled} mutate={mutate} api={api} generation={snapshot.session.generation} />
+            {page.emails.length > 8 && <div className='pagination-bottom'><Pagination page={page} query={query} setQuery={setQuery} loading={loading} status={snapshot.status} /></div>}
             </>}
           </div>}
         </TabPanel>
