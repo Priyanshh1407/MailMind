@@ -3,8 +3,10 @@
 The worker works out what is coming (src/plan_ahead.py) and creates a
 reminder once for each of:
 
-- a festival with something to set aside: 8 weeks before its spending window
-  starts, and again 2 weeks before;
+- every festival: 8 weeks before its spending window starts, and again 2
+  weeks before. With an amount to set aside, the reminder points to it;
+  without one (no history yet), it says the festival is approaching, may
+  bring extra expenses, and to check the budget and be ready;
 - a subscription renewal: 3 days before;
 - an SIP debit: 2 days before;
 - a trip: 14 days before.
@@ -46,15 +48,18 @@ def due(plan, today):
     found = []
     for item in plan['festivals']:
         tip = item.get('suggestion')
-        if not tip or not tip.get('weeks'):
-            continue
         until = _days(item['window']['from'], today)
         for days, step, words in FESTIVAL_STEPS:
             if 0 < until <= days:
-                found.append((f"festival:{item['key']}:{item['day']}:{step}",
-                              f"{item['name']} is {words} away",
-                              f"Spending around {item['name']} usually starts on {_nice(item['window']['from'])}. Open Money, "
-                              "Plan ahead, to see what to set aside each week.", 'festival', item['day']))
+                starts = _nice(item['window']['from'])
+                if tip and tip.get('weeks'):
+                    body = (f"Spending around {item['name']} usually starts on {starts}. Open Money, Plan ahead, to see "
+                            'what to set aside each week.')
+                else:
+                    body = (f"{item['name']} is approaching (festival spending usually starts around {starts}). It may "
+                            'bring some extra expenses this month, so check your budget and be ready.')
+                found.append((f"festival:{item['key']}:{item['day']}:{step}", f"{item['name']} is {words} away", body,
+                              'festival', item['day']))
                 break  # only the nearest step that is due
     for item in plan['upcoming']['items']:
         until = _days(item['day'], today)
@@ -122,6 +127,11 @@ def run(manager, context, token, *, fence, plan_for, send, telegram, now=None, c
     for row in pending:
         delivery = send('MailMind', row['title'], telegram_text('Plan ahead', row['body']))
         state = getattr(delivery, 'status', None)
+        if getattr(delivery, 'code', None) == 'notification_unconfigured':
+            # REGRESSION: Telegram not set up yet answered "blocked", which was
+            # final, so reminders made before setup were never sent. Keep them
+            # pending, without using an attempt, until the bot is configured.
+            break
         with manager.guard(context) as conn:
             fence(manager, context, token, conn)
             conn.execute(

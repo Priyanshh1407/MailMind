@@ -35,7 +35,12 @@ class DueTests(unittest.TestCase):
         # Two weeks out, the second step replaces the first; no suggestion, no reminder.
         later = [key for key, *_rest in due(plan(today='2026-12-30'), date(2026, 12, 30))]
         self.assertIn('festival:pongal:2027-01-15:2w', later)
-        self.assertFalse(any('holi' in key for key in later))
+        # Requested 20 Nov: a festival without an amount is still reminded, as
+        # "approaching, may bring extra expenses, check your budget and be ready".
+        holi = due(plan(today='2027-01-25'), date(2027, 1, 25))
+        approaching = next(body for key, _title, body, *_rest in holi if key.startswith('festival:holi'))
+        self.assertIn('Holi is approaching', approaching)
+        self.assertIn('extra expenses this month, so check your budget and be ready', approaching)
         # Too early for any of them.
         self.assertEqual(due(plan(festival_start='2027-06-01', renewal='2026-12-20', sip='2026-12-20', trip='2027-02-01'),
                              date(2026, 11, 20)), [])
@@ -95,6 +100,16 @@ class RunTests(ApiBase):
         self.assertEqual(self.step(send), {'created': 0, 'sent': 0})  # nothing twice
         with connection(self.settings.db_path) as conn:
             self.assertEqual({row[0] for row in conn.execute('SELECT telegram_state FROM plan_reminders')}, {'sent'})
+
+    def test_telegram_not_set_up_keeps_reminders_for_later(self):
+        # REGRESSION: "not configured" was treated as a final refusal.
+        unconfigured = Mock(return_value=Delivery('blocked', 'notification_unconfigured'))
+        self.assertEqual(self.step(unconfigured)['sent'], 0)
+        with connection(self.settings.db_path) as conn:
+            rows = conn.execute('SELECT telegram_state, telegram_attempts FROM plan_reminders').fetchall()
+            self.assertTrue(rows and all(tuple(row) == ('pending', 0) for row in rows))
+        ready = Mock(return_value=Delivery('sent', message_id='1'))
+        self.assertEqual(self.step(ready)['sent'], len(rows))  # sent once Telegram is set up
 
     def test_off_by_default_and_hourly(self):
         send = Mock()
