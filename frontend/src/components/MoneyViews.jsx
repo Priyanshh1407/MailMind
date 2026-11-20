@@ -203,6 +203,7 @@ export function PlanAhead({ plan, onSource }) {
   const { festivals, trips, upcoming } = plan;
   const withTip = festivals.filter(item => item.suggestion && item.suggestion.weeks > 0);
   return <div className='plan-ahead'>
+    <p className='plan-disclaimer' role='note'><strong>Projections, not guarantees.</strong> {plan.disclaimer}</p>
     <section className='plan-section' aria-label='Next 30 days'>
       <h3><CalendarClock size={15} aria-hidden='true' />The next {upcoming.days} days</h3>
       {upcoming.items.length ? <>

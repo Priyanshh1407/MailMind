@@ -169,7 +169,7 @@ function validInvestments(data) {
 function validPlan(data) {
   const day = value => /^\d{4}-\d{2}-\d{2}$/.test(value);
   const tip = value => value === null || (record(value) && ['amount_minor', 'weekly_minor', 'covers_minor', 'weeks'].every(key => integer(value[key])) && value.covers_minor >= value.amount_minor);
-  return identity(data) && day(data.today) && day(data.first_mail) && day(data.festival_dates_checked_on)
+  return identity(data) && day(data.today) && day(data.first_mail) && day(data.festival_dates_checked_on) && typeof data.disclaimer === 'string'
     && Array.isArray(data.festivals) && data.festivals.every(item => record(item) && typeof item.name === 'string' && day(item.day) && integer(item.days_away)
       && typeof item.moon === 'boolean' && tip(item.suggestion) && (item.why_none === null || typeof item.why_none === 'string')
       && (item.last === null || (record(item.last) && day(item.last.day) && day(item.last.from) && day(item.last.to))))
@@ -278,6 +278,10 @@ export function validateResponse(path, method, data) {
   if (valid && method === 'GET' && route === '/ledger/entries') valid = identity(data) && Array.isArray(data.entries) && data.entries.every(validLedgerEntry) && ['total', 'limit', 'offset'].every(key => integer(data[key])) && ['all', ...LEDGER_STATUSES].includes(data.status);
   if (valid && method === 'PUT' && route === '/ledger/categories') valid = identity(data) && typeof data.merchant_key === 'string' && (data.category === null || typeof data.category === 'string') && typeof data.message === 'string';
   if (valid && method === 'GET' && route === '/ledger/plan') valid = validPlan(data);
+  if (valid && method === 'GET' && route === '/ledger/reminders') valid = identity(data) && typeof data.disclaimer === 'string' && Array.isArray(data.reminders)
+    && data.reminders.every(item => record(item) && typeof item.reminder_key === 'string' && ['festival', 'renewal', 'sip', 'trip'].includes(item.kind)
+      && typeof item.title === 'string' && typeof item.body === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.event_day));
+  if (valid && method === 'POST' && /^\/ledger\/reminders\/.+\/dismiss$/.test(route)) valid = identity(data) && typeof data.message === 'string';
   if (valid && method === 'GET' && route === '/ledger/review') valid = identity(data) && Array.isArray(data.entries) && data.entries.every(validLedgerEntry) && Array.isArray(data.investments)
     && data.investments.every(row => record(row) && ['unstated', 'unverified', 'problem', 'unrecognised'].includes(row.kind) && typeof row.email_id === 'string' && typeof row.why === 'string' && (row.amount_minor === null || integer(row.amount_minor))) && integer(data.total);
   if (valid && method === 'PUT' && route === '/ledger/decisions') valid = identity(data) && ['entry', 'subscription'].includes(data.target) && typeof data.key === 'string' && typeof data.message === 'string';

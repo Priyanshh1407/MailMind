@@ -383,3 +383,22 @@ def migration_22(conn):
         updated_at TEXT NOT NULL,
         PRIMARY KEY(account_id,merchant_key)
     )""")
+
+
+def migration_23(conn):
+    # Plan-ahead reminders: one row per event and step, so none repeats; the
+    # app shows them until dismissed; Telegram delivery state alongside.
+    conn.execute("""CREATE TABLE plan_reminders (
+        account_id TEXT NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
+        reminder_key TEXT NOT NULL CHECK(length(reminder_key) BETWEEN 1 AND 200),
+        kind TEXT NOT NULL CHECK(kind IN ('festival','renewal','sip','trip')),
+        title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 120),
+        body TEXT NOT NULL CHECK(length(body) BETWEEN 1 AND 400),
+        event_day TEXT NOT NULL CHECK(length(event_day)=10 AND date(event_day) IS NOT NULL),
+        created_at TEXT NOT NULL,
+        dismissed_at TEXT,
+        telegram_state TEXT NOT NULL DEFAULT 'pending' CHECK(telegram_state IN ('pending','sent','blocked')),
+        telegram_attempts INTEGER NOT NULL DEFAULT 0 CHECK(typeof(telegram_attempts)='integer' AND telegram_attempts>=0),
+        PRIMARY KEY(account_id,reminder_key)
+    )""")
+    conn.execute('CREATE INDEX plan_reminders_active ON plan_reminders(account_id,dismissed_at,event_day)')

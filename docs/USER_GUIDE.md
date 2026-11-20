@@ -144,6 +144,10 @@ Cancelled and ended subscriptions stop counting from the month they ended; their
 - **Festivals in the next 12 months**: for each, how much to set aside a week, and **How this was worked out**: what you spent around the same festival last year (every payment listed), your usual spending for that many days, and the extra. If your saved mail does not go back to last year's festival, it says so and suggests nothing.
 - **Trips and bookings**: upcoming trips found in booking emails; with past trips to compare, a weekly amount based on what they cost you.
 
+These are projections calculated from your previous spending habits in your saved mail; what you actually spend may differ, and they are not financial advice.
+
+**Reminders.** When something is coming (a festival you have something to set aside for, at 8 and 2 weeks before; a renewal 3 days before; an SIP debit 2 days before; a trip 14 days before), a **Coming up** bar appears above every tab. **Open Plan ahead** shows the amounts; **Dismiss** hides a reminder. Each one appears once. To also get them on Telegram, set `MAILMIND_PLAN_REMINDERS_TELEGRAM_ENABLED=true`: the Telegram message names the event and asks you to open the Money tab, and never includes an amount or a merchant name.
+
 **Invested** shows your SIPs and fund purchases for the month, separately from spending. It is read from the confirmations your distributor and the fund houses (through CAMS or KFintech) send, and each installment is counted once even when three emails mention it:
 
 - the sum is shown by fund ("Fund A ₹1,000 + Fund B ₹500 = ₹1,500"); **All installments with their proof** lists each one with its folio, trade date, transaction number and buttons to open every email that confirms it;

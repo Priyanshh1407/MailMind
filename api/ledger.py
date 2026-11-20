@@ -1,5 +1,9 @@
 """Routes for the Money tab."""
+from datetime import datetime
 from typing import Literal
+from zoneinfo import ZoneInfo
+
+from src.intelligence_contract import DEFAULT_TIMEZONE
 
 from fastapi import Depends, HTTPException, Query
 from pydantic import BaseModel, Field, model_validator
@@ -117,6 +121,27 @@ def register(application, session):
         enabled()
         with application.state.accounts.guard(context, connected='read', readonly=True) as conn:
             return {**identity(context), **plan_ahead(conn, context.account_id)}
+
+    @application.get('/ledger/reminders')
+    def reminders(context=Depends(session)):
+        from src.plan_reminders import DISCLAIMER, active
+        enabled()
+        today = datetime.now(ZoneInfo(DEFAULT_TIMEZONE)).date()
+        with application.state.accounts.guard(context, connected='read', readonly=True) as conn:
+            return {**identity(context), 'reminders': active(conn, context.account_id, today), 'disclaimer': DISCLAIMER}
+
+    @application.post('/ledger/reminders/{key:path}/dismiss')
+    def dismiss_reminder(key: str, context=Depends(session)):
+        from src.database import utc_timestamp
+        enabled()
+        if not 1 <= len(key) <= 200:
+            raise HTTPException(422, 'Unknown reminder.')
+        with application.state.accounts.guard(context) as conn:
+            cursor = conn.execute('UPDATE plan_reminders SET dismissed_at=? WHERE account_id=? AND reminder_key=? AND dismissed_at IS NULL',
+                                  (utc_timestamp(), context.account_id, key))
+        if not cursor.rowcount:
+            raise HTTPException(404, 'This reminder does not belong to the connected account, or is already dismissed.')
+        return {**identity(context), 'key': key, 'message': 'Reminder dismissed.'}
 
     @application.get('/ledger/review')
     def review(context=Depends(session)):

@@ -99,7 +99,7 @@ test('investment responses are validated: whole paise, a proof for every install
 
 test('a plan is validated: whole paise, weeks that cover the amount, a total that is its items', () => {
   const tip = { amount_minor: 900000, weeks: 4, weekly_minor: 225000, covers_minor: 900000, basis: 'extra over usual' };
-  const plan = { ...identity, today: '2026-11-20', first_mail: '2026-07-28', festival_dates_checked_on: '2026-11-20',
+  const plan = { ...identity, today: '2026-11-20', first_mail: '2026-07-28', festival_dates_checked_on: '2026-11-20', disclaimer: 'Calculated from your previous spending habits.',
     festivals: [{ key: 'diwali', name: 'Diwali', day: '2027-10-29', days_away: 343, moon: false, suggestion: tip, why_none: null,
       window: { from: '2027-10-10', to: '2027-10-31' }, last: { day: '2026-11-08', from: '2026-10-22', to: '2026-11-10', days: 20 } }],
     trips: { upcoming: [], past: [], average_minor: null, trip_days: 7 },
@@ -108,6 +108,9 @@ test('a plan is validated: whole paise, weeks that cover the amount, a total tha
   assert.throws(() => validateResponse('/ledger/plan', 'GET', { ...plan, festivals: [{ ...plan.festivals[0], suggestion: { ...tip, covers_minor: 899999 } }] }), /Unexpected/);
   assert.throws(() => validateResponse('/ledger/plan', 'GET', { ...plan, upcoming: { ...plan.upcoming, total_minor: 1 } }), /Unexpected/);
   assert.throws(() => validateResponse('/ledger/plan', 'GET', { ...plan, upcoming: { ...plan.upcoming, items: [{ ...plan.upcoming.items[0], kind: 'guess' }] } }), /Unexpected/);
+  const reminders = { ...identity, disclaimer: 'Calculated from your previous spending habits.', reminders: [{ reminder_key: 'festival:diwali:2027-10-29:8w', kind: 'festival', title: 'Diwali is about 8 weeks away', body: 'Open Money.', event_day: '2027-10-29', created_at: 'x' }] };
+  assert.doesNotThrow(() => validateResponse('/ledger/reminders', 'GET', reminders));
+  assert.throws(() => validateResponse('/ledger/reminders', 'GET', { ...reminders, reminders: [{ ...reminders.reminders[0], kind: 'lottery' }] }), /Unexpected/);
 });
 
 test('a subscription shows the exact arithmetic behind its monthly share', () => {

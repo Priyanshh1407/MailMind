@@ -68,6 +68,7 @@ class Settings:
     daily_brief_enabled: bool = False
     daily_brief_time: str = '08:30'
     brief_telegram_enabled: bool = False
+    plan_reminders_telegram_enabled: bool = False
 
     def __post_init__(self):
         for name, low, high in (('poll_interval_seconds',5,86400), ('batch_size',1,200),
@@ -88,7 +89,7 @@ class Settings:
         for name in ('action_extraction_enabled', 'action_reminders_enabled',
                      'telegram_action_reminders_enabled',
                      'token_collection_enabled', 'token_analytics_visible',
-                     'explanations_visible', 'risk_analysis_enabled', 'ledger_enabled', 'inbox_questions_enabled', 'follow_ups_enabled', 'daily_brief_enabled', 'brief_telegram_enabled'):
+                     'explanations_visible', 'risk_analysis_enabled', 'ledger_enabled', 'inbox_questions_enabled', 'follow_ups_enabled', 'daily_brief_enabled', 'brief_telegram_enabled', 'plan_reminders_telegram_enabled'):
             if type(getattr(self, name)) is not bool:
                 raise ValueError(f'{name} must be a boolean')
         if self.action_reminders_enabled and not self.action_extraction_enabled:
@@ -100,6 +101,10 @@ class Settings:
             raise ValueError('Telegram action reminders are unavailable in local-only mode: set MAILMIND_TELEGRAM_ACTION_REMINDERS_ENABLED=false for local-only runs, or MAILMIND_LOCAL_ONLY=false')
         if not isinstance(self.daily_brief_time, str) or not re.fullmatch(r'([01]\d|2[0-3]):[0-5]\d', self.daily_brief_time):
             raise ValueError('MAILMIND_DAILY_BRIEF_TIME must be HH:MM (24-hour)')
+        if self.plan_reminders_telegram_enabled and not self.ledger_enabled:
+            raise ValueError('Telegram plan reminders need the Money tab: set MAILMIND_LEDGER_ENABLED=true, or MAILMIND_PLAN_REMINDERS_TELEGRAM_ENABLED=false')
+        if self.plan_reminders_telegram_enabled and self.local_only:
+            raise ValueError('Telegram plan reminders are unavailable in local-only mode: set MAILMIND_PLAN_REMINDERS_TELEGRAM_ENABLED=false, or MAILMIND_LOCAL_ONLY=false')
         if self.brief_telegram_enabled and not self.daily_brief_enabled:
             raise ValueError('Telegram brief summaries require the brief: set MAILMIND_DAILY_BRIEF_ENABLED=true, or MAILMIND_BRIEF_TELEGRAM_ENABLED=false')
         if self.token_analytics_visible and not self.token_collection_enabled:
@@ -176,4 +181,5 @@ class Settings:
             daily_brief_enabled=_environment_bool('MAILMIND_DAILY_BRIEF_ENABLED',False),
             daily_brief_time=os.environ.get('MAILMIND_DAILY_BRIEF_TIME','08:30').strip(),
             brief_telegram_enabled=_environment_bool('MAILMIND_BRIEF_TELEGRAM_ENABLED',False),
+            plan_reminders_telegram_enabled=_environment_bool('MAILMIND_PLAN_REMINDERS_TELEGRAM_ENABLED',False),
         )

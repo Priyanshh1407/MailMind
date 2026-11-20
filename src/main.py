@@ -366,6 +366,17 @@ def _run_agent(*, settings=None, manager=None, model=None, collection=None, stop
                 raise
             except Exception as error:
                 log_event('ledger_scan_deferred',error=error)
+            # Plan-ahead reminders: at most hourly; each event reminded once.
+            try:
+                from .ledger_store import plan_ahead
+                from .plan_reminders import run as run_plan_reminders
+                run_plan_reminders(manager,context,token,fence=fence,plan_for=plan_ahead,
+                    send=lambda sender,subject,summary:send_telegram_alert(sender,subject,summary,settings=config),
+                    telegram=config.plan_reminders_telegram_enabled and not config.local_only)
+            except WorkCancelled:
+                raise
+            except Exception as error:
+                log_event('plan_reminders_deferred',error=error)
         reminder_result=None
         if config.action_reminders_enabled:
             try:

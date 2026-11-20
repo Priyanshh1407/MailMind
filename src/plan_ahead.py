@@ -272,6 +272,7 @@ def upcoming_plan(context, subscriptions, installments, schedules):
 
 
 def plan(context, subscriptions, installments, schedules, trips):
-    return {'today': context.today.isoformat(), 'first_mail': context.first_mail.isoformat(),
+    from .plan_reminders import DISCLAIMER
+    return {'today': context.today.isoformat(), 'first_mail': context.first_mail.isoformat(), 'disclaimer': DISCLAIMER,
             'festival_dates_checked_on': CHECKED_ON, 'festivals': festival_plan(context),
             'trips': trip_plan(context, trips), 'upcoming': upcoming_plan(context, subscriptions, installments, schedules)}

@@ -153,7 +153,8 @@ class CategoryApiTests(ApiBase):
         manager.purge(browser, Mock())
         with connection(self.settings.db_path) as conn:
             self.assertEqual(conn.execute('SELECT COUNT(*) FROM ledger_merchant_categories').fetchone()[0], 0)
-            self.assertEqual(conn.execute('PRAGMA user_version').fetchone()[0], 22)
+            from src.database import SCHEMA_VERSION
+            self.assertEqual(conn.execute('PRAGMA user_version').fetchone()[0], SCHEMA_VERSION)
 
 
 if __name__ == '__main__':

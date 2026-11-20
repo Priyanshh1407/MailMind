@@ -1618,3 +1618,61 @@ button.money-metric:focus-visible {
     grid-template-columns: 1fr auto;
   }
 }
+
+/* Plan-ahead reminders and the projection disclaimer */
+.plan-reminders {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--primary) 40%, var(--line));
+  border-radius: 12px;
+  background: var(--primary-soft);
+}
+
+.plan-reminders-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.plan-reminders-head .button {
+  margin-left: auto;
+}
+
+.plan-reminders ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-reminders li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.plan-reminders li span {
+  display: grid;
+  min-width: 0;
+}
+
+.plan-reminders li small,
+.plan-disclaimer {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.plan-disclaimer {
+  margin: 0;
+}
+
+.plan-ahead > .plan-disclaimer {
+  padding: 8px 10px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 8px;
+}

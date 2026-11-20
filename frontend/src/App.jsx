@@ -18,6 +18,7 @@ import { SectionTabs } from './components/SectionTabs';
 import { SearchFilters } from './components/SearchFilters';
 import { TokenUsagePanel } from './components/TokenUsagePanel';
 import { MoneyPanel } from './components/MoneyPanel';
+import { PlanReminders } from './components/PlanReminders';
 import { AskPanel } from './components/AskPanel';
 import { FollowUpsPanel } from './components/FollowUpsPanel';
 import { DailyBrief } from './components/DailyBrief';
@@ -158,6 +159,8 @@ function App() {
       {snapshot?.status.auth_in_progress && <div className='disconnected-callout'><strong>Finish Google sign-in</strong><p>Complete OAuth in the opened tab. This dashboard will update automatically after the connection succeeds.</p></div>}
       {showData && <>
         <DashboardStats snapshot={snapshot} />
+        <PlanReminders data={snapshot.ledger?.reminders} disabled={disabled || readOnly} mutate={mutate}
+          onOpen={() => { setQuery(previous => ({ ...previous, ledgerView: 'plan', ledgerOffset: 0 })); showSection('money'); }} />
         <TabPanel id='inbox' active={activeTab === 'inbox'}>
           {snapshot.status.brief?.enabled && <DailyBrief snapshot={snapshot} disabled={disabled || readOnly} api={api} onOpenFollowUp={messageId => { setFollowTarget(messageId); showSection('follow-ups'); }} />}
           <div className='work-grid'><InboxProgress snapshot={snapshot} /><InboxIntake snapshot={snapshot} loading={loading} disabled={disabled || readOnly} pending={pending} mutate={mutate} /></div>
