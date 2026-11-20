@@ -21,6 +21,41 @@ SHUTDOWN_GRACE_SECONDS=60
 RESTART_DELAY_CAP_SECONDS=60
 
 
+# What the built frontend (frontend/dist) is made from. If any of it is newer
+# than the build, the browser would be served old code: rebuild first.
+FRONTEND_SOURCES=('src','public','index.html','package.json','package-lock.json','vite.config.js')
+
+
+def frontend_build_stale(root=ROOT):
+    """True when frontend/dist is missing or older than any of its sources."""
+    built=Path(root)/'frontend'/'dist'/'index.html'
+    if not built.is_file():return True
+    stamp=built.stat().st_mtime
+    for name in FRONTEND_SOURCES:
+        path=Path(root)/'frontend'/name
+        if path.is_file() and path.stat().st_mtime>stamp:return True
+        if path.is_dir() and any(item.is_file() and item.stat().st_mtime>stamp for item in path.rglob('*')):return True
+    return False
+
+
+def ensure_frontend_build(root=ROOT,*,run=subprocess.run,which=None,say=print):
+    """Rebuild frontend/dist when its sources changed (REGRESSION: a fix in
+    the source was committed and tested, but start_all kept serving the old
+    build, so the browser never showed it). Returns True when it built."""
+    if not frontend_build_stale(root):return False
+    import shutil
+    which=which or shutil.which
+    npm=which('npm') or which('npm.cmd')
+    if not npm:
+        raise RuntimeError('The frontend changed since it was last built and npm was not found: run "npm run build" in frontend, then start again.')
+    say('The frontend changed since its last build; building it now (about a minute)...',flush=True)
+    result=run([npm,'run','build'],cwd=str(Path(root)/'frontend'),capture_output=True,text=True)
+    if result.returncode!=0:
+        raise RuntimeError('Building the frontend failed, so MailMind did not start with old code:\n'+((result.stdout or '')+(result.stderr or ''))[-2000:])
+    say('Frontend built.',flush=True)
+    return True
+
+
 def check_ports(ports=(8000,5173)):
     held=[]
     try:
@@ -250,6 +285,7 @@ def start(state_dir):
     journal=state_dir/'services.json'
     if journal.exists():raise RuntimeError('Launcher state already exists; use status/stop before starting again')
     check_ports()
+    ensure_frontend_build()
     node=__import__('shutil').which('node')
     if not node or not (ROOT/'frontend/dist/index.html').is_file():raise RuntimeError('Build the frontend with npm ci and npm run build before launch')
     event=threading.Event();token=secrets.token_urlsafe(32)
