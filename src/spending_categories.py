@@ -1,0 +1,177 @@
+"""What each payment was spent on, decided on this computer.
+
+Every payment gets one category with the reason it was chosen:
+
+1. your choice for that merchant (applies to every past and future payment
+   from it, and can be undone);
+2. its kind: an investment, a transfer between your own accounts or a
+   credit-card bill payment is never spending, whatever the merchant;
+3. a built-in directory of common Indian merchants ("Swiggy" is food
+   delivery, "Indian Oil" is fuel), matched as whole words on the merchant
+   name, most specific first ("Swiggy Instamart" is groceries, not food
+   delivery);
+4. otherwise "Not categorised yet": shown with its total, never hidden in
+   Miscellaneous. Miscellaneous holds only what you put there.
+
+No provider is asked, and no amount is involved: the category comes from
+the merchant name and the payment's kind alone. Alcohol is counted under
+Food and dining.
+"""
+import re
+
+# (key, label, group). The order is the order shown.
+CATEGORIES = (
+    ('food_dining', 'Food and dining', 'Everyday'),
+    ('food_delivery', 'Food delivery', 'Everyday'),
+    ('groceries', 'Groceries', 'Everyday'),
+    ('fuel', 'Fuel', 'Everyday'),
+    ('rent', 'Rent', 'Home'),
+    ('electricity_water', 'Electricity and water', 'Home'),
+    ('gas', 'Gas', 'Home'),
+    ('phone_internet', 'Phone and internet', 'Home'),
+    ('household', 'Household and maintenance', 'Home'),
+    ('cabs', 'Cabs and auto', 'Moving around'),
+    ('public_transport', 'Public transport', 'Moving around'),
+    ('travel', 'Travel (flights, trains, hotels)', 'Moving around'),
+    ('vehicle', 'Vehicle (service, parking, tolls)', 'Moving around'),
+    ('shopping', 'Shopping (clothes, electronics)', 'Lifestyle'),
+    ('entertainment', 'Entertainment and subscriptions', 'Lifestyle'),
+    ('personal_care', 'Personal care', 'Lifestyle'),
+    ('gifts_donations', 'Gifts and donations', 'Lifestyle'),
+    ('medical', 'Medical and pharmacy', 'Health and learning'),
+    ('fitness', 'Fitness', 'Health and learning'),
+    ('education', 'Education', 'Health and learning'),
+    ('emi_loans', 'EMIs and loans', 'Money commitments'),
+    ('insurance', 'Insurance', 'Money commitments'),
+    ('card_fees', 'Credit-card fees and interest', 'Money commitments'),
+    ('taxes', 'Taxes', 'Money commitments'),
+    ('investments', 'Investments', 'Not spending'),
+    ('self_transfer', 'Transfers to yourself', 'Not spending'),
+    ('card_payment', 'Credit-card bill payments', 'Not spending'),
+    ('cash_withdrawal', 'Cash withdrawals', 'Not spending'),
+    ('miscellaneous', 'Miscellaneous', 'Other'),
+    ('uncategorised', 'Not categorised yet', 'Other'),
+)
+LABELS = {key: label for key, label, _group in CATEGORIES}
+KEYS = tuple(key for key, _label, _group in CATEGORIES)
+CHOOSABLE = tuple(key for key in KEYS if key != 'uncategorised')
+NOT_SPENDING = ('investments', 'self_transfer', 'card_payment', 'cash_withdrawal')
+
+# Most specific first: the first rule whose words appear in the merchant name wins.
+DIRECTORY = (
+    ('groceries', ('swiggy instamart', 'instamart', 'zepto', 'blinkit', 'grofers', 'bigbasket', 'big basket', 'jiomart',
+                   'dmart', 'avenue supermarts', 'reliance fresh', 'reliance smart', 'more supermarket', 'spencers',
+                   'nature s basket', 'metro cash', 'star bazaar', 'amazon fresh', 'flipkart minutes', 'country delight',
+                   'milkbasket', 'licious', 'freshtohome', 'supermarket', 'kirana', 'grocery', 'groceries')),
+    ('food_delivery', ('swiggy', 'zomato', 'eatsure', 'faasos', 'box8', 'magicpin', 'eatclub')),
+    ('food_dining', ('restaurant', 'cafe', 'coffee', 'starbucks', 'mcdonald', 'mcdonalds', 'kfc', 'burger king',
+                     'pizza hut', 'dominos', 'domino s', 'subway', 'haldiram', 'haldirams', 'barbeque nation', 'chaayos',
+                     'third wave', 'blue tokai', 'dunkin', 'wow momo', 'biryani', 'dhaba', 'bakery', 'sweets',
+                     'food court', 'eatery', 'kitchen', 'bistro', 'canteen',
+                     # alcohol is counted under Food and dining
+                     'wines', 'wine shop', 'wine store', 'liquor', 'beer', 'brewery', 'brewing', 'pub', 'tavern',
+                     'spirits', 'bar and', 'lounge bar', 'living liquidz', 'tonique', 'beverages corporation')),
+    ('fuel', ('indian oil', 'iocl', 'indianoil', 'hpcl', 'hindustan petroleum', 'bharat petroleum', 'bpcl', 'shell india',
+              'shell petrol', 'nayara', 'jio bp', 'jio-bp', 'reliance petroleum', 'essar oil', 'petrol', 'petroleum',
+              'fuel station', 'fuels', 'filling station', 'service station', 'cng station', 'ev charging')),
+    ('cabs', ('uber', 'ola cabs', 'olacabs', 'ani technologies', 'rapido', 'blusmart', 'meru', 'namma yatri', 'bluesmart')),
+    ('public_transport', ('metro rail', 'dmrc', 'bmrcl', 'mmrcl', 'mmrc', 'chennai metro', 'hyderabad metro', 'namma metro',
+                          'bmtc', 'best undertaking', 'ksrtc', 'msrtc', 'tsrtc', 'apsrtc', 'gsrtc', 'upsrtc')),
+    ('travel', ('irctc', 'makemytrip', 'make my trip', 'goibibo', 'cleartrip', 'yatra', 'ixigo', 'easemytrip', 'indigo',
+                'interglobe', 'air india', 'akasa', 'spicejet', 'vistara', 'oyo', 'airbnb', 'booking com', 'agoda',
+                'redbus', 'abhibus', 'trivago', 'taj hotels', 'marriott', 'hyatt', 'itc hotels', 'treebo', 'fabhotels',
+                'zostel', 'hotel', 'hotels', 'resort', 'airlines', 'airways')),
+    ('vehicle', ('apollo tyres', 'mrf tyres', 'ceat', 'fastag', 'parking', 'toll plaza', 'toll', 'car service', 'bike service', 'tyres', 'tyre', 'car wash',
+                 'maruti suzuki service', 'hero motocorp', 'bajaj auto', 'honda service')),
+    ('rent', ('rent', 'nobroker', 'housing com', 'nestaway', 'stanza living', 'zolo', 'colive')),
+    ('electricity_water', ('electricity', 'bescom', 'msedcl', 'mahadiscom', 'tata power', 'adani electricity', 'bses',
+                           'tneb', 'tangedco', 'torrent power', 'cesc', 'kseb', 'pspcl', 'uppcl', 'tsspdcl',
+                           'apspdcl', 'water board', 'jal board', 'water supply', 'bwssb')),
+    ('gas', ('indane', 'hp gas', 'bharatgas', 'bharat gas', 'mahanagar gas', 'igl', 'indraprastha gas', 'adani gas',
+             'adani total gas', 'gujarat gas', 'piped gas', 'lpg')),
+    ('phone_internet', ('airtel', 'bharti airtel', 'jio', 'reliance jio', 'vodafone', 'vodafone idea', 'bsnl', 'mtnl',
+                        'act fibernet', 'hathway', 'tata play', 'tata sky', 'dish tv', 'excitel', 'spectra', 'broadband',
+                        'fibernet', 'recharge')),
+    ('household', ('urban company', 'urbanclap', 'pepperfry', 'ikea', 'home centre', 'housejoy', 'livspace',
+                   'wakefit', 'sleepyhead', 'hardware', 'plumber', 'electrician', 'laundry', 'dry clean')),
+    ('medical', ('pharmacy', 'pharma', 'chemist', 'medical store', 'apollo', 'medplus', 'netmeds', '1mg', 'tata 1mg',
+                 'pharmeasy', 'hospital', 'clinic', 'diagnostic', 'diagnostics', 'pathology', 'practo', 'dr lal',
+                 'thyrocare', 'max healthcare', 'fortis', 'manipal', 'narayana', 'dental', 'healthcare')),
+    ('fitness', ('cult fit', 'cultfit', 'curefit', 'gym', 'fitness', 'golds gym', 'gold s gym', 'anytime fitness',
+                 'healthifyme', 'yoga')),
+    ('education', ('school', 'college', 'university', 'coursera', 'udemy', 'byjus', 'byju s', 'unacademy', 'upgrad',
+                   'simplilearn', 'great learning', 'tuition', 'exam fee', 'examination', 'academy', 'institute',
+                   'vedantu', 'physicswallah', 'physics wallah', 'scaler')),
+    ('insurance', ('insurance', 'policybazaar', 'acko', 'go digit', 'hdfc ergo', 'icici lombard', 'star health',
+                   'max life', 'tata aia', 'bajaj allianz', 'sbi life', 'lic of india', 'life insurance corporation',
+                   'care health', 'niva bupa', 'aditya birla health')),
+    ('emi_loans', ('emi', 'loan', 'bajaj finserv', 'bajaj finance', 'home credit', 'kreditbee', 'moneyview', 'navi loan',
+                   'lazypay', 'simpl', 'zestmoney', 'cashe', 'fibe', 'early salary')),
+    ('card_fees', ('annual fee', 'joining fee', 'late payment fee', 'finance charges', 'interest charged',
+                   'overlimit fee', 'card fee')),
+    ('taxes', ('income tax', 'incometax', 'tds', 'gst payment', 'property tax', 'challan', 'tax payment', 'municipal')),
+    ('cash_withdrawal', ('atm', 'cash withdrawal', 'atm withdrawal')),
+    ('personal_care', ('nykaa', 'purplle', 'mamaearth', 'salon', 'lakme', 'naturals salon', 'enrich', 'barber',
+                       'beauty', 'cosmetics')),
+    ('gifts_donations', ('donation', 'charity', 'give india', 'giveindia', 'ketto', 'milaap', 'temple', 'gurudwara',
+                         'ferns n petals', 'fnp', 'igp', 'archies')),
+    ('entertainment', ('netflix', 'prime video', 'amazon prime', 'hotstar', 'disney', 'jiocinema', 'jiohotstar',
+                       'sonyliv', 'zee5', 'spotify', 'youtube', 'gaana', 'jiosaavn', 'apple music', 'apple tv',
+                       'bookmyshow', 'pvr', 'inox', 'cinepolis', 'steam', 'playstation', 'xbox',
+                       'audible', 'kindle', 'google play', 'google one', 'icloud', 'dropbox', 'microsoft',
+                       'openai', 'chatgpt', 'anthropic', 'claude', 'perplexity', 'canva', 'notion', 'adobe', 'aws',
+                       'amazon web services', 'github', 'figma', 'linkedin', 'zoom', 'google', 'apple services')),
+    ('shopping', ('amazon', 'flipkart', 'myntra', 'ajio', 'meesho', 'tata cliq', 'croma', 'reliance digital', 'vijay sales',
+                  'decathlon', 'lifestyle stores', 'westside', 'shoppers stop', 'h m', 'zara', 'uniqlo', 'pantaloons',
+                  'max fashion', 'lenskart', 'firstcry', 'snapdeal', 'boat lifestyle', 'apple store', 'samsung',
+                  'oneplus', 'xiaomi', 'bata', 'nike', 'adidas', 'puma', 'tanishq', 'caratlane', 'electronics',
+                  'fashion', 'footwear', 'garments')),
+)
+_COMPILED = tuple((category, tuple((word, re.compile(r'(?<![a-z0-9])' + re.escape(word) + r'(?![a-z0-9])'))
+                                   for word in words)) for category, words in DIRECTORY)
+_CARD_BILL = re.compile(r'(?i)\b(?:credit card (?:bill|payment)|card bill|payment (?:received )?towards your (?:\w+ )?credit card)\b')
+
+
+def _key(text):
+    return re.sub(r'[^a-z0-9]+', ' ', (text or '').casefold()).strip()
+
+
+def categorise(entry, choices=None):
+    """(category, reason, source) for one book entry. `choices` maps a
+    merchant key to the category you chose for it."""
+    choices = choices or {}
+    merchant_key = entry.get('merchant_key') or _key(entry.get('merchant_display') or entry.get('merchant'))
+    if merchant_key in choices:
+        category = choices[merchant_key]
+        return category, f'You put every payment from {entry.get("merchant_display") or entry.get("merchant")} in {LABELS[category]}.', 'you'
+    kind = entry.get('kind')
+    if kind == 'investment' or entry.get('reason') == 'investment':
+        return 'investments', 'An investment: money still yours, not spending.', 'kind'
+    if kind == 'transfer' or entry.get('reason') == 'transfer':
+        text = f"{entry.get('evidence') or ''} {entry.get('subject') or ''}"
+        if _CARD_BILL.search(text):
+            return 'card_payment', 'Paying a credit-card bill: the card spending itself is what counts.', 'kind'
+        return 'self_transfer', 'Money moved between your own accounts.', 'kind'
+    name = f' {merchant_key} '
+    for category, words in _COMPILED:
+        for word, pattern in words:
+            if pattern.search(name):
+                return category, f'The merchant name contains "{word}".', 'directory'
+    return 'uncategorised', 'No rule matches this merchant yet. Choose a category to apply it to every payment from it.', 'none'
+
+
+def by_category(entries, currency):
+    """Counted payments of one currency, per category: spent, refunded and
+    net. The categories' spent amounts add up exactly to the month's spent."""
+    found = {}
+    for entry in entries:
+        if entry['currency'] != currency or entry['status'] != 'counted':
+            continue
+        bucket = found.setdefault(entry['category'], {'category': entry['category'], 'label': LABELS[entry['category']],
+                                                      'spent_minor': 0, 'refunds_minor': 0, 'count': 0})
+        bucket['count'] += 1
+        bucket['spent_minor' if entry['reason'] == 'spent' else 'refunds_minor'] += entry['amount_minor']
+    for bucket in found.values():
+        bucket['net_minor'] = bucket['spent_minor'] - bucket['refunds_minor']
+    order = {key: index for index, key in enumerate(KEYS)}
+    return sorted(found.values(), key=lambda item: (-item['net_minor'], order[item['category']]))

@@ -130,6 +130,14 @@ Subscriptions show their monthly total as a sum of the active ones. Each says ho
 
 Cancelled and ended subscriptions stop counting from the month they ended; their past charges stay in the months they were paid.
 
+**Sections.** The Money tab opens on **Overview**; **Transactions**, **Subscriptions**, **Investments** and **Needs your check** sit beside it.
+
+**Where the money went** (on Overview) shows the month's spending by category, as bars that add up exactly to Spent; click a category to see its payments. Every payment shows its category and why (for example "The merchant name contains 'indian oil'"). **Change category** puts every past and future payment from that merchant in the category you choose; **Undo category** goes back. Payments MailMind cannot place are shown as **Not categorised yet**, never hidden in Miscellaneous. Alcohol counts as Food and dining. Investments, transfers to yourself and credit-card bill payments are never spending.
+
+**Transactions** filters by category, kind and status, searches merchants and quotes, and with **All months** lists everything. **Export CSV** downloads exactly the rows shown, with their category, status and reason, built on your computer.
+
+**Subscriptions** lists what renews in the next 60 days with the expected total, and every subscription's charges with price changes. **Investments** shows twelve months of invested totals and the month by fund and folio. **Needs your check** is one list, across all months, of payments and investment confirmations that are in no total until you decide.
+
 **Invested** shows your SIPs and fund purchases for the month, separately from spending. It is read from the confirmations your distributor and the fund houses (through CAMS or KFintech) send, and each installment is counted once even when three emails mention it:
 
 - the sum is shown by fund ("Fund A ₹1,000 + Fund B ₹500 = ₹1,500"); **All installments with their proof** lists each one with its folio, trade date, transaction number and buttons to open every email that confirms it;

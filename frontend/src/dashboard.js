@@ -114,11 +114,22 @@ export function dashboardQueries(query = {}) {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(query.ledgerMonth)) throw new TypeError('Ledger month must be YYYY-MM.');
     ledger.set('month', query.ledgerMonth);
   }
+  if (query.ledgerAllMonths) ledger.delete('month');
+  if (query.ledgerCategory) {
+    if (!/^[a-z_]{3,30}$/.test(query.ledgerCategory)) throw new TypeError('Unknown ledger category filter.');
+    ledger.set('category', query.ledgerCategory);
+  }
+  if (query.ledgerKind) {
+    if (!/^[a-z]{3,20}$/.test(query.ledgerKind)) throw new TypeError('Unknown ledger kind filter.');
+    ledger.set('kind', query.ledgerKind);
+  }
+  if (query.ledgerSearch) ledger.set('search', String(query.ledgerSearch).slice(0, 80));
   if (query.ledgerStatus && query.ledgerStatus !== 'all') {
     if (!['counted', 'not_counted', 'needs_check'].includes(query.ledgerStatus)) throw new TypeError('Unknown ledger status filter.');
     ledger.set('status', query.ledgerStatus);
   }
-  return { email, actions, tokenWindow, ledger };
+  // The summary always follows the month picker, even when the list shows all months.
+  return { email, actions, tokenWindow, ledger, ledgerMonth: query.ledgerMonth || '' };
 }
 
 function emptyActionSummary(session) {
@@ -206,9 +217,9 @@ async function readDashboard(api, query, signal, jobId, clock) {
         emptyTodayTokens,
       )
       : Promise.resolve(unavailable(emptyTodayTokens));
-  const month = queries.ledger.get('month');
+  const month = queries.ledgerMonth || queries.ledger.get('month');
   const ledgerRead = (path, empty) => readable ? optionalRead(() => scoped(path), empty) : Promise.resolve(unavailable(empty));
-  const [status, telemetry, page, actionSummary, actionPage, tokenUsage, tokenToday, ledgerSummary, ledgerEntries, ledgerSubscriptions, ledgerInvestments] = await Promise.all([
+  const [status, telemetry, page, actionSummary, actionPage, tokenUsage, tokenToday, ledgerSummary, ledgerEntries, ledgerSubscriptions, ledgerInvestments, ledgerReview] = await Promise.all([
     scoped('/status'), scoped('/telemetry'),
     readable ? scoped('/emails?' + queries.email) : Promise.resolve(null),
     readable ? optionalRead(() => scoped('/actions/summary'), emptySummary) : Promise.resolve(unavailable(emptySummary)),
@@ -219,6 +230,7 @@ async function readDashboard(api, query, signal, jobId, clock) {
     ledgerRead('/ledger/entries?' + queries.ledger, null),
     ledgerRead('/ledger/subscriptions', null),
     ledgerRead('/ledger/investments' + (month ? '?month=' + month : ''), null),
+    ledgerRead('/ledger/review', null),
   ]);
   let job = null;
   if (jobId) { try { job = await api.request('/jobs/' + encodeURIComponent(jobId), { signal }); } catch (error) { if (error.status !== 404) throw error; } }
@@ -237,7 +249,7 @@ async function readDashboard(api, query, signal, jobId, clock) {
     ledger: {
       state: ledgerSummary.state, error: ledgerSummary.error || ledgerEntries.error || ledgerSubscriptions.error || ledgerInvestments.error,
       summary: ledgerSummary.data, entries: ledgerEntries.data, subscriptions: ledgerSubscriptions.data,
-      investments: ledgerInvestments.data,
+      investments: ledgerInvestments.data, review: ledgerReview.data,
     },
     refreshMs: Math.max(0, clock() - start), checkedAt: new Date().toISOString(),
   };

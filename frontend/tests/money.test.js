@@ -10,7 +10,10 @@ const entry = {
   source: 'gemini', revision: 0, user_corrected: false,
   merchant_display: 'Swiggy', status: 'counted', reason: 'spent', reason_label: 'Counted as spent',
   reason_text: 'Money that left your account.', related_to: null, decision: null,
+  merchant_key: 'swiggy', category: 'food_delivery', category_label: 'Food delivery', category_reason: 'The merchant name contains "swiggy".', category_source: 'directory',
 };
+const categories = [{ key: 'food_delivery', label: 'Food delivery', group: 'Everyday' }, { key: 'uncategorised', label: 'Not categorised yet', group: 'Other' }];
+const byCategory = [{ category: 'food_delivery', label: 'Food delivery', spent_minor: 34000, refunds_minor: 0, net_minor: 34000, count: 1 }];
 const calculation = { currency: 'INR', spent: { count: 1, amount_minor: 34000 }, refunds: { count: 0, amount_minor: 0 },
   not_counted: [{ reason: 'duplicate', label: 'Duplicate copy', explanation: 'Already counted.', count: 1, amount_minor: 34000, needs_check: false }] };
 
@@ -42,7 +45,7 @@ test('ledger responses are validated before the Money tab renders them', () => {
     totals: { INR: { spent_minor: 34000, refunds_minor: 0, bills_minor: 0, count: 1, net_minor: 34000 } },
     trend: [{ month: '2026-09', spent_minor: 34000, refunds_minor: 0 }],
     merchants: [{ merchant: 'Swiggy', currency: 'INR', count: 1, spent_minor: 34000 }],
-    scan: { done: 1, not_transaction: 4, retry: 0, waiting: 0 }, calculation, needs_check: 0,
+    scan: { done: 1, not_transaction: 4, retry: 0, waiting: 0 }, calculation, needs_check: 0, categories, by_category: byCategory,
     invested: { amount_minor: 450000, count: 3, unstated: 0, incomplete: false, problems: 0, needs_check: 0 },
   };
   assert.doesNotThrow(() => validateResponse('/ledger/summary?month=2026-09', 'GET', summary));
@@ -55,12 +58,18 @@ test('ledger responses are validated before the Money tab renders them', () => {
   assert.throws(() => validateResponse('/ledger/entries', 'GET', { ...page, entries: [{ ...entry, kind: 'gift' }] }), /Unexpected/);
   assert.throws(() => validateResponse('/ledger/entries', 'GET', { ...page, entries: [{ ...entry, status: 'maybe' }] }), /Unexpected/);
   assert.throws(() => validateResponse('/ledger/entries', 'GET', { ...page, entries: [{ ...entry, decision: 'delete' }] }), /Unexpected/);
+  assert.throws(() => validateResponse('/ledger/entries', 'GET', { ...page, entries: [{ ...entry, category_source: 'ai' }] }), /Unexpected/);
+  assert.throws(() => validateResponse('/ledger/summary', 'GET', { ...summary, by_category: [{ ...byCategory[0], spent_minor: 1.5 }] }), /Unexpected/);
+  assert.doesNotThrow(() => validateResponse('/ledger/categories', 'PUT', { ...identity, merchant_key: 'swiggy', category: 'groceries', message: 'Saved.' }));
+  assert.doesNotThrow(() => validateResponse('/ledger/review', 'GET', { ...identity, entries: [{ ...entry, status: 'needs_check', reason: 'from_you' }], total: 2,
+    investments: [{ kind: 'unverified', fund: 'Alpha', trade_date: '2026-03-05', amount_minor: 250000, email_id: 'x', why: 'Not cross-checked.' }] }));
+  assert.throws(() => validateResponse('/ledger/review', 'GET', { ...identity, entries: [], total: 1, investments: [{ kind: 'guessed', email_id: 'x', why: '', amount_minor: null }] }), /Unexpected/);
   assert.doesNotThrow(() => validateResponse('/ledger/decisions', 'PUT', { ...identity, target: 'entry', key: 'synthetic-1', decision: 'exclude', message: 'Saved.' }));
   assert.doesNotThrow(() => validateResponse('/ledger/entries/3', 'PATCH', { ...identity, entry: { ...entry, user_corrected: true }, message: 'Saved.' }));
   const subscription = { merchant: 'Netflix', currency: 'INR', period: 'monthly', amount_minor: 64900, monthly_minor: 64900,
     last_charged_at: '2026-09-05T08:00:00.000000Z', renews_on: '2026-10-05', charges: 3, category: 'streaming',
     email_id: 'synthetic-2', basis: 'stated', key: 'netflix|INR', counted_monthly_minor: 64900, evidence: 'Rs 649 charged',
-    status: 'active', status_reason: 'Charged on 2026-09-05.', decision: null, cancel_email_id: null, cancel_evidence: null,
+    status: 'active', status_reason: 'Charged on 2026-09-05.', spending_category: 'Entertainment and subscriptions', decision: null, cancel_email_id: null, cancel_evidence: null,
     history: [{ entry_id: 4, email_id: 'synthetic-2', occurred_at: '2026-09-05T08:00:00.000000Z', amount_minor: 64900 }] };
   const list = { ...identity, subscriptions: [subscription], totals: [{ currency: 'INR', monthly_minor: 64900, count: 1 }],
     insights: [{ kind: 'overlap', category: 'streaming', currency: 'INR', merchants: ['Netflix', 'Spotify'], monthly_minor: 76800 }] };
@@ -72,7 +81,7 @@ test('ledger responses are validated before the Money tab renders them', () => {
 test('investment responses are validated: whole paise, a proof for every installment', () => {
   const installment = { fund: 'Alpha', scheme: 'Alpha Bluechip Fund - Gr', folio: '70000000001', trade_date: '2026-03-05', amount_minor: 250000,
     source: 'distributor', reference: '5100000001', counted: true, check: 'printed total', units: null, nav: null, proofs: [{ email_id: 'nj-1', source: 'distributor', evidence: '2500(A) 2500' }] };
-  const data = { ...identity, month: '2026-03', invested_minor: 250000, count: 1, unstated: 0, unstated_emails: 0, unverified: 0, orders: 0, unrecognised: [], in_spam: [], net_of_stamp_duty: false,
+  const data = { ...identity, month: '2026-03', invested_minor: 250000, count: 1, unstated: 0, unstated_emails: 0, unverified: 0, orders: 0, unrecognised: [], in_spam: [], by_folio: [{ fund: 'Alpha', folio: '70000000001', scheme: 'Alpha Bluechip Fund', count: 1, amount_minor: 250000 }], net_of_stamp_duty: false,
     funds: [{ fund: 'Alpha', count: 1, amount_minor: 250000 }], installments: [installment], schedule: null, incomplete: null, problems: [], plan: null,
     trend: [{ month: '2026-03', invested_minor: 250000 }] };
   assert.doesNotThrow(() => validateResponse('/ledger/investments?month=2026-11', 'GET', data));

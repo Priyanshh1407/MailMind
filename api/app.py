@@ -1221,8 +1221,11 @@ def create_app(*, settings=None, model_factory=MailMindModel,
     brief_routes.register(application, session)
 
     origins = (settings or Settings()).frontend_origins
+    # PUT: the Money decisions and categories. Content-Disposition is exposed so
+    # a downloaded export keeps its file name.
     application.add_middleware(CORSMiddleware, allow_origins=list(origins), allow_credentials=True,
-                               allow_methods=['GET', 'POST', 'PATCH', 'DELETE'], allow_headers=['Content-Type', 'X-CSRF-Token'])
+                               allow_methods=['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], allow_headers=['Content-Type', 'X-CSRF-Token'],
+                               expose_headers=['Content-Disposition'])
     application.add_middleware(TrustedHostMiddleware, allowed_hosts=['localhost', '127.0.0.1', '[::1]'])
     return application
 

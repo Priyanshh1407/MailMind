@@ -5,8 +5,12 @@ from fastapi import Depends, HTTPException, Query
 from pydantic import BaseModel, Field, model_validator
 
 from src.ledger import KINDS, MAX_MERCHANT_CHARS, MAX_MINOR
-from src.ledger_store import (ENTRY_FILTERS, DecisionRejected, EntryConflict, correct_entry, investments,
-                              ledger_summary, list_entries, local_month, set_decision, subscriptions)
+from fastapi.responses import Response
+
+from src.ledger_store import (ENTRY_FILTERS, DecisionRejected, EntryConflict, correct_entry, export_csv, investments,
+                              ledger_summary, list_entries, local_month, review_queue, set_category, set_decision,
+                              subscriptions)
+from src.spending_categories import CHOOSABLE, KEYS as CATEGORY_KEYS
 from src.money_book import ENTRY_DECISIONS, SUBSCRIPTION_DECISIONS
 
 MONTH = r'^\d{4}-(0[1-9]|1[0-2])$'
@@ -45,6 +49,13 @@ class Decision(BaseModel):
         return self
 
 
+class CategoryChoice(BaseModel):
+    """Put every payment from one merchant (its key, from any entry) in a
+    category; category=null undoes it."""
+    merchant_key: str = Field(min_length=1, max_length=120)
+    category: Literal[CHOOSABLE] | None
+
+
 def register(application, session):
     def enabled():
         if not application.state.settings.ledger_enabled:
@@ -62,14 +73,49 @@ def register(application, session):
     @application.get('/ledger/entries')
     def entries(month: str | None = Query(None, pattern=MONTH), merchant: str | None = Query(None, max_length=80),
                 status: Literal[ENTRY_FILTERS] = Query('all'),
+                category: Literal[CATEGORY_KEYS] | None = Query(None), kind: Literal[KINDS] | None = Query(None),
+                search: str | None = Query(None, max_length=80),
                 limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=100000),
                 context=Depends(session)):
         enabled()
         with application.state.accounts.guard(context, connected='read', readonly=True) as conn:
             rows, total = list_entries(conn, context.account_id, month=month, merchant=merchant, status=status,
-                                       limit=limit, offset=offset)
+                                       category=category, kind=kind, search=search, limit=limit, offset=offset)
         return {**identity(context), 'entries': rows, 'total': total, 'limit': limit, 'offset': offset,
                 'status': status}
+
+    @application.get('/ledger/export.csv')
+    def export(month: str | None = Query(None, pattern=MONTH), status: Literal[ENTRY_FILTERS] = Query('all'),
+               category: Literal[CATEGORY_KEYS] | None = Query(None), kind: Literal[KINDS] | None = Query(None),
+               search: str | None = Query(None, max_length=80), context=Depends(session)):
+        # Built on this computer from the same book and filters as the list.
+        enabled()
+        with application.state.accounts.guard(context, connected='read', readonly=True) as conn:
+            text = export_csv(conn, context.account_id, month=month, status=status, category=category, kind=kind,
+                              search=search)
+        name = f'mailmind-transactions-{month or "all"}.csv'
+        return Response('\ufeff' + text, media_type='text/csv; charset=utf-8',
+                        headers={'Content-Disposition': f'attachment; filename="{name}"', 'Cache-Control': 'no-store'})
+
+    @application.put('/ledger/categories')
+    def choose_category(payload: CategoryChoice, context=Depends(session)):
+        enabled()
+        with application.state.accounts.guard(context) as conn:
+            try:
+                found = set_category(conn, context.account_id, payload.merchant_key, payload.category)
+            except DecisionRejected as error:
+                raise HTTPException(409, str(error)) from None
+        if not found:
+            raise HTTPException(404, 'No payment from this merchant belongs to the connected account.')
+        return {**identity(context), 'merchant_key': payload.merchant_key, 'category': payload.category,
+                'message': 'Undone. Every payment from this merchant follows the rules again.' if payload.category is None
+                else 'Saved. Every payment from this merchant is in this category now.'}
+
+    @application.get('/ledger/review')
+    def review(context=Depends(session)):
+        enabled()
+        with application.state.accounts.guard(context, connected='read', readonly=True) as conn:
+            return {**identity(context), **review_queue(conn, context.account_id)}
 
     @application.patch('/ledger/entries/{entry_id}')
     def correct(entry_id: int, payload: EntryCorrection, context=Depends(session)):

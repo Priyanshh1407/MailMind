@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from 'react';
 import { CalendarClock, Check, ChevronLeft, ChevronRight, CircleHelp, IndianRupee, ListChecks, Pencil, PiggyBank, Receipt, Repeat, RotateCcw, ShieldCheck, TriangleAlert, Undo2, X } from 'lucide-react';
 import { Surface, SectionTitle } from './ui/Surface';
 import { SourceEmailDialog } from './SourceEmailDialog';
+import { CategoryBreakdown, CategoryControl, InvestmentTrend, RenewalCalendar, ReviewQueue, SubscriptionHistory, TransactionFilters } from './MoneyViews';
 import { daysUntil, formatMoney, KIND_LABELS, monthLabel, monthlyWorking, OVERRULABLE, parseMoney, shiftMonth, SOURCE_LABELS, STATUS_LABELS, SUBSCRIPTION_STATUS } from '../money';
 import { formatEmailTime } from '../dashboard';
 
@@ -46,7 +47,7 @@ function Calculation({ calculation, totals, bills, needsCheck, showRows }) {
   </details>;
 }
 
-function EntryRow({ entry, disabled, mutate, onSource }) {
+function EntryRow({ entry, categories, disabled, mutate, onSource }) {
   const [editing, setEditing] = useState(false);
   const [amount, setAmount] = useState((entry.amount_minor / 100).toFixed(2));
   const [merchant, setMerchant] = useState(entry.merchant);
@@ -79,6 +80,7 @@ function EntryRow({ entry, disabled, mutate, onSource }) {
       <span className='money-status-chip'>{STATUS_LABELS[entry.status]}</span>
       <span><strong>{entry.reason_label}.</strong> {entry.reason_text}{entry.related_to ? ` (see #${entry.related_to})` : ''}{entry.decision ? ' Your choice.' : ''}</span>
     </p>
+    {categories && <CategoryControl entry={entry} categories={categories} disabled={disabled} mutate={mutate} />}
     {entry.evidence ? <q className='signal-evidence'>{entry.evidence}</q> : <p className='money-entry-meta'>No quote was found for this amount.</p>}
     <div className='actions money-entry-actions'>
       {canCount && <button className='button ghost compact' disabled={disabled} onClick={() => decide('count')}><Check size={13} />Count it</button>}
@@ -199,14 +201,19 @@ function Subscriptions({ data, currency, disabled, mutate, onSource }) {
   </section>;
 }
 
+const VIEWS = [['overview', 'Overview'], ['transactions', 'Transactions'], ['subscriptions', 'Subscriptions'], ['investments', 'Investments'], ['review', 'Needs your check']];
+
 export function MoneyPanel({ snapshot, query, setQuery, disabled, mutate, api, openSource }) {
   const ledger = snapshot.ledger;
   const [source, setSource] = useState(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
   if (!ledger || ledger.state === 'disabled') return <Surface className='money-panel'><p className='empty-state'>The Money tab is switched off. Set MAILMIND_LEDGER_ENABLED=true and restart MailMind.</p></Surface>;
   if (ledger.state === 'unavailable') return <Surface className='money-panel'><p className='empty-state'>Connect Google to see this account&apos;s spending.</p></Surface>;
   if (ledger.state === 'error' || !ledger.summary) return <Surface className='money-panel'><div className='section-error' role='alert'><strong>Spending could not be loaded.</strong><p>{ledger.error?.message}</p></div></Surface>;
   const summary = ledger.summary;
   const currency = summary.currency;
+  const categories = summary.categories;
   const totals = summary.totals[currency] || { spent_minor: 0, refunds_minor: 0, bills_minor: 0, net_minor: 0, count: 0 };
   const subscriptionData = ledger.subscriptions;
   const active = (subscriptionData?.subscriptions || []).filter(item => item.status === 'active' && item.currency === currency);
@@ -215,56 +222,97 @@ export function MoneyPanel({ snapshot, query, setQuery, disabled, mutate, api, o
   const entries = ledger.entries?.entries || [];
   const month = summary.month;
   const status = query.ledgerStatus || 'all';
+  const view = query.ledgerView || 'overview';
+  const reviewCount = ledger.review?.total ?? summary.needs_check;
+  const setView = value => setQuery(previous => ({ ...previous, ledgerView: value, ledgerOffset: 0 }));
   const goMonth = delta => setQuery(previous => ({ ...previous, ledgerMonth: shiftMonth(month, delta), ledgerOffset: 0 }));
   const showRows = value => {
-    setQuery(previous => ({ ...previous, ledgerStatus: value, ledgerOffset: 0 }));
-    document.getElementById('money-transactions')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (value === 'needs_check') { setView('review'); return; }
+    setQuery(previous => ({ ...previous, ledgerView: 'transactions', ledgerStatus: value, ledgerCategory: '', ledgerOffset: 0 }));
+  };
+  const showCategory = category => setQuery(previous => ({ ...previous, ledgerView: 'transactions', ledgerCategory: category, ledgerStatus: 'counted', ledgerOffset: 0 }));
+  const exportCsv = async () => {
+    setExporting(true); setExportError('');
+    const params = new URLSearchParams();
+    if (!query.ledgerAllMonths) params.set('month', month);
+    if (status !== 'all') params.set('status', status);
+    if (query.ledgerCategory) params.set('category', query.ledgerCategory);
+    if (query.ledgerKind) params.set('kind', query.ledgerKind);
+    if (query.ledgerSearch) params.set('search', query.ledgerSearch);
+    try {
+      const { blob, name } = await api.download('/ledger/export.csv?' + params);
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob); link.download = name;
+      document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    } catch (failure) { setExportError(failure.message); } finally { setExporting(false); }
   };
   const others = Object.entries(summary.totals).filter(([key]) => key !== currency);
+  const entryList = (title, showFilters) => <section className='money-entries' id='money-transactions' aria-label='Transactions'>
+    <h3>{title} <small>({ledger.entries?.total ?? 0}{status === 'all' ? '' : ' ' + STATUS_LABELS[status].toLowerCase()})</small></h3>
+    {showFilters && <TransactionFilters query={query} setQuery={setQuery} categories={categories} kinds={KIND_LABELS} onExport={exportCsv} exporting={exporting} />}
+    {exportError && <p className='section-error' role='alert'>{exportError}</p>}
+    <div className='window-selector money-filters' role='group' aria-label='Show transactions'>
+      {FILTERS.map(([value, label]) => <button key={value} className={'filter-chip' + (status === value ? ' active' : '')} aria-pressed={status === value}
+        onClick={() => setQuery(previous => ({ ...previous, ledgerStatus: value, ledgerOffset: 0 }))}>{label}</button>)}
+    </div>
+    {entries.length ? <ul>{entries.map(entry => <EntryRow key={[entry.entry_id, entry.revision, entry.status, entry.decision, entry.category].join(':')} entry={entry} categories={categories} disabled={disabled} mutate={mutate} onSource={setSource} />)}</ul>
+      : <p className='breakdown-empty'>{status === 'all' && !query.ledgerCategory && !query.ledgerSearch && !query.ledgerKind ? 'No transactions found in this month’s saved mail.' : 'Nothing matches these filters.'}</p>}
+    {ledger.entries && ledger.entries.total > ledger.entries.limit && <div className='actions'>
+      <button className='button ghost compact' disabled={!query.ledgerOffset} onClick={() => setQuery(previous => ({ ...previous, ledgerOffset: Math.max(0, previous.ledgerOffset - 50) }))}><Undo2 size={13} />Newer</button>
+      <button className='button ghost compact' disabled={ledger.entries.offset + ledger.entries.limit >= ledger.entries.total} onClick={() => setQuery(previous => ({ ...previous, ledgerOffset: previous.ledgerOffset + 50 }))}>Older</button>
+    </div>}
+  </section>;
   return <Surface className='money-panel'>
     <SectionTitle icon={<IndianRupee size={18} />} eyebrow='From your receipts' title='Money' aside={<span className='assurance-badge'><ShieldCheck size={12} aria-hidden='true' />Amounts never leave this computer</span>} />
-    <div className='window-selector money-month' role='group' aria-label='Month'>
+    <nav className='money-views' aria-label='Money sections'>
+      {VIEWS.map(([value, label]) => <button key={value} type='button' className={'filter-chip' + (view === value ? ' active' : '')} aria-pressed={view === value} onClick={() => setView(value)}>
+        {label}{value === 'review' && reviewCount ? <span className='money-count'>{reviewCount}</span> : null}</button>)}
+    </nav>
+    {view !== 'review' && <div className='window-selector money-month' role='group' aria-label='Month'>
       <button className='filter-chip' aria-label='Previous month' onClick={() => goMonth(-1)}><ChevronLeft size={14} /></button>
       <strong>{monthLabel(month)}</strong>
       <button className='filter-chip' aria-label='Next month' onClick={() => goMonth(1)}><ChevronRight size={14} /></button>
-    </div>
-    <div className='money-metrics'>
-      <Metric icon={IndianRupee} label='Spent' value={formatMoney(totals.spent_minor, currency)} note={`${summary.calculation.spent.count} counted payment${summary.calculation.spent.count === 1 ? '' : 's'}${totals.refunds_minor ? ' · ' + formatMoney(totals.refunds_minor, currency) + ' refunded' : ''}`} />
-      <Metric icon={Receipt} label='Bills due' value={formatMoney(totals.bills_minor, currency)} note='Not added to spent' />
-      <Metric icon={Repeat} label='Subscriptions' value={formatMoney(monthly, currency) + ' / month'} note={active.length + ' active'} />
-      <Metric icon={CalendarClock} label='Next renewal' value={next ? next.merchant : 'None found'} note={next ? formatMoney(next.amount_minor, next.currency) + ' on ' + shortDate(next.renews_on) : null} />
-      <Metric icon={PiggyBank} label='Invested' value={formatMoney(summary.invested.amount_minor, 'INR')}
-        note={summary.invested.count ? `${summary.invested.count} installment${summary.invested.count === 1 ? '' : 's'}${summary.invested.incomplete ? ' · incomplete' : ''}` : 'None this month'}
-        tone={summary.invested.incomplete || summary.invested.problems ? 'attention' : ''} />
-      <Metric icon={CircleHelp} label='Needs your check' value={String(summary.needs_check)} tone={summary.needs_check ? 'attention' : ''}
-        note={summary.needs_check ? 'Not in any total yet' : 'Nothing to check'} onClick={summary.needs_check ? () => showRows('needs_check') : undefined} />
-    </div>
-    {others.length > 0 && <p className='usage-note'>Also this month: {others.map(([key, value]) => formatMoney(value.spent_minor, key) + ' spent').join(', ')} (other currencies are never added together).</p>}
-    <Calculation calculation={summary.calculation} totals={totals} bills={totals.bills_minor} needsCheck={summary.needs_check} showRows={showRows} />
-    <Investments data={ledger.investments} onSource={setSource} />
-    <Suspense fallback={<p className='usage-note' role='status'>Loading chart...</p>}><MoneyChart trend={summary.trend} currency={currency} /></Suspense>
-    <div className='breakdown-grid'>
-      <section className='usage-breakdown'>
-        <h3>Top merchants this month</h3>
-        {summary.merchants.length ? <ul className='money-merchants'>{summary.merchants.map(row => <li key={row.merchant + row.currency}>
-          <span>{row.merchant}</span><strong>{formatMoney(row.spent_minor, row.currency)}</strong><small>{row.count} counted payment{row.count === 1 ? '' : 's'}</small>
-        </li>)}</ul> : <p className='breakdown-empty'>No counted spending this month.</p>}
-      </section>
-      <Subscriptions data={subscriptionData} currency={currency} disabled={disabled} mutate={mutate} onSource={setSource} />
-    </div>
-    <section className='money-entries' id='money-transactions' aria-label='Transactions'>
-      <h3>Transactions in {monthLabel(month)} <small>({ledger.entries?.total ?? 0}{status === 'all' ? '' : ' ' + STATUS_LABELS[status].toLowerCase()})</small></h3>
-      <div className='window-selector money-filters' role='group' aria-label='Show transactions'>
-        {FILTERS.map(([value, label]) => <button key={value} className={'filter-chip' + (status === value ? ' active' : '')} aria-pressed={status === value}
-          onClick={() => setQuery(previous => ({ ...previous, ledgerStatus: value, ledgerOffset: 0 }))}>{label}</button>)}
+    </div>}
+    {view === 'overview' && <>
+      <div className='money-metrics'>
+        <Metric icon={IndianRupee} label='Spent' value={formatMoney(totals.spent_minor, currency)} note={`${summary.calculation.spent.count} counted payment${summary.calculation.spent.count === 1 ? '' : 's'}${totals.refunds_minor ? ' · ' + formatMoney(totals.refunds_minor, currency) + ' refunded' : ''}`} />
+        <Metric icon={Receipt} label='Bills due' value={formatMoney(totals.bills_minor, currency)} note='Not added to spent' />
+        <Metric icon={Repeat} label='Subscriptions' value={formatMoney(monthly, currency) + ' / month'} note={active.length + ' active'} onClick={() => setView('subscriptions')} />
+        <Metric icon={CalendarClock} label='Next renewal' value={next ? next.merchant : 'None found'} note={next ? formatMoney(next.amount_minor, next.currency) + ' on ' + shortDate(next.renews_on) : null} />
+        <Metric icon={PiggyBank} label='Invested' value={formatMoney(summary.invested.amount_minor, 'INR')}
+          note={summary.invested.count ? `${summary.invested.count} installment${summary.invested.count === 1 ? '' : 's'}${summary.invested.incomplete ? ' · incomplete' : ''}` : 'None this month'}
+          tone={summary.invested.incomplete || summary.invested.problems ? 'attention' : ''} onClick={() => setView('investments')} />
+        <Metric icon={CircleHelp} label='Needs your check' value={String(reviewCount)} tone={reviewCount ? 'attention' : ''}
+          note={reviewCount ? 'Not in any total yet' : 'Nothing to check'} onClick={reviewCount ? () => setView('review') : undefined} />
       </div>
-      {entries.length ? <ul>{entries.map(entry => <EntryRow key={[entry.entry_id, entry.revision, entry.status, entry.decision].join(':')} entry={entry} disabled={disabled} mutate={mutate} onSource={setSource} />)}</ul>
-        : <p className='breakdown-empty'>{status === 'all' ? 'No transactions found in this month’s saved mail.' : 'Nothing in this list for this month.'}</p>}
-      {ledger.entries && ledger.entries.total > ledger.entries.limit && <div className='actions'>
-        <button className='button ghost compact' disabled={!query.ledgerOffset} onClick={() => setQuery(previous => ({ ...previous, ledgerOffset: Math.max(0, previous.ledgerOffset - 50) }))}><Undo2 size={13} />Newer</button>
-        <button className='button ghost compact' disabled={ledger.entries.offset + ledger.entries.limit >= ledger.entries.total} onClick={() => setQuery(previous => ({ ...previous, ledgerOffset: previous.ledgerOffset + 50 }))}>Older</button>
-      </div>}
-    </section>
+      {others.length > 0 && <p className='usage-note'>Also this month: {others.map(([key, value]) => formatMoney(value.spent_minor, key) + ' spent').join(', ')} (other currencies are never added together).</p>}
+      <Calculation calculation={summary.calculation} totals={totals} bills={totals.bills_minor} needsCheck={summary.needs_check} showRows={showRows} />
+      <CategoryBreakdown summary={summary} onCategory={showCategory} />
+      <Suspense fallback={<p className='usage-note' role='status'>Loading chart...</p>}><MoneyChart trend={summary.trend} currency={currency} /></Suspense>
+      <div className='breakdown-grid'>
+        <section className='usage-breakdown'>
+          <h3>Top merchants this month</h3>
+          {summary.merchants.length ? <ul className='money-merchants'>{summary.merchants.map(row => <li key={row.merchant + row.currency}>
+            <span>{row.merchant}</span><strong>{formatMoney(row.spent_minor, row.currency)}</strong><small>{row.count} counted payment{row.count === 1 ? '' : 's'}</small>
+          </li>)}</ul> : <p className='breakdown-empty'>No counted spending this month.</p>}
+        </section>
+        <Subscriptions data={subscriptionData} currency={currency} disabled={disabled} mutate={mutate} onSource={setSource} />
+      </div>
+      {entryList('Transactions in ' + monthLabel(month), false)}
+    </>}
+    {view === 'transactions' && entryList(query.ledgerAllMonths ? 'All transactions' : 'Transactions in ' + monthLabel(month), true)}
+    {view === 'subscriptions' && <>
+      <RenewalCalendar data={subscriptionData} currency={currency} />
+      <Subscriptions data={subscriptionData} currency={currency} disabled={disabled} mutate={mutate} onSource={setSource} />
+      <SubscriptionHistory data={subscriptionData} onSource={setSource} />
+    </>}
+    {view === 'investments' && <>
+      <Investments data={ledger.investments} onSource={setSource} />
+      <InvestmentTrend data={ledger.investments} />
+    </>}
+    {view === 'review' && <ReviewQueue review={ledger.review} onSource={setSource}
+      renderEntry={entry => <EntryRow key={[entry.entry_id, entry.revision, entry.status, entry.decision, entry.category].join(':')} entry={entry} categories={categories} disabled={disabled} mutate={mutate} onSource={setSource} />} />}
     <p className='usage-note'>Scanned {summary.scan.done + summary.scan.not_transaction} saved emails{summary.scan.waiting ? `, ${summary.scan.waiting} waiting` : ''}. Each amount is found on this computer and hidden from AI providers as a numbered placeholder; the provider only says which placeholder is the total.</p>
     {source && <SourceEmailDialog api={api} emailId={source.email_id} evidence={source.evidence} generation={snapshot.session.generation}
       onClose={() => setSource(null)} onOpenInInbox={() => { setSource(null); openSource(source.email_id); }} />}

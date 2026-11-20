@@ -10,7 +10,7 @@ from src.ledger import cancellation_notice, extract_by_rules, is_transaction
 from src.ledger_store import ledger_summary, list_entries, subscriptions
 from src.money_book import (REASONS, add_period, build_book, canonical_merchant, month_calculation,
                             monthly_share)
-from tests.test_ledger import A, ApiBase, LedgerBase
+from tests.test_ledger import A, ORIGIN, ApiBase, LedgerBase
 
 ME = 'me@example.test'
 _ids = iter(range(1, 10 ** 6))
@@ -283,6 +283,20 @@ class DecisionApiTests(ApiBase):
         with connection(self.settings.db_path) as conn:
             for table in ('ledger_decisions', 'ledger_events', 'ledger_entries'):
                 self.assertEqual(conn.execute(f'SELECT COUNT(*) FROM {table}').fetchone()[0], 0, table)
+
+    def test_the_browser_may_send_money_decisions_and_read_an_export_name(self):
+        # REGRESSION (found while building the export): PUT was missing from
+        # the CORS methods, so the real browser blocked every Money decision
+        # before it reached the API; the mocked browser tests could not see it.
+        client = self.client_for(self.settings)
+        preflight = client.options('/ledger/decisions', headers={'Origin': ORIGIN, 'Access-Control-Request-Method': 'PUT',
+                                                                 'Access-Control-Request-Headers': 'content-type,x-csrf-token'})
+        self.assertEqual(preflight.status_code, 200)
+        self.assertIn('PUT', preflight.headers['access-control-allow-methods'])
+        self.seed('m-1')
+        self.scan(extract=None)
+        export = client.get('/ledger/export.csv', headers={'Origin': ORIGIN})
+        self.assertIn('content-disposition', export.headers['access-control-expose-headers'].casefold())
 
     def test_a_subscription_can_be_cancelled_and_restored(self):
         for index, day in enumerate(('2026-09-05', '2026-10-05')):

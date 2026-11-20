@@ -30,7 +30,7 @@ const INITIAL_QUERY = {
   offset: 0, search: '', category: '', emailId: '',
   actionOffset: 0, actionStatus: 'open', actionFilter: 'open', actionType: '',
   actionDueFrom: '', actionDueTo: '', tokenWindow: 'day',
-  ledgerMonth: '', ledgerOffset: 0, ledgerStatus: 'all',
+  ledgerMonth: '', ledgerOffset: 0, ledgerStatus: 'all', ledgerView: 'overview', ledgerCategory: '', ledgerKind: '', ledgerSearch: '', ledgerAllMonths: false,
 };
 // Panels stay mounted (hidden) so state survives a tab switch; the content
 // fades up each time its panel becomes the visible one.

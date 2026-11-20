@@ -35,6 +35,30 @@ export function createApi(baseUrl, transport = fetch) {
         signal?.removeEventListener('abort', abort);
       }
     },
+    // A file built by the API (the Money CSV): returned as a blob, never parsed.
+    async download(path, { timeout = 30000 } = {}) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeout);
+      try {
+        const response = await transport(baseUrl + path, { method: 'GET', credentials: 'include', signal: controller.signal });
+        if (!response.ok) {
+          let detail = null;
+          try { detail = (await response.json())?.detail; } catch { detail = null; }
+          const error = new Error(typeof detail === 'string' ? detail : 'The file could not be prepared. Refresh and try again.');
+          error.status = response.status;
+          throw error;
+        }
+        const disposition = response.headers.get('content-disposition') || '';
+        const name = /filename="([^"]+)"/.exec(disposition)?.[1] || 'mailmind-transactions.csv';
+        return { blob: await response.blob(), name };
+      } catch (error) {
+        if (error.name === 'AbortError') throw new Error('Preparing the file took too long. Try a single month.');
+        if (error.status) throw error;
+        throw new Error('Cannot reach MailMind. Check that the local API is running, then retry.');
+      } finally {
+        clearTimeout(timer);
+      }
+    },
   };
 }
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -106,7 +130,9 @@ const LEDGER_STATUSES = ['counted', 'not_counted', 'needs_check'];
 const SUBSCRIPTION_STATUSES = ['active', 'ended', 'cancelled', 'removed'];
 // The Money book's decision on a row (present on every row the API returns).
 function validBookDecision(entry) {
-  return LEDGER_STATUSES.includes(entry.status) && typeof entry.reason === 'string' && typeof entry.reason_label === 'string'
+  return typeof entry.category === 'string' && typeof entry.category_label === 'string' && typeof entry.category_reason === 'string'
+    && ['you', 'kind', 'directory', 'none'].includes(entry.category_source) && typeof entry.merchant_key === 'string'
+    && LEDGER_STATUSES.includes(entry.status) && typeof entry.reason === 'string' && typeof entry.reason_label === 'string'
     && typeof entry.reason_text === 'string' && typeof entry.merchant_display === 'string'
     && (entry.related_to === null || positiveInteger(entry.related_to)) && [null, 'count', 'exclude'].includes(entry.decision);
 }
@@ -119,7 +145,7 @@ function validSubscription(row) {
   return record(row) && typeof row.key === 'string' && typeof row.merchant === 'string' && CURRENCIES.includes(row.currency) && LEDGER_PERIODS.includes(row.period)
     && positiveInteger(row.amount_minor) && integer(row.monthly_minor) && integer(row.counted_monthly_minor) && /^\d{4}-\d{2}-\d{2}$/.test(row.renews_on)
     && positiveInteger(row.charges) && typeof row.email_id === 'string' && typeof row.evidence === 'string' && typeof row.basis === 'string'
-    && SUBSCRIPTION_STATUSES.includes(row.status) && typeof row.status_reason === 'string' && [null, 'active', 'cancelled', 'not_subscription'].includes(row.decision)
+    && SUBSCRIPTION_STATUSES.includes(row.status) && typeof row.status_reason === 'string' && typeof row.spending_category === 'string' && [null, 'active', 'cancelled', 'not_subscription'].includes(row.decision)
     && (row.cancel_email_id === null || typeof row.cancel_email_id === 'string') && Array.isArray(row.history)
     && row.history.every(item => record(item) && positiveInteger(item.entry_id) && typeof item.email_id === 'string' && positiveInteger(item.amount_minor));
 }
@@ -137,7 +163,8 @@ function validInvestments(data) {
     && (data.incomplete === null || (record(data.incomplete) && integer(data.incomplete.found) && integer(data.incomplete.usual) && Array.isArray(data.incomplete.missing_funds)))
     && Array.isArray(data.problems) && data.problems.every(row => record(row) && typeof row.email_id === 'string' && typeof row.why === 'string')
     && Array.isArray(data.trend) && data.trend.every(row => record(row) && /^\d{4}-\d{2}$/.test(row.month) && integer(row.invested_minor))
-    && Array.isArray(data.in_spam) && data.in_spam.every(row => record(row) && typeof row.email_id === 'string' && typeof row.description === 'string');
+    && Array.isArray(data.in_spam) && data.in_spam.every(row => record(row) && typeof row.email_id === 'string' && typeof row.description === 'string')
+    && Array.isArray(data.by_folio) && data.by_folio.every(row => record(row) && typeof row.fund === 'string' && typeof row.folio === 'string' && integer(row.count) && integer(row.amount_minor));
 }
 function validLedgerEntry(entry) {
   return record(entry) && positiveInteger(entry.entry_id) && typeof entry.email_id === 'string' && validBookDecision(entry)
@@ -230,9 +257,16 @@ export function validateResponse(path, method, data) {
   if (valid && method === 'GET' && route.endsWith('/history')) valid = identity(data) && Array.isArray(data.feedback) && Array.isArray(data.processing);
   if (valid && ((method === 'POST' && ['/authenticate','/inbox/sync','/ingestion/fetch-next','/intelligence/backfill','/signals/backfill'].includes(route)) || route.startsWith('/jobs/'))) valid = ['string','number'].includes(typeof data.job_id) && typeof data.status === 'string';
   if (valid && method === 'POST' && route === '/intelligence/backfill') valid = typeof data.message === 'string' && ['requested','admitted','eligible','capacity'].every(key => integer(data[key])) && data.requested >= 1 && data.requested <= 100 && data.admitted >= 1 && data.admitted <= data.requested && data.capacity <= 1000;
-  if (valid && method === 'GET' && route === '/ledger/summary') valid = identity(data) && /^\d{4}-\d{2}$/.test(data.month) && CURRENCIES.includes(data.currency) && record(data.totals) && Object.entries(data.totals).every(([key, value]) => CURRENCIES.includes(key) && keysAreIntegers(value, ['spent_minor', 'refunds_minor', 'bills_minor', 'count']) && Number.isInteger(value.net_minor)) && Array.isArray(data.trend) && data.trend.every(row => record(row) && /^\d{4}-\d{2}$/.test(row.month) && integer(row.spent_minor) && integer(row.refunds_minor)) && Array.isArray(data.merchants) && data.merchants.every(row => record(row) && typeof row.merchant === 'string' && CURRENCIES.includes(row.currency) && integer(row.spent_minor) && integer(row.count)) && keysAreIntegers(data.scan, ['done', 'not_transaction', 'retry', 'waiting']) && validCalculation(data.calculation) && integer(data.needs_check) && keysAreIntegers(data.invested, ['amount_minor', 'count', 'unstated', 'problems', 'needs_check']) && typeof data.invested.incomplete === 'boolean';
+  if (valid && method === 'GET' && route === '/ledger/summary') valid = identity(data) && /^\d{4}-\d{2}$/.test(data.month) && CURRENCIES.includes(data.currency) && record(data.totals) && Object.entries(data.totals).every(([key, value]) => CURRENCIES.includes(key) && keysAreIntegers(value, ['spent_minor', 'refunds_minor', 'bills_minor', 'count']) && Number.isInteger(value.net_minor)) && Array.isArray(data.trend) && data.trend.every(row => record(row) && /^\d{4}-\d{2}$/.test(row.month) && integer(row.spent_minor) && integer(row.refunds_minor)) && Array.isArray(data.merchants) && data.merchants.every(row => record(row) && typeof row.merchant === 'string' && CURRENCIES.includes(row.currency) && integer(row.spent_minor) && integer(row.count)) && keysAreIntegers(data.scan, ['done', 'not_transaction', 'retry', 'waiting']) && validCalculation(data.calculation) && integer(data.needs_check)
+    && Array.isArray(data.categories) && data.categories.every(row => record(row) && ['key', 'label', 'group'].every(key => typeof row[key] === 'string'))
+    && Array.isArray(data.by_category) && data.by_category.every(row => record(row) && typeof row.category === 'string' && typeof row.label === 'string'
+      && ['spent_minor', 'refunds_minor', 'count'].every(key => integer(row[key])) && Number.isInteger(row.net_minor))
+    && keysAreIntegers(data.invested, ['amount_minor', 'count', 'unstated', 'problems', 'needs_check']) && typeof data.invested.incomplete === 'boolean';
   if (valid && method === 'GET' && route === '/ledger/investments') valid = validInvestments(data);
   if (valid && method === 'GET' && route === '/ledger/entries') valid = identity(data) && Array.isArray(data.entries) && data.entries.every(validLedgerEntry) && ['total', 'limit', 'offset'].every(key => integer(data[key])) && ['all', ...LEDGER_STATUSES].includes(data.status);
+  if (valid && method === 'PUT' && route === '/ledger/categories') valid = identity(data) && typeof data.merchant_key === 'string' && (data.category === null || typeof data.category === 'string') && typeof data.message === 'string';
+  if (valid && method === 'GET' && route === '/ledger/review') valid = identity(data) && Array.isArray(data.entries) && data.entries.every(validLedgerEntry) && Array.isArray(data.investments)
+    && data.investments.every(row => record(row) && ['unstated', 'unverified', 'problem', 'unrecognised'].includes(row.kind) && typeof row.email_id === 'string' && typeof row.why === 'string' && (row.amount_minor === null || integer(row.amount_minor))) && integer(data.total);
   if (valid && method === 'PUT' && route === '/ledger/decisions') valid = identity(data) && ['entry', 'subscription'].includes(data.target) && typeof data.key === 'string' && typeof data.message === 'string';
   if (valid && method === 'PATCH' && /^\/ledger\/entries\/\d+$/.test(route)) valid = identity(data) && validLedgerEntry(data.entry) && typeof data.message === 'string';
   if (valid && method === 'GET' && route === '/ledger/subscriptions') valid = identity(data) && Array.isArray(data.subscriptions) && data.subscriptions.every(validSubscription) && Array.isArray(data.insights) && data.insights.every(row => record(row) && typeof row.category === 'string' && Array.isArray(row.merchants) && integer(row.monthly_minor)) && Array.isArray(data.totals) && data.totals.every(row => record(row) && CURRENCIES.includes(row.currency) && integer(row.monthly_minor) && integer(row.count));

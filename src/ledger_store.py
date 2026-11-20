@@ -18,6 +18,7 @@ from .ledger import (EXTRACTION_VERSION, OUTPUT_SCHEMA, SYSTEM_INSTRUCTION, canc
                      is_transaction, merchant_from_sender, provider_contents, resolve_cloud_answer)
 from .money_book import (ENTRY_DECISIONS, NEEDS_CHECK, OVERRULABLE, REASONS, SUBSCRIPTION_DECISIONS, build_book,
                          insights, month_calculation)
+from .spending_categories import CATEGORIES, CHOOSABLE, LABELS, by_category
 from .provider_policy import retry_delay
 
 SCAN_LIMIT = 20
@@ -206,7 +207,8 @@ ENTRY_FIELDS = ('entry_id', 'email_id', 'kind', 'amount_minor', 'currency', 'mer
 def public_entry(row):
     """A stored row as the API shows it (the book adds its decision)."""
     entry = {key: row[key] for key in ENTRY_FIELDS} | {'user_corrected': bool(row['user_corrected'])}
-    for key in ('merchant_display', 'status', 'reason', 'reason_label', 'reason_text', 'related_to', 'decision'):
+    for key in ('merchant_display', 'merchant_key', 'status', 'reason', 'reason_label', 'reason_text', 'related_to',
+                'decision', 'category', 'category_label', 'category_reason', 'category_source'):
         if key in row.keys() if hasattr(row, 'keys') else key in row:
             entry[key] = row[key]
     return entry
@@ -225,7 +227,10 @@ def load_book(conn, account_id, today=None):
     events = [dict(row) for row in conn.execute(
         'SELECT email_id,merchant,sender_domain,occurred_at,evidence FROM ledger_events WHERE account_id=?',
         (account_id,))]
-    return build_book(rows, decisions=decisions, events=events, account_address=account_id, today=today)
+    choices = {row['merchant_key']: row['category'] for row in conn.execute(
+        'SELECT merchant_key,category FROM ledger_merchant_categories WHERE account_id=?', (account_id,))}
+    return build_book(rows, decisions=decisions, events=events, account_address=account_id, today=today,
+                      merchant_categories=choices)
 
 
 def _in(entry, start, end):
@@ -288,6 +293,8 @@ def ledger_summary(conn, account_id, month, today=None):
                          'needs_check': invested['unverified'] + len(invested['unrecognised']) + len(invested['problems'])},
             'merchants': sorted(merchants.values(), key=lambda item: (-item['spent_minor'], item['merchant']))[:10],
             'calculation': month_calculation(rows, currency),
+            'by_category': by_category(rows, currency),
+            'categories': [{'key': key, 'label': label, 'group': group} for key, label, group in CATEGORIES],
             'needs_check': sum(1 for entry in book.entries if entry['status'] == 'needs_check'),
             'scan': {'done': scans.get('done', 0), 'not_transaction': scans.get('not_transaction', 0),
                      'retry': scans.get('retry', 0), 'waiting': waiting}}
@@ -312,8 +319,8 @@ def investments(conn, account_id, month, today=None):
 ENTRY_FILTERS = ('all', 'counted', 'not_counted', 'needs_check')
 
 
-def list_entries(conn, account_id, *, month=None, merchant=None, status='all', limit=50, offset=0, today=None):
-    entries = load_book(conn, account_id, today).entries
+def filter_entries(entries, *, month=None, merchant=None, status='all', category=None, kind=None, search=None):
+    """The Transactions filters; every one narrows the same book."""
     if month:
         start, end = month_bounds(month)
         entries = [entry for entry in entries if _in(entry, start, end)]
@@ -321,8 +328,96 @@ def list_entries(conn, account_id, *, month=None, merchant=None, status='all', l
         entries = [entry for entry in entries if merchant in (entry['merchant'], entry['merchant_display'])]
     if status != 'all':
         entries = [entry for entry in entries if entry['status'] == status]
-    entries = sorted(entries, key=lambda entry: (entry['occurred_at'], entry['entry_id']), reverse=True)
+    if category:
+        entries = [entry for entry in entries if entry['category'] == category]
+    if kind:
+        entries = [entry for entry in entries if entry['kind'] == kind]
+    if search:
+        needle = ' '.join(search.casefold().split())
+        entries = [entry for entry in entries if needle in ' '.join(
+            f"{entry['merchant_display']} {entry['merchant']} {entry.get('evidence') or ''} {entry.get('subject') or ''} "
+            f"{entry['category_label']}".casefold().split())]
+    return sorted(entries, key=lambda entry: (entry['occurred_at'], entry['entry_id']), reverse=True)
+
+
+def list_entries(conn, account_id, *, month=None, merchant=None, status='all', category=None, kind=None, search=None,
+                 limit=50, offset=0, today=None):
+    entries = filter_entries(load_book(conn, account_id, today).entries, month=month, merchant=merchant, status=status,
+                             category=category, kind=kind, search=search)
     return [public_entry(entry) for entry in entries[offset:offset + limit]], len(entries)
+
+
+EXPORT_COLUMNS = ('date', 'merchant', 'category', 'kind', 'status', 'reason', 'direction', 'amount', 'currency', 'quote',
+                  'found_by', 'email_id')
+
+
+def _cell(value):
+    """A spreadsheet never runs a cell as a formula (=, +, -, @ at the start)."""
+    text = '' if value is None else str(value)
+    return "'" + text if text[:1] in ('=', '+', '-', '@', '\t', '\r') else text
+
+
+def export_csv(conn, account_id, **filters):
+    """The filtered transactions as CSV, built on this computer: every row
+    with its category, status and reason, so the file explains itself."""
+    import csv
+    import io
+    stream = io.StringIO()
+    writer = csv.writer(stream)
+    writer.writerow(EXPORT_COLUMNS)
+    for entry in filter_entries(load_book(conn, account_id).entries, **filters):
+        direction = 'in' if entry['kind'] == 'refund' else 'out'
+        writer.writerow([_cell(item) for item in (
+            _received(entry['occurred_at']).isoformat(), entry['merchant_display'], entry['category_label'],
+            entry['kind'], entry['status'], entry['reason_label'], direction,
+            f"{entry['amount_minor'] // 100}.{entry['amount_minor'] % 100:02d}", entry['currency'],
+            entry.get('evidence') or '', entry['source'], entry['email_id'])])
+    return stream.getvalue()
+
+
+def set_category(conn, account_id, merchant_key, category):
+    """Put every payment from this merchant in `category` (None undoes it)."""
+    if category is not None and category not in CHOOSABLE:
+        raise DecisionRejected('Choose one of the listed categories.')
+    if not any(entry['merchant_key'] == merchant_key for entry in load_book(conn, account_id).entries):
+        return False
+    if category is None:
+        conn.execute('DELETE FROM ledger_merchant_categories WHERE account_id=? AND merchant_key=?',
+                     (account_id, merchant_key))
+    else:
+        stamp = utc_timestamp()
+        conn.execute(
+            """INSERT INTO ledger_merchant_categories(account_id,merchant_key,category,created_at,updated_at)
+               VALUES (?,?,?,?,?) ON CONFLICT(account_id,merchant_key)
+               DO UPDATE SET category=excluded.category,updated_at=excluded.updated_at""",
+            (account_id, merchant_key, category, stamp, stamp))
+    return True
+
+
+def review_queue(conn, account_id, today=None):
+    """Everything waiting for you, in one list: payments that need your
+    check (all months) and investment confirmations that could not be
+    counted. Nothing here is in any total until you decide."""
+    from .investments import load_investments, reconcile  # noqa: F401
+    entries = [public_entry(entry) for entry in sorted(
+        (entry for entry in load_book(conn, account_id, today).entries if entry['status'] == 'needs_check'),
+        key=lambda entry: (entry['occurred_at'], entry['entry_id']), reverse=True)][:100]
+    installments, _schedules, problems, unrecognised, _orders = load_investments(conn, account_id)
+    investments = []
+    for item in installments:
+        proved = item.check is not None or any(proof['source'] == 'distributor' for proof in item.proofs)
+        if item.amount_minor is None or not proved:
+            investments.append({'kind': 'unstated' if item.amount_minor is None else 'unverified', 'fund': item.fund,
+                                'trade_date': item.trade_date.isoformat(), 'amount_minor': item.amount_minor,
+                                'email_id': item.proofs[0]['email_id'],
+                                'why': ('The confirmation does not state the amount.' if item.amount_minor is None else
+                                        'The amount could not be cross-checked (no units and NAV, no distributor table).')})
+    investments += [{'kind': 'problem', 'fund': None, 'trade_date': None, 'amount_minor': None, 'email_id': email_id,
+                     'why': why} for email_id, _subject, why in problems]
+    investments += [{'kind': 'unrecognised', 'fund': None, 'trade_date': None, 'amount_minor': None, 'email_id': email_id,
+                     'why': f'{description[0].upper()}{description[1:]} in a layout MailMind cannot read yet.'}
+                    for email_id, _subject, description in unrecognised]
+    return {'entries': entries, 'investments': investments[:100], 'total': len(entries) + len(investments)}
 
 
 def get_entry(conn, account_id, entry_id, today=None):

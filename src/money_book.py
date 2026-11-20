@@ -224,7 +224,7 @@ def _decide(entry, decision, account_address):
     return 'counted', direction
 
 
-def build_book(rows, *, decisions=None, events=(), account_address=None, today=None):
+def build_book(rows, *, decisions=None, events=(), account_address=None, today=None, merchant_categories=None):
     """rows: ledger entries joined with their email's sender, subject and body.
     decisions: {('entry', email_id) | ('subscription', key): decision}.
     events: cancellation notices {email_id, merchant, sender_domain, occurred_at, evidence}."""
@@ -286,8 +286,11 @@ def build_book(rows, *, decisions=None, events=(), account_address=None, today=N
             refund['status'], refund['reason'] = 'not_counted', 'card_check'
             charge['related_to'], refund['related_to'] = refund['entry_id'], charge['entry_id']
 
+    from .spending_categories import LABELS, categorise
     for entry in entries:
         entry['reason_label'], entry['reason_text'] = REASONS[entry['reason']]
+        entry['category'], entry['category_reason'], entry['category_source'] = categorise(entry, merchant_categories)
+        entry['category_label'] = LABELS[entry['category']]
     return Book(entries, detect(entries, decisions=decisions, events=events, today=today))
 
 
@@ -376,6 +379,7 @@ def detect(entries, *, decisions=None, events=(), today):
             'counted_monthly_minor': monthly if status == 'active' else 0,
             'last_charged_at': latest['occurred_at'], 'renews_on': renews_on.isoformat(),
             'charges': len(charges), 'category': category_of(latest['merchant_display']),
+            'spending_category': latest['category_label'],
             'email_id': latest['email_id'], 'evidence': latest.get('evidence') or '', 'basis': basis,
             'status': status, 'status_reason': why, 'decision': decision,
             'cancel_email_id': cancel['email_id'] if cancel and status == 'cancelled' and not decision else None,

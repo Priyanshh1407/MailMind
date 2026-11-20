@@ -347,6 +347,15 @@ def usual_plan(installments):
             'amount_minor': sum(item.amount_minor for item in latest)}
 
 
+def _by_folio(items):
+    found = {}
+    for item in items:
+        key = (item.fund, folio_key(item.folio), item.scheme)
+        count, amount = found.get(key, (0, 0))
+        found[key] = (count + 1, amount + item.amount_minor)
+    return found
+
+
 def month_view(installments, schedules, problems, month, today, unrecognised=(), orders=0):
     """The month's invested total, with every installment and its proofs."""
     rows = [item for item in installments if item.trade_date.strftime('%Y-%m') == month]
@@ -379,6 +388,9 @@ def month_view(installments, schedules, problems, month, today, unrecognised=(),
         'funds': sorted(funds.values(), key=lambda item: (-item['amount_minor'], item['fund'])),
         'unstated_emails': sum(len(item.proofs) for item in unstated),
         'unverified': len(unverified),
+        'by_folio': sorted(({'fund': fund, 'folio': folio, 'scheme': scheme, 'count': count, 'amount_minor': amount}
+                            for (fund, folio, scheme), (count, amount) in _by_folio(counted).items()),
+                           key=lambda item: (-item['amount_minor'], item['fund'], item['folio'])),
         'installments': [{
             'fund': item.fund, 'scheme': item.scheme, 'folio': item.folio, 'trade_date': item.trade_date.isoformat(),
             'amount_minor': item.amount_minor, 'source': item.source, 'reference': item.reference,

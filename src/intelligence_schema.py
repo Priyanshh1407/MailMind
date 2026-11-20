@@ -368,3 +368,18 @@ def migration_21(conn):
         PRIMARY KEY(account_id,email_id),
         FOREIGN KEY(account_id,email_id) REFERENCES email_logs(account_id,email_id) ON DELETE CASCADE
     )""")
+
+
+def migration_22(conn):
+    # Money phase 2: the category you chose for a merchant (applies to every
+    # past and future payment from it; deleting the row undoes it).
+    from .spending_categories import CHOOSABLE
+    allowed = ','.join(f"'{key}'" for key in CHOOSABLE)
+    conn.execute(f"""CREATE TABLE ledger_merchant_categories (
+        account_id TEXT NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
+        merchant_key TEXT NOT NULL CHECK(length(merchant_key) BETWEEN 1 AND 120),
+        category TEXT NOT NULL CHECK(category IN ({allowed})),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY(account_id,merchant_key)
+    )""")
