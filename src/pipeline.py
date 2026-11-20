@@ -146,7 +146,7 @@ def process_task(task, manager, context, token, service, model, collection_provi
                             context.account_id,identity,decision.analysis,
                             source_created_at=task['email_created_at'],
                             source_text=provider_email_text(
-                                task['subject'],task['body']),
+                                task['subject'],task['body'],sender=task['sender']),
                             timezone_name=config.default_timezone,
                             reminders_enabled=(
                                 config.action_reminders_enabled
@@ -248,7 +248,9 @@ def process_task(task, manager, context, token, service, model, collection_provi
                             from .privacy import redact
                         from .notifier import send_telegram_alert
                         attempted.set()
-                        return notifier('[SENDER]',alert_prefix+redact(task['subject']),preview_text(redact(task['body']))[:100]+'...',timeout=request_timeout,**({'settings':config} if notifier is send_telegram_alert else {}))
+                        from .investment_privacy import shield
+                        safe_subject,safe_body=shield(task['sender'],task['subject'],task['body'])
+                        return notifier('[SENDER]',alert_prefix+redact(safe_subject),preview_text(redact(safe_body))[:100]+'...',timeout=request_timeout,**({'settings':config} if notifier is send_telegram_alert else {}))
                     delivery=TELEGRAM_CALLS.run(send,wait_seconds)
                 # Explicit compatibility for injected old boolean test adapters.
                 if isinstance(delivery,bool):

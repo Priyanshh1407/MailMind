@@ -135,7 +135,11 @@ Cancelled and ended subscriptions stop counting from the month they ended; their
 - the sum is shown by fund ("Fund A ₹1,000 + Fund B ₹500 = ₹1,500"); **All installments with their proof** lists each one with its folio, trade date, transaction number and buttons to open every email that confirms it;
 - **Incomplete** means fewer installments were found than in your latest confirmed month, and names the funds with no confirmation saved. Nothing is estimated;
 - a confirmation that does not state the amount is listed but not added;
-- the debit notice your distributor sends before the debit is shown as a schedule, never counted.
+- the debit notice your distributor sends before the debit is shown as a schedule, never counted;
+- whatever app you invest through, the fund house's own confirmation is read; on its own it is added only when units × NAV equals its amount, otherwise it waits for your check. Platform order emails ("SIP order placed") are not counted: the fund house's confirmation is;
+- a confirmation in a layout MailMind cannot read yet is listed as **Needs your check**, never guessed.
+
+Investment emails never reach an AI service in readable form: sorting, Ask, the daily brief and Telegram alerts see only "an investment record" with no funds, amounts, units or dates. If a real confirmation was sorted into **Spam**, its card says so and asks you to check it; one that failed the sender checks is flagged as a possible scam.
 
 Amounts never leave your computer: each one is hidden from AI providers as a numbered placeholder, and the provider only says which placeholder is the total. Without a provider (or in local-only mode) local rules decide. Spam is never scanned.
 

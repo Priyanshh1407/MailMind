@@ -28,7 +28,7 @@ from zoneinfo import ZoneInfo
 from .email_signals import domain_of
 from .email_text import normalize_text, quote_in_source
 from .intelligence_contract import DEFAULT_TIMEZONE
-from .privacy import provider_email_text, redact
+from .privacy import safe_subject, provider_email_text, redact
 
 MAX_ITEMS = 8
 MAX_RESEARCH = 6
@@ -73,7 +73,7 @@ def gather(conn, account_id, *, now=None, ledger=False, risk=False, follow_ups=F
             """SELECT email_id,sender,subject,created_at,COALESCE(human_label,prediction) AS category FROM email_logs
                WHERE account_id=? AND created_at>=? AND COALESCE(human_label,prediction) IN ('IMPORTANT','UPDATES')
                ORDER BY COALESCE(human_label,prediction)='IMPORTANT' DESC,created_at DESC LIMIT 15""", (account_id, since)):
-        items.append(Candidate(f'mail:{row["email_id"]}', 'new_mail', redact(normalize_text(row['subject'], limit=140)),
+        items.append(Candidate(f'mail:{row["email_id"]}', 'new_mail', safe_subject(row['sender'], normalize_text(row['subject'], limit=140)),
                                f'{row["category"].lower()} from {domain_of(parseaddr(row["sender"])[1]) or "unknown"}',
                                email_id=row['email_id'], when=_local(row['created_at']).strftime('%d %b %H:%M')))
     for row in conn.execute(
@@ -86,11 +86,11 @@ def gather(conn, account_id, *, now=None, ledger=False, risk=False, follow_ups=F
                                when=_local(row['due_at']).strftime('%d %b %H:%M')))
     if risk:
         for row in conn.execute(
-                """SELECT r.email_id,e.subject,r.score FROM email_risk r JOIN email_logs e
+                """SELECT r.email_id,e.sender,e.subject,r.score FROM email_risk r JOIN email_logs e
                    ON e.account_id=r.account_id AND e.email_id=r.email_id
                    WHERE r.account_id=? AND r.band='high' AND r.reviewed_at IS NULL ORDER BY e.created_at DESC LIMIT 5""",
                 (account_id,)):
-            items.append(Candidate(f'risk:{row["email_id"]}', 'risk', redact(normalize_text(row['subject'], limit=140)),
+            items.append(Candidate(f'risk:{row["email_id"]}', 'risk', safe_subject(row['sender'], normalize_text(row['subject'], limit=140)),
                                    f'scam check {row["score"]}/100', email_id=row['email_id']))
     if ledger:
         from .ledger_store import subscriptions
@@ -105,7 +105,7 @@ def gather(conn, account_id, *, now=None, ledger=False, risk=False, follow_ups=F
                 """SELECT message_id,subject,last_activity_at FROM sent_messages WHERE account_id=? AND reply_state='waiting'
                    AND last_activity_at<=? ORDER BY last_activity_at LIMIT 5""", (account_id, cutoff)):
             days = int((now.timestamp() * 1000 - row['last_activity_at']) // 86400000)
-            items.append(Candidate(f'waiting:{row["message_id"]}', 'waiting', redact(normalize_text(row['subject'], limit=140)),
+            items.append(Candidate(f'waiting:{row["message_id"]}', 'waiting', safe_subject(None, normalize_text(row['subject'], limit=140)),
                                    f'no reply for {days} days', message_id=row['message_id']))
     return items
 
@@ -195,7 +195,7 @@ _TOKEN = re.compile(r'\{\{amount:\d{1,4}\}\}')
 def _email_text(conn, account_id, email_id, run):
     """The minimised email text with amounts as tokens (filled in locally)."""
     from .ledger import find_amounts
-    row = conn.execute('SELECT subject,body FROM email_logs WHERE account_id=? AND email_id=?',
+    row = conn.execute('SELECT sender,subject,body FROM email_logs WHERE account_id=? AND email_id=?',
                        (account_id, email_id)).fetchone()
     if row is None:
         return None, None
@@ -207,7 +207,7 @@ def _email_text(conn, account_id, email_id, run):
             pieces += [text[last:amount.start], token]
             last = amount.end
         return ''.join(pieces) + (text or '')[last:]
-    text = provider_email_text(tokenise(row['subject']), tokenise(row['body']))[:3000]
+    text = provider_email_text(tokenise(row['subject']), tokenise(row['body']), sender=row['sender'])[:3000]
     run.texts[email_id] = text
     return text, normalize_text(row['subject'], limit=200)
 

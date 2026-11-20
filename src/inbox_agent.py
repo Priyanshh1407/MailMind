@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 from .email_signals import domain_of
 from .email_text import normalize_text, quote_in_source
 from .intelligence_contract import DEFAULT_TIMEZONE
-from .privacy import provider_email_text, redact
+from .privacy import safe_subject, provider_email_text, redact
 
 MAX_STEPS = 6
 MAX_READS = 10
@@ -181,7 +181,7 @@ class Tools:
                     continue
                 results.append({'email_id': row['email_id'], 'date': day,
                                 'sender_domain': domain_of(parseaddr(row['sender'])[1]) or 'unknown',
-                                'subject': redact(normalize_text(row['subject'], limit=160))})
+                                'subject': safe_subject(row['sender'], normalize_text(row['subject'], limit=160))})
                 if len(results) >= MAX_SEARCH_RESULTS:
                     break
         return {'matches': results}
@@ -200,7 +200,7 @@ class Tools:
         # Amounts become session tokens before the usual minimisation, so the
         # model can put them in an answer without ever seeing the number.
         subject, body = (self._tokenise(session, value) for value in (row['subject'], row['body']))
-        text = provider_email_text(subject, body)[:MAX_EMAIL_CHARS]
+        text = provider_email_text(subject, body, sender=row['sender'])[:MAX_EMAIL_CHARS]
         session.read[email_id] = text
         session.meta[email_id] = {'subject': normalize_text(row['subject'], limit=200), 'date': _local_date(row['created_at'])}
         return {'email_id': email_id, 'date': _local_date(row['created_at']),

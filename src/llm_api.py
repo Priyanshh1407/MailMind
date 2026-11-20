@@ -255,13 +255,14 @@ def build_classification_payload(sender, subject, body, examples, *, source_time
         if not isinstance(text, str) or label not in tuple(category.value for category in Category):
             continue
         seen.add(identity)
-        safe.append({'text': redact(text)[:MAX_PRECEDENT_CHARS], 'category': label})
+        from .investment_privacy import shield
+        safe.append({'text': redact(' '.join(shield(None, text, '')))[:MAX_PRECEDENT_CHARS], 'category': label})
         if len(safe) == MAX_PRECEDENTS:
             break
     # Fewer than three independent examples are too easy to poison and add no context.
     if len(safe) < MAX_PRECEDENTS:
         safe = []
-    text = provider_email_text(subject, body)
+    text = provider_email_text(subject, body, sender=sender)
     if len(text) > MAX_CLASSIFICATION_TEXT_CHARS:
         text = text[:MAX_CLASSIFICATION_TEXT_CHARS] + '...'
     email = {'sender': minimized['sender'], 'text': text}

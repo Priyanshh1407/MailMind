@@ -18,6 +18,17 @@ distributor line (same folio, trade date within 3 days, amount within Rs 1)
 becomes a second proof of that line, never a second installment. A month
 is dated by the trade date written in the email, not when it was saved.
 
+Every platform is covered through the fund houses: whichever app or
+distributor placed the order (Groww, Zerodha Coin, Kuvera, a bank, an
+exchange...), the units are allotted by the fund house, whose registrar
+(CAMS, KFintech) or the fund house itself confirms them by email. Those
+confirmations are read for the amount, the units and the NAV, and counted
+only when units x NAV equals the amount (within rounding and stamp duty).
+Platform order emails ("SIP order placed") are orders, not allotments, and
+are never counted. A distributor's own table is read by an adapter (NJ is
+the first) and must add up to its printed total. A confirmation no reader
+understands is listed for your check, never guessed.
+
 Parsing is deterministic and local; nothing here calls a provider. A table
 whose rows do not add up to its own printed total is not used, and an email
 that failed sender authentication is never counted: both wait for your
@@ -28,8 +39,18 @@ from datetime import date, datetime
 from email.utils import parseaddr
 import re
 
-DISTRIBUTOR_DOMAINS = ('njindiaonline.com', 'njindiaonline.in')
-REGISTRAR_DOMAINS = ('camsonline.com', 'kfintech.com')
+from decimal import Decimal
+
+from .investment_privacy import INVESTMENT_SENDERS, investment_record, sender_kind
+
+# Distributor adapters: (name, domains, confirmation subject, debit-notice subject).
+DISTRIBUTOR_ADAPTERS = (
+    ('NJ', ('njindiaonline.com', 'njindiaonline.in'), r'(?i)SIP Transaction Confirmation', r'(?i)SIP Debit Intimation'),
+)
+DISTRIBUTOR_DOMAINS = tuple(domain for _name, domains, _c, _s in DISTRIBUTOR_ADAPTERS for domain in domains)
+# Fund houses and their registrars confirm every allotment, whatever the platform.
+REGISTRAR_DOMAINS = INVESTMENT_SENDERS['a mutual fund registrar'] + INVESTMENT_SENDERS['a fund house']
+ALL_DOMAINS = tuple(domain for domains in INVESTMENT_SENDERS.values() for domain in domains)
 MATCH_DAYS = 3
 MATCH_TOLERANCE_MINOR = 100  # stamp duty is 0.005%: a few paise off the installment
 MONTHS = {name: index for index, name in enumerate(
@@ -53,12 +74,32 @@ _CONFIRMED = re.compile(r'(?i)\b(?:has been processed|have been processed|proces
                         r'units have been allotted|have allotted|units have been allocated|processed purchase transaction)\b')
 _FOLIO = re.compile(r'(?i)\bfolio(?: no\.?(?:/dp id)?| number)?\s*[:.]?\s*(\d[\d/]{3,20})')
 _TRADE_DATE = re.compile(r'(?i)(?:transaction date|value date|nav date:?|nav of [\d.,]+ on|trade date)\s*' + _DATE)
+_RUPEE = r'(?:Rs\.?|INR|₹)'
+# Specific layouts first, then the common labelled forms.
 _AMOUNTS = (
     re.compile(r'(?i)SIP Amount \(₹\)\s*(' + _NUMBER + ')'),
     re.compile(r'(?i)\bnet value of Rs\.?\s*(' + _NUMBER + ')'),
     re.compile(r'(?i)\bfor Rs\.?\s*(' + _NUMBER + r')(?= has been processed| at NAV)'),
     re.compile(r'(?i)\bPurchase request in .{3,120}? for Rs\.?\s*(' + _NUMBER + ')'),
+    re.compile(r'(?i)\b(?:gross |net |purchase |investment |transaction |instal+ment |sip |subscription )?amount'
+               r'\s*(?:\(' + _RUPEE + r'\))?\s*(?:[:=-]|is)?\s*' + _RUPEE + r'\s*(' + _NUMBER + ')'),
+    re.compile(r'(?i)\b(?:gross |net |purchase |investment |transaction |instal+ment |sip )?amount\s*\(' + _RUPEE +
+               r'\)\s*[:=-]?\s*(' + _NUMBER + ')'),
+    re.compile(r'(?i)' + _RUPEE + r'\s*(' + _NUMBER + r')\s+(?:has been|was|have been) (?:invested|processed|received)'),
 )
+# Units and NAV are always written with decimals (units 3 or 4, NAV 2 to 4).
+# The labelled form first ("Units (Nos.) allotted 10.000"): in that layout the
+# number just before the label is the NAV, never the units.
+_UNITS = (re.compile(r'(?i)\bunits?\s*(?:\(nos\.?\))?\s*(?:allotted|allocated|credited)\s*[:=-]?\s*(\d[\d,]*\.\d{3,4})'),
+          re.compile(r'(?i)(\d[\d,]*\.\d{3,4})\s*units\b(?!\s*\(nos)'))
+_NAV = re.compile(r'(?i)\bnav\b(?:\s*\(₹ per unit\))?(?:\s*(?:of|is|@|:|=))?\s*(?:Rs\.?\s*|₹\s*)?(\d[\d,]*\.\d{2,4})')
+# A notice to every investor in a scheme (dividend declaration, addendum).
+_PUBLIC_NOTICE = re.compile(r'(?i)\b(?:notice is hereby given|idcw declaration|dividend declaration|addendum|'
+                            r'record date|scheme information document)\b')
+# A platform's order email: an order, not an allotment (the fund house confirms later).
+_ORDER = re.compile(r'(?i)\b(?:order (?:has been |was )?(?:placed|received|submitted|executed|successful)|'
+                    r'(?:sip|purchase|buy) (?:order|instal+ment) (?:has been |was |is )?(?:placed|successful|received|'
+                    r'scheduled)|order id)\b')
 _SCHEME = (
     re.compile(r'(?i)Scheme(?: name| – Plan Details| - Plan Details)\s+(.{4,90}?)\s+(?:Transaction date|NAV Date|SIP Amount)'),
     re.compile(r'(?i)purchase request in (.{4,90}?) for Rs'),
@@ -115,6 +156,9 @@ class Installment:
     reference: str | None = None
     proofs: list = field(default_factory=list)
     fingerprint: str = ''  # the email's text, normalised: identical copies share it
+    check: str | None = None  # how the amount was verified: 'printed total', 'units x NAV'
+    units: str | None = None
+    nav: str | None = None
 
 
 @dataclass
@@ -122,6 +166,8 @@ class Parsed:
     installments: list = field(default_factory=list)
     schedules: list = field(default_factory=list)
     problems: list = field(default_factory=list)   # [(email_id, subject, why)]
+    unrecognised: list = field(default_factory=list)  # [(email_id, subject, description)]
+    orders: int = 0
 
 
 def parse_distributor(email_id, text):
@@ -132,7 +178,8 @@ def parse_distributor(email_id, text):
     printed = _minor(total.group(total.lastindex)) if total else None
     found = [Installment(email_id, fund_name(row.group(6)), row.group(6).strip(), row.group(7),
                          datetime.strptime(row.group(4), '%d/%m/%Y').date(), _minor(row.group(11)), 'distributor',
-                         _SPACE.sub(' ', row.group(0)).strip()[:200], reference=row.group(2)) for row in rows]
+                         _SPACE.sub(' ', row.group(0)).strip()[:200], reference=row.group(2), check='printed total')
+             for row in rows]
     if printed is None or sum(item.amount_minor for item in found) != printed:
         return [], (f'The {len(found)} rows add up to Rs {sum(item.amount_minor for item in found) / 100:,.2f}, '
                     f'but the email prints {"no total" if printed is None else f"Rs {printed / 100:,.2f}"}.')
@@ -167,10 +214,32 @@ def parse_registrar(email_id, subject, text):
         return None, 'The folio or the trade date could not be read.'
     amount = next((match for match in (pattern.search(text) for pattern in _AMOUNTS) if match), None)
     scheme = next((match.group(1) for match in (pattern.search(text) for pattern in _SCHEME) if match), subject)
+    units = next((match.group(1) for match in (pattern.search(text) for pattern in _UNITS) if match), None)
+    nav = _NAV.search(text)
+    nav = nav.group(1) if nav else None
     evidence = amount.group(0) if amount else when.group(0)
-    return Installment(email_id, fund_name(scheme), scheme.strip()[:90], folio.group(1), _day(*when.groups()),
+    item = Installment(email_id, fund_name(scheme), scheme.strip()[:90], folio.group(1), _day(*when.groups()),
                        _minor(amount.group(1)) if amount else None, 'registrar', _SPACE.sub(' ', evidence)[:200],
-                       fingerprint=_fingerprint(text)), None
+                       fingerprint=_fingerprint(text), units=units, nav=nav)
+    if item.amount_minor is not None and units and nav:
+        if not units_match(item.amount_minor, units, nav):
+            return None, (f'The amount (Rs {item.amount_minor / 100:,.2f}) does not equal units x NAV '
+                          f'({units} x {nav}), so it is not counted.')
+        item.check = 'units x NAV'
+    return item, None
+
+
+def units_match(amount_minor, units, nav):
+    """Units x NAV equals the amount, allowing for units rounded to three
+    decimals (half a thousandth of a unit times the NAV), stamp duty and the
+    gross/net difference (0.02% of the amount) and paise rounding."""
+    units, nav = Decimal(units.replace(',', '')), Decimal(nav.replace(',', ''))
+    amount = Decimal(amount_minor) / 100
+    return abs(units * nav - amount) <= nav * Decimal('0.0005') + amount * Decimal('0.0002') + Decimal('0.05')
+
+
+def _adapter(domain):
+    return next((adapter for adapter in DISTRIBUTOR_ADAPTERS if _from(domain, adapter[1])), None)
 
 
 def parse_mail(rows):
@@ -179,31 +248,44 @@ def parse_mail(rows):
     parsed = Parsed()
     for row in rows:
         domain = _domain(row['sender'])
-        distributor, registrar = _from(domain, DISTRIBUTOR_DOMAINS), _from(domain, REGISTRAR_DOMAINS)
-        if not (distributor or registrar):
+        if not _from(domain, ALL_DOMAINS):
             continue
         subject = row['subject'] or ''
         text = _SPACE.sub(' ', f"{subject} {row['body'] or ''}")
+        record = investment_record(row['sender'], subject, row['body'])
         if 'fail' in (row.get('auth_spf'), row.get('auth_dmarc')):
-            if _CONFIRMED.search(text) or 'SIP' in subject:
+            if record or _CONFIRMED.search(text):
                 parsed.problems.append((row['email_id'], subject, 'This email failed sender authentication, so it may '
                                         'not really come from ' + domain + '.'))
             continue
-        if distributor and re.match(r'(?i)SIP Transaction Confirmation', subject):
+        adapter = _adapter(domain)
+        if adapter and re.match(adapter[2], subject):
             found, why = parse_distributor(row['email_id'], text)
             parsed.installments += found
             if why:
                 parsed.problems.append((row['email_id'], subject, why))
-        elif distributor and re.match(r'(?i)SIP Debit Intimation', subject):
+            continue
+        if adapter and re.match(adapter[3], subject):
             schedule = parse_schedule(row['email_id'], text)
             if schedule:
                 parsed.schedules.append(schedule)
-        elif registrar:
+            continue
+        if _from(domain, REGISTRAR_DOMAINS):
             item, why = parse_registrar(row['email_id'], subject, text)
             if item:
                 parsed.installments.append(item)
-            elif why:
+                continue
+            if why:
                 parsed.problems.append((row['email_id'], subject, why))
+                continue
+        if not record or 'statement' in record or 'debit notice' in record:
+            continue  # marketing, a statement or a notice: nothing to count
+        if _PUBLIC_NOTICE.search(text) and not _CONFIRMED.search(text):
+            continue  # a notice to every investor in a scheme, not your transaction
+        if _ORDER.search(text) and not _CONFIRMED.search(text):
+            parsed.orders += 1  # an order; the fund house's confirmation is what counts
+            continue
+        parsed.unrecognised.append((row['email_id'], subject, record))
     return parsed
 
 
@@ -265,7 +347,7 @@ def usual_plan(installments):
             'amount_minor': sum(item.amount_minor for item in latest)}
 
 
-def month_view(installments, schedules, problems, month, today):
+def month_view(installments, schedules, problems, month, today, unrecognised=(), orders=0):
     """The month's invested total, with every installment and its proofs."""
     rows = [item for item in installments if item.trade_date.strftime('%Y-%m') == month]
     plan = usual_plan(installments)
@@ -274,7 +356,12 @@ def month_view(installments, schedules, problems, month, today):
     if rows and plan and len(rows) < plan['installments']:
         incomplete = {'found': len(rows), 'usual': plan['installments'], 'usual_month': plan['month'],
                       'missing_funds': [fund for fund in plan['funds'] if fund not in found_funds]}
-    counted = [item for item in rows if item.amount_minor is not None]
+    def proved(item):
+        # A distributor line is proved by its table's printed total; a fund
+        # house's confirmation on its own, by units x NAV.
+        return item.check is not None or any(proof['source'] == 'distributor' for proof in item.proofs)
+    counted = [item for item in rows if item.amount_minor is not None and proved(item)]
+    unverified = [item for item in rows if item.amount_minor is not None and not proved(item)]
     unstated = [item for item in rows if item.amount_minor is None]
     funds = {}
     for item in counted:
@@ -291,16 +378,22 @@ def month_view(installments, schedules, problems, month, today):
         'unstated': len(unstated),
         'funds': sorted(funds.values(), key=lambda item: (-item['amount_minor'], item['fund'])),
         'unstated_emails': sum(len(item.proofs) for item in unstated),
+        'unverified': len(unverified),
         'installments': [{
             'fund': item.fund, 'scheme': item.scheme, 'folio': item.folio, 'trade_date': item.trade_date.isoformat(),
             'amount_minor': item.amount_minor, 'source': item.source, 'reference': item.reference,
-            'proofs': item.proofs,
+            'proofs': item.proofs, 'counted': item in counted,
+            'check': item.check or ('printed total' if any(p['source'] == 'distributor' for p in item.proofs) else None),
+            'units': item.units, 'nav': item.nav,
         } for item in rows],
         'schedule': ({'debit_on': latest_schedule['debit_on'].isoformat(), 'amount_minor': latest_schedule['amount_minor'],
                       'installments': latest_schedule['installments'], 'funds': latest_schedule['funds'],
                       'email_id': latest_schedule['email_id'], 'evidence': latest_schedule['evidence'],
                       'upcoming': bool(upcoming)} if latest_schedule else None),
         'problems': [{'email_id': email_id, 'subject': subject[:120], 'why': why} for email_id, subject, why in problems],
+        'unrecognised': [{'email_id': email_id, 'subject': subject[:120], 'description': description}
+                         for email_id, subject, description in unrecognised][:20],
+        'orders': orders,
         'incomplete': incomplete,
         'plan': plan,
         'net_of_stamp_duty': any(item.source == 'registrar' and item.amount_minor is not None for item in rows),
@@ -308,13 +401,13 @@ def month_view(installments, schedules, problems, month, today):
 
 
 def load_investments(conn, account_id):
-    """Every saved email from the distributor and registrar domains (any
-    category, Spam included: these parsers only read exact templates)."""
-    clauses = ' OR '.join(["e.sender LIKE ?"] * (len(DISTRIBUTOR_DOMAINS) + len(REGISTRAR_DOMAINS)))
+    """Every saved email from investment senders (any category, Spam
+    included: only exact layouts and verified amounts are counted)."""
+    clauses = ' OR '.join(['e.sender LIKE ?'] * len(ALL_DOMAINS))
     rows = [dict(row) for row in conn.execute(
         f"""SELECT e.email_id, e.sender, e.subject, substr(e.body,1,30000) AS body, s.auth_spf, s.auth_dmarc
             FROM email_logs e LEFT JOIN email_signals s ON s.account_id=e.account_id AND s.email_id=e.email_id
             WHERE e.account_id=? AND ({clauses})""",
-        (account_id, *[f'%{domain}%' for domain in (*DISTRIBUTOR_DOMAINS, *REGISTRAR_DOMAINS)]))]
+        (account_id, *[f'%{domain}%' for domain in ALL_DOMAINS]))]
     parsed = parse_mail(rows)
-    return reconcile(parsed), parsed.schedules, parsed.problems
+    return reconcile(parsed), parsed.schedules, parsed.problems, parsed.unrecognised, parsed.orders

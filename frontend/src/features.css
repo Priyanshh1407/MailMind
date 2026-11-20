@@ -1396,3 +1396,37 @@ button.money-metric:focus-visible {
   font-size: 12px;
   opacity: .85;
 }
+
+/* Investment record sorted into Spam */
+.investment-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--important) 45%, var(--line));
+  border-radius: 8px;
+  background: var(--important-soft);
+  color: var(--ink);
+  font-size: 12.5px;
+}
+
+.investment-notice svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--important);
+}
+
+.investment-notice.danger {
+  border-color: color-mix(in srgb, var(--spam) 50%, var(--line));
+  background: var(--spam-soft);
+}
+
+.investment-notice.danger svg {
+  color: var(--spam);
+}
+
+.money-amount.muted {
+  color: var(--muted);
+  text-decoration: line-through;
+}

@@ -1,11 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, CircleAlert, Clock3, History, Tag, Undo2 } from 'lucide-react';
+import { ShieldAlert, Check, ChevronDown, CircleAlert, Clock3, History, Tag, Undo2 } from 'lucide-react';
 import { CATEGORIES, categoryName, formatTime, formatEmailTime, senderName } from '../dashboard';
 import { ClassificationExplanation } from './ClassificationExplanation';
 import { RiskBadge, RiskPanel } from './RiskPanel';
 import { countLabel } from '../intelligence';
 
 // `disabled` blocks changes; `readDisabled` only blocks reading (history).
+// A real investment confirmation sorted into Spam is easy to lose; a fake one
+// claiming to be from a fund house is a classic scam. Say which this is.
+function InvestmentNotice({ email }) {
+  const notice = email.investment;
+  const spam = (email.human_label || email.effective_category) === 'SPAM';
+  if (!notice || !spam) return null;
+  if (notice.auth_failed) return <p className='investment-notice danger' role='alert'><ShieldAlert size={14} aria-hidden='true' />
+    This claims to be {notice.description}, but it failed the sender checks. It may be a scam: do not open its links.</p>;
+  return <p className='investment-notice' role='status'><ShieldAlert size={14} aria-hidden='true' />
+    {notice.known_sender ? `This looks like a genuine ${notice.description.replace(/^an? /, '')}, from a known sender.` : `This reads like ${notice.description}.`}
+    {' '}Check it before treating it as spam. Money counts it either way.</p>;
+}
+
 export function EmailCard({ email, style, pending, disabled, readDisabled = disabled, mutate, api, generation }) {
   const [editing, setEditing] = useState(false);
   const [label, setLabel] = useState(email.human_label || email.effective_category || 'IMPORTANT');
@@ -86,6 +99,7 @@ export function EmailCard({ email, style, pending, disabled, readDisabled = disa
     {['retry', 'dead'].includes(email.processing?.status) && email.processing.stage !== 'notify' && <div className="recovery-actions"><button className="button secondary compact" disabled={blocked} onClick={() => recover('task')}>Retry unfinished step</button></div>}
     {/* The model's reason for the category, kept apart from the correction controls. */}
     <ClassificationExplanation analysis={email.analysis} decision={email.decision} />
+    <InvestmentNotice email={email} />
     <RiskPanel risk={email.risk} emailId={email.id} disabled={disabled} pending={pending} mutate={mutate} />
     <details className="technical-details">
       <summary>Classification details <ChevronDown size={13} /></summary>

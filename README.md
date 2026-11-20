@@ -202,13 +202,19 @@ Switched on with `MAILMIND_LEDGER_ENABLED=true`. The **Money** tab shows spendin
 | Needs your check | Mail you sent yourself (a forward may repeat a counted payment), a quote that does not show the amount, a possible duplicate |
 | Excluded by you | **Don't count** on any payment; **Undo my choice** reverses it, and totals recalculate on the next read |
 
-**Invested** is a separate total, never added to spent (`src/investments.py`). SIP and fund purchases are read exactly from the confirmations of the distributor (NJ) and the registrars every Indian mutual fund uses (CAMS, KFintech), including mail sorted into Spam, and each installment is counted once however many emails confirm it:
+**Invested** is a separate total, never added to spent (`src/investments.py`). It is read on this computer from investment confirmations, including mail sorted into Spam, and each installment is counted once however many emails confirm it, and only when its amount is proved.
+
+Any platform is covered through the fund houses. Whichever app or distributor placed the order, the units are allotted by the fund house, and its registrar (CAMS or KFintech) or the fund house itself confirms them by email. A fund-house confirmation is counted on its own only when units × NAV equals the stated amount (allowing for units rounded to three decimals, stamp duty and paise). A distributor's own table is read by an adapter (one is built; others plug in the same way) and must add up to its printed total. A platform's order email ("SIP order placed") is an order, not an allotment, and is never counted. A confirmation in a layout no reader knows is listed for your check, never guessed, and a dividend declaration or other notice to every investor is ignored.
 
 - the distributor's table is used only when its rows add up to the total printed in it;
 - a fund house's own confirmation (often after stamp duty, a few paise less than the installment) becomes a second proof of the matching line (same folio, trade date within 3 days, amount within ₹1), not a second installment;
 - a debit notice ("will be debited on <date>") is a schedule, never counted;
 - the month is the trade date written in the email, not the day it was saved;
 - a confirmation that states no amount is listed, not guessed; a month with fewer installments than the latest confirmed month says which funds have no confirmation; an email that failed sender authentication is never counted.
+
+**A real investment confirmation sorted into Spam is flagged.** The Inbox card says it looks like a genuine confirmation from a known sender and asks you to check it before treating it as spam (Money counts it either way); one that claims to be from a fund house but failed the sender checks is called out as a possible scam. The Money tab lists how many investment records are in Spam.
+
+**Investment mail never leaves the computer in readable form** (`src/investment_privacy.py`). Usual masking would still reveal which funds you hold, units, NAVs and dates, so before any provider call (sorting, its precedent examples, Ask, the daily brief, Money extraction) and before a Telegram alert, an email that records your investments is replaced by one neutral sentence such as "an investment transaction confirmation from a mutual fund registrar". It applies to mail from registrars, depositories, exchanges, distributors, investing platforms and fund houses that confirms a transaction, a statement or a debit, and to any email whose content reads like such a record (a forwarded statement). Marketing from those senders records nothing about you and is sent as usual, so it can still be sorted as promotional, and a scam promising returns is not a record, so it is still caught. The investment calculations never call a provider.
 
 Subscriptions come from counted charges only, each with a status and its proof: *active*, *cancelled* (you said so, or a "your subscription has been cancelled" email arrived after the last charge), *probably ended* (no charge within a grace period after the expected renewal), or *not a subscription* (you said so). Only active ones are in the monthly total, which is shown as a sum (`₹649 + ₹119 = ₹768 a month`); a yearly price is divided exactly (`₹1,499 a year ÷ 12 = ₹124.92 a month`). Amounts are whole paise throughout, and a property test checks over 2,000 random months that the counted rows, the refunds and every left-out bucket add up to exactly the rows stored.
 
@@ -365,8 +371,8 @@ npm run test:browser
 
 Latest local verification (20 October 2026):
 
-- Backend discovery: 754 tests passed in 37 modules; the 25 earlier modules were each verified alone on 30 September, and the new modules on 20 October.
-- Clean release (20 October 2026): a fresh copy with a newly installed environment passed every step: install, `pip check`, all 687 backend tests at the time, the interview demo, frontend install, unit tests, build, lint and the 47 browser scenarios. Later live-use fixes added 67 backend tests and 4 browser scenarios; the full suites pass on them.
+- Backend discovery: 765 tests passed in 38 modules; the 25 earlier modules were each verified alone on 30 September, and the new modules on 20 October.
+- Clean release (20 October 2026): a fresh copy with a newly installed environment passed every step: install, `pip check`, all 687 backend tests at the time, the interview demo, frontend install, unit tests, build, lint and the 47 browser scenarios. Later live-use fixes added 78 backend tests and 5 browser scenarios; the full suites pass on them.
 - Provider fault-injection matrix: 18 fault × scope cells match the documented contract (`python -m scripts.render_fault_matrix`).
 - Frontend unit suite: 65 passed. Playwright browser suite: 47 passed.
 - Frontend lint and production build passed; initial JavaScript is 377 kB (119 kB gzip); the chart (373 kB) and the animation engine (86 kB) load as separate chunks.

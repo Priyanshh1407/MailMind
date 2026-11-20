@@ -172,7 +172,7 @@ class InvestmentApiTests(ApiBase):
         self.assertEqual(len(invested['trend']), 12)
         summary = client.get('/ledger/summary?month=2026-09').json()
         self.assertEqual(summary['invested'], {'amount_minor': 600000, 'count': 5, 'unstated': 0, 'incomplete': False,
-                                               'problems': 0})
+                                               'problems': 0, 'needs_check': 0})
         self.assertEqual(summary['totals'].get('INR', {}).get('spent_minor', 0), 0)  # never spending
         with connection(self.settings.db_path) as conn:
             self.assertEqual(len(load_investments(conn, 'someone-else@example.test')[0]), 0)

@@ -140,7 +140,7 @@ def reconcile_email_analysis(manager, context, token, limit=20):
     with manager.guard(context) as conn:
         fence(manager,context,token,conn)
         rows = conn.execute(
-            """SELECT p.email_id,p.metadata,e.subject,e.body,e.created_at,
+            """SELECT p.email_id,p.metadata,e.sender,e.subject,e.body,e.created_at,
                       CASE WHEN a.email_id IS NULL THEN 1 ELSE 0 END AS analysis_missing
                FROM prediction_attempts p
                JOIN (
@@ -190,7 +190,7 @@ def reconcile_email_analysis(manager, context, token, limit=20):
                             context.account_id,row['email_id'],analysis,
                             source_created_at=row['created_at'],
                             source_text=provider_email_text(
-                                row['subject'],row['body']),
+                                row['subject'],row['body'],sender=row['sender']),
                             timezone_name=manager.settings.default_timezone,
                             reminders_enabled=(
                                 manager.settings.action_reminders_enabled),

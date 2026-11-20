@@ -251,6 +251,11 @@ def create_app(*, settings=None, model_factory=MailMindModel,
 
     def with_extras(conn, rows):
         rows = with_decisions(rows)
+        # Investment records: warn before a real one is treated as spam.
+        from src.investment_privacy import investment_notices
+        notices = investment_notices(conn, rows[0]['account_id'] if rows else None, [row['id'] for row in rows])
+        for row in rows:
+            row['investment'] = notices.get(row['id'])
         if application.state.settings.risk_analysis_enabled:
             reports = risk_rows(conn, rows[0]['account_id'] if rows else None, [row['id'] for row in rows])
             for row in rows:
@@ -741,7 +746,7 @@ def create_app(*, settings=None, model_factory=MailMindModel,
                     context.account_id,email_id,result.analysis,
                     source_created_at=stored['created_at'],
                     source_text=provider_email_text(
-                        stored['subject'],stored['body']),
+                        stored['subject'],stored['body'],sender=stored['sender']),
                     timezone_name=config.default_timezone,
                     reminders_enabled=config.action_reminders_enabled,
                     db_conn=conn,

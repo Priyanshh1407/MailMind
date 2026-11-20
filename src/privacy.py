@@ -14,11 +14,20 @@ def redact(text):
 
 
 def external_email(sender,subject,body):
-    # Display names are arbitrary identifiers; omit the sender entirely.
+    # Display names are arbitrary identifiers; omit the sender entirely. An
+    # investment record is replaced by a neutral description first.
+    from .investment_privacy import shield
+    subject,body=shield(sender,subject,body)
     return {'sender':'[SENDER]', 'subject':redact(subject),'body':redact(body)}
 
 
-def provider_email_text(subject,body):
+def safe_subject(sender,subject):
+    """A subject that can be shown to a provider or sent in an alert."""
+    from .investment_privacy import shield
+    return redact(shield(sender,subject,'')[0])
+
+
+def provider_email_text(subject,body,sender=None):
     """The exact email text a cloud provider sees.
 
     Provider evidence quotes this minimized text (for example '[AMOUNT]'), so
@@ -26,5 +35,5 @@ def provider_email_text(subject,body):
     original email.
     """
     from .email_text import format_email_text
-    minimized=external_email('',subject,body)
+    minimized=external_email(sender or '',subject,body)
     return format_email_text(minimized['subject'],minimized['body'])

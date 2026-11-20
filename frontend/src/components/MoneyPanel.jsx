@@ -127,6 +127,7 @@ function SubscriptionRow({ item, disabled, mutate, onSource }) {
 }
 
 const SOURCE_NAMES = { distributor: 'Distributor confirmation', registrar: 'Fund house confirmation' };
+const CHECKS = { 'printed total': "matches the table's printed total", 'units x NAV': 'units × NAV equals the amount' };
 
 // SIPs and fund purchases, counted once per installment from the
 // confirmations (the distributor's table and the fund houses' own emails).
@@ -140,23 +141,34 @@ function Investments({ data, onSource }) {
     {data.count > 0 || data.unstated > 0 ? <>
       <p className='money-equation'>
         {data.funds.map(item => item.fund + ' ' + money(item.amount_minor)).join(' + ')}{data.funds.length ? ' = ' : ''}<strong>{money(data.invested_minor)}</strong>
-        <small>{data.count} installment{data.count === 1 ? '' : 's'} in {data.funds.length} fund{data.funds.length === 1 ? '' : 's'}, proved by {proofCount} confirmation email{proofCount === 1 ? '' : 's'}. Each installment is counted once, by its transaction number, however many emails confirm it; a table is used only when its rows add up to the total printed in it. Investments are never added to spent.</small>
+        <small>{data.count} installment{data.count === 1 ? '' : 's'} in {data.funds.length} fund{data.funds.length === 1 ? '' : 's'}, proved by {proofCount} confirmation email{proofCount === 1 ? '' : 's'}. Each installment is counted once however many emails confirm it, and only when its amount is proved: a distributor's table must add up to the total printed in it, and a fund house's confirmation must satisfy units × NAV = amount. Everything is read on this computer; investment emails reach AI services only as "an investment record". Investments are never added to spent.</small>
       </p>
       {data.incomplete && <p className='money-warning' role='status'><TriangleAlert size={14} aria-hidden='true' />
         Incomplete: {data.incomplete.found} of your usual {data.incomplete.usual} installments have a confirmation saved for {month}{data.incomplete.missing_funds.length ? ` (no confirmation found for ${data.incomplete.missing_funds.join(', ')})` : ''}. Missing installments are not estimated.</p>}
       {data.unstated > 0 && <p className='money-warning'><TriangleAlert size={14} aria-hidden='true' />
         {data.unstated_emails} confirmation email{data.unstated_emails === 1 ? '' : 's'} do not state an amount (the fund house leaves it out), so {data.unstated === 1 ? 'that installment is' : 'those installments are'} listed but not added.</p>}
+      {data.unverified > 0 && <p className='money-warning'><TriangleAlert size={14} aria-hidden='true' />
+        {data.unverified} confirmation{data.unverified === 1 ? ' states an amount that' : 's state amounts that'} could not be cross-checked (no units and NAV, and no distributor table), so {data.unverified === 1 ? 'it is' : 'they are'} listed but not added. Open the email to check it.</p>}
       {data.net_of_stamp_duty && <p className='money-rules'>Where only the fund house confirmed an installment, its amount is the one it states, which is after stamp duty (a few paise less than the installment).</p>}
       <details className='money-installments'>
         <summary>All {data.installments.length} installment{data.installments.length === 1 ? '' : 's'} with their proof</summary>
         <ul>{data.installments.map((item, index) => <li key={index}>
-          <div><strong>{item.fund}</strong><small>{item.scheme} · folio {item.folio} · {shortDate(item.trade_date)}{item.reference ? ' · transaction ' + item.reference : ''}</small></div>
-          <span className='money-amount'>{item.amount_minor === null ? 'Amount not stated' : money(item.amount_minor)}</span>
+          <div><strong>{item.fund}</strong><small>{item.scheme} · folio {item.folio} · {shortDate(item.trade_date)}{item.reference ? ' · transaction ' + item.reference : ''}
+            {item.check ? ' · ' + CHECKS[item.check] : ''}{!item.counted ? ' · not added' : ''}</small></div>
+          <span className={'money-amount' + (item.counted ? '' : ' muted')}>{item.amount_minor === null ? 'Amount not stated' : money(item.amount_minor)}</span>
           <div className='actions'>{item.proofs.map(proof => <button key={proof.email_id} className='button ghost compact' onClick={() => onSource(proof)}><Receipt size={13} />{SOURCE_NAMES[proof.source]}</button>)}</div>
         </li>)}</ul>
       </details>
     </> : <p className='breakdown-empty'>No investment confirmations found for {month}.</p>}
+    {data.in_spam?.length > 0 && <p className='money-warning' role='status'><TriangleAlert size={14} aria-hidden='true' />
+      {data.in_spam.length} investment record{data.in_spam.length === 1 ? ' was' : 's were'} sorted into Spam. {data.in_spam.length === 1 ? 'It is' : 'They are'} still counted here; check {data.in_spam.length === 1 ? 'it' : 'them'} in Inbox under Spam, and correct the label so similar mail is not marked as spam again.
+      <button type='button' className='link-button' onClick={() => onSource({ email_id: data.in_spam[0].email_id, evidence: '' })}>Open the latest</button></p>}
     {data.schedule && <p className='money-rules'>Last SIP debit notice: {money(data.schedule.amount_minor)} for {data.schedule.installments} installments, debited on {shortDate(data.schedule.debit_on)}. A notice is a schedule, never counted. <button type='button' className='link-button' onClick={() => onSource({ email_id: data.schedule.email_id, evidence: data.schedule.evidence })}>Open notice</button></p>}
+    {data.unrecognised.length > 0 && <ul className='money-left-out'>{data.unrecognised.map(item => <li key={item.email_id} className='needs-check'>
+      <div><strong>Needs your check: a confirmation MailMind cannot read yet</strong><small>{item.description}. Its layout is not one MailMind knows, so it is not counted rather than guessed.</small></div>
+      <button type='button' className='link-button' onClick={() => onSource({ email_id: item.email_id, evidence: '' })}>Open</button>
+    </li>)}</ul>}
+    {data.orders > 0 && <p className='money-rules'>{data.orders} platform order email{data.orders === 1 ? '' : 's'} (for example "SIP order placed") {data.orders === 1 ? 'is' : 'are'} not counted: an order is not an allotment, and the fund house's own confirmation is what counts.</p>}
     {data.problems.length > 0 && <ul className='money-left-out'>{data.problems.map(item => <li key={item.email_id} className='needs-check'>
       <div><strong>Not used: {item.subject}</strong><small>{item.why}</small></div>
       <button type='button' className='link-button' onClick={() => onSource({ email_id: item.email_id, evidence: '' })}>Open</button>

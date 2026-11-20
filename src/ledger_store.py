@@ -119,7 +119,9 @@ def scan_ledger(manager, context, token, *, fence, guard, extract, recorder_fact
             continue
         entry, failure = None, None
         last = _LAST_CLOUD_CALL.get(context.account_id, float('-inf'))
-        if extract is not None and not settings.local_only:
+        from .investment_privacy import investment_record
+        private = investment_record(row['sender'], row['subject'], row['body']) is not None
+        if extract is not None and not settings.local_only and not private:
             if cloud_used or monotonic() - last < LEDGER_CLOUD_INTERVAL:
                 counts['scanned'] -= 1
                 continue  # this receipt waits for a later cycle's cloud slot
@@ -282,7 +284,8 @@ def ledger_summary(conn, account_id, month, today=None):
     return {'month': month, 'currency': currency, 'totals': totals, 'trend': trend,
             'invested': {'amount_minor': invested['invested_minor'], 'count': invested['count'],
                          'unstated': invested['unstated'], 'incomplete': invested['incomplete'] is not None,
-                         'problems': len(invested['problems'])},
+                         'problems': len(invested['problems']),
+                         'needs_check': invested['unverified'] + len(invested['unrecognised']) + len(invested['problems'])},
             'merchants': sorted(merchants.values(), key=lambda item: (-item['spent_minor'], item['merchant']))[:10],
             'calculation': month_calculation(rows, currency),
             'needs_check': sum(1 for entry in book.entries if entry['status'] == 'needs_check'),
@@ -296,8 +299,10 @@ def investments(conn, account_id, month, today=None):
     twelve months' invested totals."""
     from .investments import load_investments, month_view
     today = today or datetime.now(ZoneInfo(DEFAULT_TIMEZONE)).date()
-    installments, schedules, problems = load_investments(conn, account_id)
-    view = month_view(installments, schedules, problems, month, today)
+    installments, schedules, problems, unrecognised, orders = load_investments(conn, account_id)
+    view = month_view(installments, schedules, problems, month, today, unrecognised, orders)
+    from .investment_privacy import records_in_spam
+    view['in_spam'] = records_in_spam(conn, account_id)
     view['trend'] = [{'month': label, 'invested_minor': sum(item.amount_minor or 0 for item in installments
                                                             if item.trade_date.strftime('%Y-%m') == label)}
                      for label in (_shift_month(month, offset) for offset in range(-11, 1))]

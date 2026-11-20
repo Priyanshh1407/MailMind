@@ -43,7 +43,7 @@ test('ledger responses are validated before the Money tab renders them', () => {
     trend: [{ month: '2026-09', spent_minor: 34000, refunds_minor: 0 }],
     merchants: [{ merchant: 'Swiggy', currency: 'INR', count: 1, spent_minor: 34000 }],
     scan: { done: 1, not_transaction: 4, retry: 0, waiting: 0 }, calculation, needs_check: 0,
-    invested: { amount_minor: 450000, count: 3, unstated: 0, incomplete: false, problems: 0 },
+    invested: { amount_minor: 450000, count: 3, unstated: 0, incomplete: false, problems: 0, needs_check: 0 },
   };
   assert.doesNotThrow(() => validateResponse('/ledger/summary?month=2026-09', 'GET', summary));
   assert.throws(() => validateResponse('/ledger/summary', 'GET', { ...summary, currency: 'BTC' }), /Unexpected/);
@@ -71,8 +71,8 @@ test('ledger responses are validated before the Money tab renders them', () => {
 
 test('investment responses are validated: whole paise, a proof for every installment', () => {
   const installment = { fund: 'Alpha', scheme: 'Alpha Bluechip Fund - Gr', folio: '70000000001', trade_date: '2026-03-05', amount_minor: 250000,
-    source: 'distributor', reference: '5100000001', proofs: [{ email_id: 'nj-1', source: 'distributor', evidence: '2500(A) 2500' }] };
-  const data = { ...identity, month: '2026-03', invested_minor: 250000, count: 1, unstated: 0, unstated_emails: 0, net_of_stamp_duty: false,
+    source: 'distributor', reference: '5100000001', counted: true, check: 'printed total', units: null, nav: null, proofs: [{ email_id: 'nj-1', source: 'distributor', evidence: '2500(A) 2500' }] };
+  const data = { ...identity, month: '2026-03', invested_minor: 250000, count: 1, unstated: 0, unstated_emails: 0, unverified: 0, orders: 0, unrecognised: [], in_spam: [], net_of_stamp_duty: false,
     funds: [{ fund: 'Alpha', count: 1, amount_minor: 250000 }], installments: [installment], schedule: null, incomplete: null, problems: [], plan: null,
     trend: [{ month: '2026-03', invested_minor: 250000 }] };
   assert.doesNotThrow(() => validateResponse('/ledger/investments?month=2026-11', 'GET', data));
@@ -80,6 +80,12 @@ test('investment responses are validated: whole paise, a proof for every install
   assert.throws(() => validateResponse('/ledger/investments', 'GET', { ...data, invested_minor: 2500.5 }), /Unexpected/);
   assert.throws(() => validateResponse('/ledger/investments', 'GET', { ...data, installments: [{ ...installment, proofs: [] }] }), /Unexpected/);
   assert.throws(() => validateResponse('/ledger/investments', 'GET', { ...data, installments: [{ ...installment, source: 'guess' }] }), /Unexpected/);
+  assert.throws(() => validateResponse('/ledger/investments', 'GET', { ...data, installments: [{ ...installment, check: 'trust me' }] }), /Unexpected/);
+  const inbox = { ...identity, emails: [{ id: 'e1', subject: 'Investment record', sender: 'x', created_at: '2026-03-05T00:00:00Z', effective_category: 'SPAM', review_reason: null,
+    investment: { description: 'an investment transaction confirmation from a mutual fund registrar', known_sender: true, auth_failed: false } }],
+    total: 1, limit: 20, offset: 0, has_more: false, search_mode: 'text', semantic_available: true, semantic_index: { pending: 0, indexed: 1, failed: 0 } };
+  assert.doesNotThrow(() => validateResponse('/emails', 'GET', inbox));
+  assert.throws(() => validateResponse('/emails', 'GET', { ...inbox, emails: [{ ...inbox.emails[0], investment: { description: 'x' } }] }), /Unexpected/);
 });
 
 test('a subscription shows the exact arithmetic behind its monthly share', () => {
