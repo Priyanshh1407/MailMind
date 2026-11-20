@@ -101,7 +101,21 @@ DIRECTORY = (
                  'healthifyme', 'yoga')),
     ('education', ('school', 'college', 'university', 'coursera', 'udemy', 'byjus', 'byju s', 'unacademy', 'upgrad',
                    'simplilearn', 'great learning', 'tuition', 'exam fee', 'examination', 'academy', 'institute',
-                   'vedantu', 'physicswallah', 'physics wallah', 'scaler')),
+                   'vedantu', 'physicswallah', 'physics wallah', 'scaler',
+                   # fees, admissions and exams
+                   'school fee', 'school fees', 'college fee', 'tuition fee', 'admission', 'admission fee', 'exam',
+                   'nta', 'upsc', 'ssc', 'ibps', 'cbse', 'icse', 'neet', 'jee', 'gate exam', 'cat exam',
+                   'pearson vue', 'prometric', 'ets', 'toefl', 'gre', 'gmat', 'ielts', 'british council', 'idp education',
+                   # coaching and test prep
+                   'coaching', 'classes', 'allen career', 'allen kota', 'aakash', 'fiitjee', 'resonance', 'testbook', 'adda247', 'classplus',
+                   'made easy', 'career launcher', 'time education', 'ims learning',
+                   # online learning
+                   'edx', 'skillshare', 'masterclass', 'linkedin learning', 'khan academy', 'duolingo', 'brilliant org',
+                   'coding ninjas', 'geeksforgeeks', 'leetcode', 'educative', 'pluralsight', 'datacamp', 'nptel',
+                   'swayam', 'internshala trainings',
+                   # books and study material
+                   'bookstore', 'book store', 'book house', 'book depot', 'books', 'crossword', 'sapna book',
+                   'scholastic', 'oswaal', 'arihant', 'stationery', 'library')),
     ('insurance', ('insurance', 'policybazaar', 'acko', 'go digit', 'hdfc ergo', 'icici lombard', 'star health',
                    'max life', 'tata aia', 'bajaj allianz', 'sbi life', 'lic of india', 'life insurance corporation',
                    'care health', 'niva bupa', 'aditya birla health')),

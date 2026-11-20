@@ -31,6 +31,18 @@ class CategoriseTests(unittest.TestCase):
             self.assertEqual(source, 'directory')
             self.assertIn('The merchant name contains', reason)
 
+    def test_educational_expenses_are_education(self):
+        # Requested 20 Nov: fees, exams, coaching, online courses and books.
+        for merchant in ('UPSC', 'NTA Exam Fee', 'Pearson VUE', 'IELTS', 'DU Admission Fee', 'Delhi Public School',
+                         'Allen Career Institute', 'Testbook', 'Classplus', 'Coursera', 'edX', 'Duolingo',
+                         'LinkedIn Learning', 'Crossword Bookstore', 'Sapna Book House', 'Scholastic Books'):
+            self.assertEqual(categorise(entry(merchant))[0], 'education', merchant)
+        # Look-alikes stay where they belong.
+        for merchant, expected in (('Allen Solly', 'uncategorised'), ('Brilliant Jewellers', 'uncategorised'),
+                                   ('Yoga Classes', 'fitness'), ('LinkedIn Premium', 'entertainment'),
+                                   ('Apollo Hospital Admission', 'medical')):
+            self.assertEqual(categorise(entry(merchant))[0], expected, merchant)
+
     def test_whole_words_only_and_unknown_stays_unknown(self):
         # "Metro Shoes" is not public transport, "Olaf" is not a cab, "Shellac"
         # is not fuel: words must match whole.
