@@ -460,6 +460,16 @@ test('Money filters reload at once with a visible loading state, and the review 
   // The card, the section badge and the queue show one number from the first paint.
   await expect(panel.locator('.money-metric').filter({hasText:'Needs your check'})).toContainText('2');
   await expect(panel.locator('.money-views .money-count')).toHaveText('2');
+  // REGRESSION (seen in use): the list's "Needs your check" chip filtered this
+  // month's payments and showed 0 while the card and the queue said 1. It now
+  // opens the queue and shows the same number.
+  const chip=panel.locator('.money-review-link');
+  await expect(chip).toContainText('2');
+  await expect(panel.locator('.money-filters').getByRole('button',{name:'Needs your check',exact:true})).toHaveCount(0);
+  await chip.click();
+  await expect(panel.locator('.money-views').getByRole('button',{name:/Needs your check/})).toHaveAttribute('aria-pressed','true');
+  await expect(panel.getByRole('region',{name:'Payments to check'})).toBeVisible();
+  await panel.locator('.money-views').getByRole('button',{name:'Overview'}).click();
   // A filter reloads straight away (not at the next poll) and says so meanwhile.
   await page.route('**/ledger/entries**',async route=>{await new Promise(resolve=>setTimeout(resolve,900));await route.fallback();});
   const before=state.ledgerQueries.length;

@@ -9,7 +9,10 @@ import { formatEmailTime } from '../dashboard';
 // Recharts is shared with the Usage tab and loads on demand.
 const MoneyChart = lazy(() => import('./MoneyChart').then(module => ({ default: module.MoneyChart })));
 
-const FILTERS = [['all', 'All'], ['counted', 'Counted'], ['not_counted', 'Not counted'], ['needs_check', 'Needs your check']];
+// List filters. "Needs your check" is not one of them: it means one thing
+// everywhere, the queue across all months (payments and investment
+// confirmations), opened by its own button with the same count.
+const FILTERS = [['all', 'All'], ['counted', 'Counted'], ['not_counted', 'Not counted']];
 const shortDate = day => new Date(day + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
 function Metric({ icon: Icon, label, value, note, tone, onClick }) {
@@ -221,7 +224,7 @@ export function MoneyPanel({ snapshot, loading = false, query, setQuery, disable
   const next = active.filter(item => daysUntil(item.renews_on) >= 0).sort((a, b) => a.renews_on.localeCompare(b.renews_on))[0];
   const entries = ledger.entries?.entries || [];
   const month = summary.month;
-  const status = query.ledgerStatus || 'all';
+  const status = FILTERS.some(([value]) => value === query.ledgerStatus) ? query.ledgerStatus : 'all';
   const view = query.ledgerView || 'overview';
   // One number from the server, the same as the queue's length.
   const reviewCount = summary.needs_check;
@@ -264,6 +267,8 @@ export function MoneyPanel({ snapshot, loading = false, query, setQuery, disable
     <div className='window-selector money-filters' role='group' aria-label='Show transactions'>
       {FILTERS.map(([value, label]) => <button key={value} className={'filter-chip' + (status === value ? ' active' : '')} aria-pressed={status === value}
         onClick={() => setQuery(previous => ({ ...previous, ledgerStatus: value, ledgerOffset: 0 }))}>{label}</button>)}
+      <button type='button' className='filter-chip money-review-link' onClick={() => setView('review')}
+        title='Payments from every month and investment confirmations that are in no total until you decide'>Needs your check<span className='money-count'>{reviewCount}</span></button>
     </div>
     {entries.length ? <ul>{entries.map(entry => <EntryRow key={[entry.entry_id, entry.revision, entry.status, entry.decision, entry.category].join(':')} entry={entry} categories={categories} disabled={disabled} mutate={mutate} onSource={setSource} />)}</ul>
       : <p className='breakdown-empty'>{status === 'all' && !query.ledgerCategory && !query.ledgerSearch && !query.ledgerKind ? 'No transactions found in this month’s saved mail.' : 'Nothing matches these filters.'}</p>}

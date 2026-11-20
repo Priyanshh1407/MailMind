@@ -1512,3 +1512,8 @@ button.money-metric:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .email-results.refreshing .board { transition: none; }
 }
+
+.money-review-link {
+  margin-left: auto;
+  border-style: dashed;
+}
