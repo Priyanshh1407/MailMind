@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CalendarClock, Download, Receipt, Search, Tags } from 'lucide-react';
+import { CalendarClock, Download, Luggage, PartyPopper, Receipt, Search, Tags, Wallet } from 'lucide-react';
 import { daysUntil, formatMoney, monthLabel, monthlyWorking, SUBSCRIPTION_STATUS } from '../money';
 
 const shortDate = day => new Date(day + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -163,5 +163,74 @@ export function ReviewQueue({ review, renderEntry, onSource }) {
         <button type='button' className='link-button' onClick={() => onSource({ email_id: item.email_id, evidence: '' })}><Receipt size={13} />Open</button>
       </li>)}</ul>
     </section>}
+  </div>;
+}
+
+const inr = minor => formatMoney(minor, 'INR');
+const weeksText = weeks => weeks + ' week' + (weeks === 1 ? '' : 's');
+
+// One festival: last year's window, what it cost over usual, and the weekly
+// amount that covers it. Every number is shown with how it was made.
+function FestivalCard({ item, onSource }) {
+  const last = item.last;
+  const tip = item.suggestion;
+  return <li className='plan-card'>
+    <div className='plan-card-head'>
+      <strong>{item.name}</strong>
+      <span>{shortDate(item.day)} · in {item.days_away} day{item.days_away === 1 ? '' : 's'}{item.moon ? ' · the date can move by a day' : ''}</span>
+    </div>
+    {tip && tip.weeks > 0 && <p className='plan-tip'><Wallet size={14} aria-hidden='true' />Set aside <strong>{inr(tip.weekly_minor)} a week</strong> for {weeksText(tip.weeks)} ({inr(tip.weekly_minor)} × {tip.weeks} = {inr(tip.covers_minor)}), which covers the {inr(tip.amount_minor)} below.</p>}
+    {item.why_none && <p className='money-rules'>{item.why_none}</p>}
+    {last && last.total_minor !== undefined && <details>
+      <summary>How this was worked out</summary>
+      <ol className='money-working'>
+        <li><span>Last year</span><strong>{inr(last.total_minor)}</strong><small>{last.count} counted payment{last.count === 1 ? '' : 's'} from {shortDate(last.from)} to {shortDate(last.to)} ({last.days} days around {shortDate(last.day)}).</small></li>
+        {last.usual && <li><span>Your usual</span><strong>− {inr(last.usual.for_window_minor)}</strong><small>{inr(last.usual.per_day_minor)} a day on average ({inr(last.usual.total_minor)} over {last.usual.days} ordinary days, {shortDate(last.usual.from)} to {shortDate(last.usual.to)}, festival days left out) × {last.days} days.</small></li>}
+        {tip && <li className='money-working-total'><span>{tip.basis === 'extra over usual' ? 'Extra' : 'Whole window'}</span><strong>{inr(tip.amount_minor)}</strong>
+          <small>{tip.basis === 'extra over usual' ? 'What the festival cost over your usual spending.' : 'There were not 30 ordinary days of saved mail before it to compare with, so the whole window is used.'}</small></li>}
+      </ol>
+      {last.by_category?.length > 0 && <p className='money-rules'>By category: {last.by_category.map(row => `${row.category} ${inr(row.amount_minor)}`).join(' · ')}</p>}
+      {last.payments?.length > 0 && <ul className='plan-payments'>{last.payments.map(row => <li key={row.entry_id}>
+        <span>{shortDate(row.occurred_at.slice(0, 10))} · {row.merchant}<small>{row.category}</small></span><strong>{inr(row.amount_minor)}</strong>
+        <button type='button' className='link-button' onClick={() => onSource({ email_id: row.email_id, evidence: '' })}>Open</button>
+      </li>)}</ul>}
+    </details>}
+  </li>;
+}
+
+export function PlanAhead({ plan, onSource }) {
+  if (!plan) return <p className='breakdown-empty' role='status'><span className='money-spinner' aria-hidden='true' />Working out what is coming...</p>;
+  const { festivals, trips, upcoming } = plan;
+  const withTip = festivals.filter(item => item.suggestion && item.suggestion.weeks > 0);
+  return <div className='plan-ahead'>
+    <section className='plan-section' aria-label='Next 30 days'>
+      <h3><CalendarClock size={15} aria-hidden='true' />The next {upcoming.days} days</h3>
+      {upcoming.items.length ? <>
+        <ol className='plan-list'>{upcoming.items.map((item, index) => <li key={item.kind + item.day + index}>
+          <time dateTime={item.day}>{shortDate(item.day)}</time>
+          <span>{item.name}<small>{item.certainty}</small></span>
+          <strong>{inr(item.amount_minor)}</strong>
+          {item.email_id && <button type='button' className='link-button' onClick={() => onSource({ email_id: item.email_id, evidence: '' })}>Open</button>}
+        </li>)}</ol>
+        <p className='money-rules'>{upcoming.items.map(item => inr(item.amount_minor)).join(' + ')} = <strong>{inr(upcoming.total_minor)}</strong> going out in the next {upcoming.days} days.</p>
+      </> : <p className='breakdown-empty'>Nothing is due in the next {upcoming.days} days.</p>}
+    </section>
+    <section className='plan-section' aria-label='Festivals'>
+      <h3><PartyPopper size={15} aria-hidden='true' />Festivals in the next 12 months</h3>
+      {withTip.length > 0 && <p className='money-rules'>Setting aside all of these together: {withTip.map(item => inr(item.suggestion.weekly_minor)).join(' + ')} = <strong>{inr(withTip.reduce((sum, item) => sum + item.suggestion.weekly_minor, 0))} a week</strong> for now (each one only until its own festival).</p>}
+      <ul className='plan-cards'>{festivals.map(item => <FestivalCard key={item.key + item.day} item={item} onSource={onSource} />)}</ul>
+      <p className='money-rules'>Each suggestion is what last year&apos;s same festival cost you over your usual spending, from your own counted payments. Festival dates were checked against published calendars on {shortDate(plan.festival_dates_checked_on)}. Your saved mail starts on {shortDate(plan.first_mail)}; festivals before that have nothing to go on, and nothing is estimated for them.</p>
+    </section>
+    <section className='plan-section' aria-label='Trips'>
+      <h3><Luggage size={15} aria-hidden='true' />Trips and bookings</h3>
+      {trips.upcoming.length ? <ul className='plan-cards'>{trips.upcoming.map(trip => <li key={trip.provider + trip.day} className='plan-card'>
+        <div className='plan-card-head'><strong>{trip.subject || 'Trip'}</strong><span>{shortDate(trip.day)} · in {trip.days_away} day{trip.days_away === 1 ? '' : 's'} · {trip.provider}</span></div>
+        {trip.booking_paid_minor && <p className='money-rules'>Booking already paid: {inr(trip.booking_paid_minor)} (counted when it was paid).</p>}
+        {trip.suggestion ? <p className='plan-tip'><Wallet size={14} aria-hidden='true' />On your past trips you spent {inr(trip.suggestion.amount_minor)} on average in the {trips.trip_days} days from departure. {trip.suggestion.weeks > 0 ? <>Set aside <strong>{inr(trip.suggestion.weekly_minor)} a week</strong> for {weeksText(trip.suggestion.weeks)}.</> : 'It is less than a week away.'}</p>
+          : <p className='money-rules'>{trip.why_none}</p>}
+        <button type='button' className='link-button' onClick={() => onSource({ email_id: trip.email_id, evidence: '' })}>Open booking</button>
+      </li>)}</ul> : <p className='breakdown-empty'>No upcoming trips found in flight, train, bus or hotel booking emails.</p>}
+      {trips.past.length > 0 && <p className='money-rules'>Past trips used: {trips.past.map(trip => `${shortDate(trip.day)} ${inr(trip.total_minor)}`).join(' · ')}; each is the counted spending in the {trips.trip_days} days from departure, not counting the booking itself.</p>}
+    </section>
   </div>;
 }

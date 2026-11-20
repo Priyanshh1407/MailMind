@@ -97,6 +97,19 @@ test('investment responses are validated: whole paise, a proof for every install
   assert.throws(() => validateResponse('/emails', 'GET', { ...inbox, emails: [{ ...inbox.emails[0], investment: { description: 'x' } }] }), /Unexpected/);
 });
 
+test('a plan is validated: whole paise, weeks that cover the amount, a total that is its items', () => {
+  const tip = { amount_minor: 900000, weeks: 4, weekly_minor: 225000, covers_minor: 900000, basis: 'extra over usual' };
+  const plan = { ...identity, today: '2026-11-20', first_mail: '2026-07-28', festival_dates_checked_on: '2026-11-20',
+    festivals: [{ key: 'diwali', name: 'Diwali', day: '2027-10-29', days_away: 343, moon: false, suggestion: tip, why_none: null,
+      window: { from: '2027-10-10', to: '2027-10-31' }, last: { day: '2026-11-08', from: '2026-10-22', to: '2026-11-10', days: 20 } }],
+    trips: { upcoming: [], past: [], average_minor: null, trip_days: 7 },
+    upcoming: { days: 30, total_minor: 64900, items: [{ kind: 'renewal', name: 'Netflix', day: '2026-12-05', amount_minor: 64900, certainty: 'at its last charged price', email_id: 'n' }] } };
+  assert.doesNotThrow(() => validateResponse('/ledger/plan', 'GET', plan));
+  assert.throws(() => validateResponse('/ledger/plan', 'GET', { ...plan, festivals: [{ ...plan.festivals[0], suggestion: { ...tip, covers_minor: 899999 } }] }), /Unexpected/);
+  assert.throws(() => validateResponse('/ledger/plan', 'GET', { ...plan, upcoming: { ...plan.upcoming, total_minor: 1 } }), /Unexpected/);
+  assert.throws(() => validateResponse('/ledger/plan', 'GET', { ...plan, upcoming: { ...plan.upcoming, items: [{ ...plan.upcoming.items[0], kind: 'guess' }] } }), /Unexpected/);
+});
+
 test('a subscription shows the exact arithmetic behind its monthly share', () => {
   assert.equal(monthlyWorking({ amount_minor: 64900, monthly_minor: 64900, currency: 'INR', period: 'monthly' }), '₹649 a month');
   assert.equal(monthlyWorking({ amount_minor: 149900, monthly_minor: 12492, currency: 'INR', period: 'yearly' }), '₹1,499 a year ÷ 12 = ₹124.92 a month');

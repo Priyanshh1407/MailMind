@@ -138,6 +138,12 @@ Cancelled and ended subscriptions stop counting from the month they ended; their
 
 **Subscriptions** lists what renews in the next 60 days with the expected total, and every subscription's charges with price changes. **Investments** shows twelve months of invested totals and the month by fund and folio. **Needs your check** is one list, across all months, of payments and investment confirmations that are in no total until you decide.
 
+**Plan ahead** shows what is coming and what to set aside, only from your own history:
+
+- **The next 30 days**: renewals and SIP debits with their dates and a total (an SIP date marked *expected* is worked out from your last two months).
+- **Festivals in the next 12 months**: for each, how much to set aside a week, and **How this was worked out**: what you spent around the same festival last year (every payment listed), your usual spending for that many days, and the extra. If your saved mail does not go back to last year's festival, it says so and suggests nothing.
+- **Trips and bookings**: upcoming trips found in booking emails; with past trips to compare, a weekly amount based on what they cost you.
+
 **Invested** shows your SIPs and fund purchases for the month, separately from spending. It is read from the confirmations your distributor and the fund houses (through CAMS or KFintech) send, and each installment is counted once even when three emails mention it:
 
 - the sum is shown by fund ("Fund A ₹1,000 + Fund B ₹500 = ₹1,500"); **All installments with their proof** lists each one with its folio, trade date, transaction number and buttons to open every email that confirms it;

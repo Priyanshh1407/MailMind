@@ -8,8 +8,8 @@ from src.ledger import KINDS, MAX_MERCHANT_CHARS, MAX_MINOR
 from fastapi.responses import Response
 
 from src.ledger_store import (ENTRY_FILTERS, DecisionRejected, EntryConflict, correct_entry, export_csv, investments,
-                              ledger_summary, list_entries, local_month, review_queue, set_category, set_decision,
-                              subscriptions)
+                              ledger_summary, list_entries, local_month, plan_ahead, review_queue, set_category,
+                              set_decision, subscriptions)
 from src.spending_categories import CHOOSABLE, KEYS as CATEGORY_KEYS
 from src.money_book import ENTRY_DECISIONS, SUBSCRIPTION_DECISIONS
 
@@ -110,6 +110,13 @@ def register(application, session):
         return {**identity(context), 'merchant_key': payload.merchant_key, 'category': payload.category,
                 'message': 'Undone. Every payment from this merchant follows the rules again.' if payload.category is None
                 else 'Saved. Every payment from this merchant is in this category now.'}
+
+    @application.get('/ledger/plan')
+    def plan(context=Depends(session)):
+        # Festivals, trips and the next 30 days, from this account's history.
+        enabled()
+        with application.state.accounts.guard(context, connected='read', readonly=True) as conn:
+            return {**identity(context), **plan_ahead(conn, context.account_id)}
 
     @application.get('/ledger/review')
     def review(context=Depends(session)):

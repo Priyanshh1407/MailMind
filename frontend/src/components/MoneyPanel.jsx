@@ -2,7 +2,7 @@ import { lazy, Suspense, useState } from 'react';
 import { CalendarClock, Check, ChevronLeft, ChevronRight, CircleHelp, IndianRupee, ListChecks, Pencil, PiggyBank, Receipt, Repeat, RotateCcw, ShieldCheck, TriangleAlert, Undo2, X } from 'lucide-react';
 import { Surface, SectionTitle } from './ui/Surface';
 import { SourceEmailDialog } from './SourceEmailDialog';
-import { CategoryBreakdown, CategoryControl, InvestmentTrend, RenewalCalendar, ReviewQueue, SubscriptionHistory, TransactionFilters } from './MoneyViews';
+import { CategoryBreakdown, CategoryControl, InvestmentTrend, PlanAhead, RenewalCalendar, ReviewQueue, SubscriptionHistory, TransactionFilters } from './MoneyViews';
 import { daysUntil, formatMoney, KIND_LABELS, monthLabel, monthlyWorking, OVERRULABLE, parseMoney, shiftMonth, SOURCE_LABELS, STATUS_LABELS, SUBSCRIPTION_STATUS } from '../money';
 import { formatEmailTime } from '../dashboard';
 
@@ -204,7 +204,7 @@ function Subscriptions({ data, currency, disabled, mutate, onSource }) {
   </section>;
 }
 
-const VIEWS = [['overview', 'Overview'], ['transactions', 'Transactions'], ['subscriptions', 'Subscriptions'], ['investments', 'Investments'], ['review', 'Needs your check']];
+const VIEWS = [['overview', 'Overview'], ['transactions', 'Transactions'], ['subscriptions', 'Subscriptions'], ['investments', 'Investments'], ['plan', 'Plan ahead'], ['review', 'Needs your check']];
 
 export function MoneyPanel({ snapshot, loading = false, query, setQuery, disabled, mutate, api, openSource }) {
   const ledger = snapshot.ledger;
@@ -285,7 +285,7 @@ export function MoneyPanel({ snapshot, loading = false, query, setQuery, disable
         {label}{value === 'review' && reviewCount ? <span className='money-count'>{reviewCount}</span> : null}</button>)}
     </nav>
     <div className={'money-body' + (loading ? ' busy' : '')} aria-busy={loading}>
-    {view !== 'review' && <div className='window-selector money-month' role='group' aria-label='Month'>
+    {!['review', 'plan'].includes(view) && <div className='window-selector money-month' role='group' aria-label='Month'>
       <button className='filter-chip' aria-label='Previous month' onClick={() => goMonth(-1)}><ChevronLeft size={14} /></button>
       <strong>{monthLabel(month)}</strong>
       <button className='filter-chip' aria-label='Next month' onClick={() => goMonth(1)}><ChevronRight size={14} /></button>
@@ -327,6 +327,7 @@ export function MoneyPanel({ snapshot, loading = false, query, setQuery, disable
       <Investments data={ledger.investments} onSource={setSource} />
       <InvestmentTrend data={ledger.investments} />
     </>}
+    {view === 'plan' && <PlanAhead plan={ledger.plan} onSource={setSource} />}
     {view === 'review' && <ReviewQueue review={ledger.review} onSource={setSource}
       renderEntry={entry => <EntryRow key={[entry.entry_id, entry.revision, entry.status, entry.decision, entry.category].join(':')} entry={entry} categories={categories} disabled={disabled} mutate={mutate} onSource={setSource} />} />}
     </div>

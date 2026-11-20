@@ -320,6 +320,25 @@ def investments(conn, account_id, month, today=None):
     return view
 
 
+def plan_ahead(conn, account_id, today=None):
+    """Festivals, trips and the next 30 days, from this account's own
+    history (src/plan_ahead.py). Read on every request; nothing is stored."""
+    from .investments import load_investments
+    from .plan_ahead import Context, find_trips, plan
+    today = today or datetime.now(ZoneInfo(DEFAULT_TIMEZONE)).date()
+    book = load_book(conn, account_id, today)
+    first = conn.execute('SELECT MIN(created_at) FROM email_logs WHERE account_id=?', (account_id,)).fetchone()[0]
+    context = Context(entries=book.entries, local_day=_received, first_mail=_received(first) if first else today,
+                      today=today)
+    from .plan_ahead import TRAVEL_DOMAINS
+    clauses = ' OR '.join(['sender LIKE ?'] * len(TRAVEL_DOMAINS))
+    rows = [dict(row) for row in conn.execute(
+        f'SELECT email_id,sender,subject,substr(body,1,20000) AS body,created_at FROM email_logs WHERE account_id=? AND ({clauses})',
+        (account_id, *[f'%{domain}%' for domain in TRAVEL_DOMAINS]))]
+    installments, schedules, _problems, _unrecognised, _orders = load_investments(conn, account_id)
+    return plan(context, book.subscriptions, installments, schedules, find_trips(rows, _received))
+
+
 ENTRY_FILTERS = ('all', 'counted', 'not_counted', 'needs_check')
 
 

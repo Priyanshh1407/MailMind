@@ -1517,3 +1517,104 @@ button.money-metric:focus-visible {
   margin-left: auto;
   border-style: dashed;
 }
+
+/* Plan ahead */
+.plan-ahead,
+.plan-section {
+  display: grid;
+  gap: 12px;
+}
+
+.plan-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.plan-cards,
+.plan-list,
+.plan-payments {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-subtle);
+}
+
+.plan-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.plan-card-head span {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.plan-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--success-soft);
+  font-size: 13px;
+}
+
+.plan-tip svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--success);
+}
+
+.plan-card details summary {
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 12.5px;
+}
+
+.plan-list li,
+.plan-payments li {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.plan-payments li {
+  grid-template-columns: 1fr auto auto;
+  font-size: 12.5px;
+}
+
+.plan-list small,
+.plan-payments small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.plan-list strong,
+.plan-payments strong {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 520px) {
+  .plan-list li {
+    grid-template-columns: 1fr auto;
+  }
+}
