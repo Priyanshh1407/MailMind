@@ -128,6 +128,15 @@ class InboxWarningTests(ApiBase):
         self.assertIsNone(rows['news'])
         invested = client.get('/ledger/investments?month=2026-09').json()
         self.assertEqual([item['email_id'] for item in invested['in_spam']], ['real'])
+        # REGRESSION: the review count once came from payments only and showed 0
+        # while an investment confirmation waited. One number, the queue's length.
+        self.seed('odd', sender='Platform <noreply@zerodha.com>', subject='Allotment',
+                  body='Units have been allotted in folio 70000000001: see app.', created_at='2026-09-03T08:00:00.000000Z')
+        summary = client.get('/ledger/summary?month=2026-09').json()
+        review = client.get('/ledger/review').json()
+        self.assertEqual(summary['needs_check'], review['total'])
+        self.assertGreaterEqual(summary['needs_check'], 1)
+        self.assertEqual(summary['needs_check_payments'], len(review['entries']))
 
 
 if __name__ == '__main__':

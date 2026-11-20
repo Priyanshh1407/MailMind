@@ -129,6 +129,9 @@ function App() {
   };
 
   const page = snapshot?.page;
+  // Open in Inbox: until the requested email is the one shown, say it is being
+  // found instead of showing the previous, unrelated list.
+  const lookingUp = Boolean(query.emailId) && loading && !(page?.emails.length === 1 && page.emails[0].id === query.emailId);
   const connected = Boolean(snapshot?.session.connected);
   // Google sign-in needs renewing: saved mail stays visible, but nothing can change.
   const readOnly = !connected && snapshot?.session.read_only === true;
@@ -160,11 +163,14 @@ function App() {
           <div className='work-grid'><InboxProgress snapshot={snapshot} /><InboxIntake snapshot={snapshot} loading={loading} disabled={disabled || readOnly} pending={pending} mutate={mutate} /></div>
           <IngestionStatus snapshot={snapshot} disabled={disabled || readOnly} pending={pending} mutate={mutate} />
           <SearchFilters search={search} setSearch={setSearch} query={query} setQuery={setQuery} loading={loading} page={page} />
-          {loading && page && <p className='refresh-status' role='status'>Refreshing saved emails...</p>}
-          {page && <div className='email-results' aria-busy={loading}>
+          {page && <div className={'email-results' + (loading ? ' refreshing' : '')} aria-busy={loading}>
+            {/* Inside the results, so it is seen where Open in Inbox scrolls to. */}
+            {loading && !lookingUp && <p className='refresh-status' role='status'><span className='money-spinner' aria-hidden='true' />{query.search ? 'Searching saved emails...' : 'Refreshing saved emails...'}</p>}
+            {lookingUp ? <div className='source-lookup' role='status'><span className='money-spinner large' aria-hidden='true' /><strong>Finding the source email...</strong><small>Opening it in your inbox.</small></div> : <>
             <Pagination page={page} query={query} setQuery={setQuery} loading={loading} status={snapshot.status} />
             {!page.emails.length && <p className='empty-state'>{page.total === 0 ? query.emailId ? 'The source email is not available for this connected account.' : query.search || query.category ? 'No emails match these filters. Clear them or try a different search.' : 'No saved emails yet. Sync new messages or wait for live monitoring.' : 'This page is now empty. Go to the previous page.'}</p>}
             <EmailBoard page={page} pending={pending} disabled={disabled || readOnly} readDisabled={disabled} mutate={mutate} api={api} generation={snapshot.session.generation} />
+            </>}
           </div>}
         </TabPanel>
         <TabPanel id='actions' active={activeTab === 'actions'}>
@@ -175,7 +181,7 @@ function App() {
           {usageOpened && <SecurityReport />}
         </TabPanel>
         {tabs.some(tab => tab.key === 'money') && <TabPanel id='money' active={activeTab === 'money'}>
-          {moneyOpened && <MoneyPanel snapshot={snapshot} query={query} setQuery={setQuery} disabled={disabled || readOnly} mutate={mutate} api={api} openSource={openSource} />}
+          {moneyOpened && <MoneyPanel snapshot={snapshot} loading={loading} query={query} setQuery={setQuery} disabled={disabled || readOnly} mutate={mutate} api={api} openSource={openSource} />}
         </TabPanel>}
         {tabs.some(tab => tab.key === 'ask') && <TabPanel id='ask' active={activeTab === 'ask'}>
           {askOpened && <AskPanel snapshot={snapshot} disabled={disabled} api={api} openSource={openSource} />}

@@ -295,7 +295,11 @@ def ledger_summary(conn, account_id, month, today=None):
             'calculation': month_calculation(rows, currency),
             'by_category': by_category(rows, currency),
             'categories': [{'key': key, 'label': label, 'group': group} for key, label, group in CATEGORIES],
-            'needs_check': sum(1 for entry in book.entries if entry['status'] == 'needs_check'),
+            # One count everywhere: payments waiting for you (all months) plus
+            # investment confirmations that could not be counted, exactly the
+            # length of the review queue.
+            'needs_check': review_queue(conn, account_id, today)['total'],
+            'needs_check_payments': sum(1 for entry in book.entries if entry['status'] == 'needs_check'),
             'scan': {'done': scans.get('done', 0), 'not_transaction': scans.get('not_transaction', 0),
                      'retry': scans.get('retry', 0), 'waiting': waiting}}
 

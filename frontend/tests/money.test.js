@@ -45,7 +45,7 @@ test('ledger responses are validated before the Money tab renders them', () => {
     totals: { INR: { spent_minor: 34000, refunds_minor: 0, bills_minor: 0, count: 1, net_minor: 34000 } },
     trend: [{ month: '2026-09', spent_minor: 34000, refunds_minor: 0 }],
     merchants: [{ merchant: 'Swiggy', currency: 'INR', count: 1, spent_minor: 34000 }],
-    scan: { done: 1, not_transaction: 4, retry: 0, waiting: 0 }, calculation, needs_check: 0, categories, by_category: byCategory,
+    scan: { done: 1, not_transaction: 4, retry: 0, waiting: 0 }, calculation, needs_check: 0, needs_check_payments: 0, categories, by_category: byCategory,
     invested: { amount_minor: 450000, count: 3, unstated: 0, incomplete: false, problems: 0, needs_check: 0 },
   };
   assert.doesNotThrow(() => validateResponse('/ledger/summary?month=2026-09', 'GET', summary));

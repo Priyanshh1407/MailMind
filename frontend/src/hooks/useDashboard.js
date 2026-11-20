@@ -40,6 +40,10 @@ export function useDashboard(api, query) {
     query.offset, query.search, query.category, query.emailId,
     query.actionOffset, query.actionStatus, query.actionType, query.actionDueFrom,
     query.actionDueTo, query.tokenWindow, query.ledgerMonth, query.ledgerOffset,
+    // Money filters reload at once; before, they waited for the next poll (up
+    // to 5 s) and the page looked frozen. The section (ledgerView) needs no
+    // reload: every section's data is already loaded.
+    query.ledgerStatus, query.ledgerCategory, query.ledgerKind, query.ledgerSearch, query.ledgerAllMonths,
   ]);
   useEffect(() => {
     if (!notice) return undefined;

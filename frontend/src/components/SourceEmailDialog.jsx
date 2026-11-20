@@ -61,7 +61,7 @@ export function SourceEmailDialog({ api, emailId, evidence, generation, onClose,
         </div>
         <button type='button' className='source-dialog-close' aria-label='Close source email' onClick={onClose}><X size={16} /></button>
       </header>
-      {state.status === 'loading' && <p className='source-dialog-status' role='status'>Loading the email…</p>}
+      {state.status === 'loading' && <p className='source-dialog-status' role='status'><span className='money-spinner' aria-hidden='true' />Loading the email…</p>}
       {state.status === 'error' && <p className='source-dialog-status card-error' role='alert'>{state.error}</p>}
       {email && <>
         <dl className='source-dialog-meta'>

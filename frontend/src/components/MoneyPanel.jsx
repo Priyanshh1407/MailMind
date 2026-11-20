@@ -203,7 +203,7 @@ function Subscriptions({ data, currency, disabled, mutate, onSource }) {
 
 const VIEWS = [['overview', 'Overview'], ['transactions', 'Transactions'], ['subscriptions', 'Subscriptions'], ['investments', 'Investments'], ['review', 'Needs your check']];
 
-export function MoneyPanel({ snapshot, query, setQuery, disabled, mutate, api, openSource }) {
+export function MoneyPanel({ snapshot, loading = false, query, setQuery, disabled, mutate, api, openSource }) {
   const ledger = snapshot.ledger;
   const [source, setSource] = useState(null);
   const [exporting, setExporting] = useState(false);
@@ -223,14 +223,23 @@ export function MoneyPanel({ snapshot, query, setQuery, disabled, mutate, api, o
   const month = summary.month;
   const status = query.ledgerStatus || 'all';
   const view = query.ledgerView || 'overview';
-  const reviewCount = ledger.review?.total ?? summary.needs_check;
-  const setView = value => setQuery(previous => ({ ...previous, ledgerView: value, ledgerOffset: 0 }));
+  // One number from the server, the same as the queue's length.
+  const reviewCount = summary.needs_check;
+  const top = () => {
+    const panel = document.getElementById('panel-money');
+    if (panel && panel.getBoundingClientRect().top < 0) {
+      const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      panel.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+    }
+  };
+  const setView = value => { setQuery(previous => ({ ...previous, ledgerView: value, ledgerOffset: 0 })); top(); };
   const goMonth = delta => setQuery(previous => ({ ...previous, ledgerMonth: shiftMonth(month, delta), ledgerOffset: 0 }));
   const showRows = value => {
     if (value === 'needs_check') { setView('review'); return; }
     setQuery(previous => ({ ...previous, ledgerView: 'transactions', ledgerStatus: value, ledgerCategory: '', ledgerOffset: 0 }));
+    top();
   };
-  const showCategory = category => setQuery(previous => ({ ...previous, ledgerView: 'transactions', ledgerCategory: category, ledgerStatus: 'counted', ledgerOffset: 0 }));
+  const showCategory = category => { setQuery(previous => ({ ...previous, ledgerView: 'transactions', ledgerCategory: category, ledgerStatus: 'counted', ledgerOffset: 0 })); top(); };
   const exportCsv = async () => {
     setExporting(true); setExportError('');
     const params = new URLSearchParams();
@@ -265,10 +274,12 @@ export function MoneyPanel({ snapshot, query, setQuery, disabled, mutate, api, o
   </section>;
   return <Surface className='money-panel'>
     <SectionTitle icon={<IndianRupee size={18} />} eyebrow='From your receipts' title='Money' aside={<span className='assurance-badge'><ShieldCheck size={12} aria-hidden='true' />Amounts never leave this computer</span>} />
+    <div className={'money-updating' + (loading ? ' visible' : '')} role='status' aria-live='polite'>{loading ? <><span className='money-spinner' aria-hidden='true' />Updating...</> : ''}</div>
     <nav className='money-views' aria-label='Money sections'>
       {VIEWS.map(([value, label]) => <button key={value} type='button' className={'filter-chip' + (view === value ? ' active' : '')} aria-pressed={view === value} onClick={() => setView(value)}>
         {label}{value === 'review' && reviewCount ? <span className='money-count'>{reviewCount}</span> : null}</button>)}
     </nav>
+    <div className={'money-body' + (loading ? ' busy' : '')} aria-busy={loading}>
     {view !== 'review' && <div className='window-selector money-month' role='group' aria-label='Month'>
       <button className='filter-chip' aria-label='Previous month' onClick={() => goMonth(-1)}><ChevronLeft size={14} /></button>
       <strong>{monthLabel(month)}</strong>
@@ -287,7 +298,7 @@ export function MoneyPanel({ snapshot, query, setQuery, disabled, mutate, api, o
           note={reviewCount ? 'Not in any total yet' : 'Nothing to check'} onClick={reviewCount ? () => setView('review') : undefined} />
       </div>
       {others.length > 0 && <p className='usage-note'>Also this month: {others.map(([key, value]) => formatMoney(value.spent_minor, key) + ' spent').join(', ')} (other currencies are never added together).</p>}
-      <Calculation calculation={summary.calculation} totals={totals} bills={totals.bills_minor} needsCheck={summary.needs_check} showRows={showRows} />
+      <Calculation calculation={summary.calculation} totals={totals} bills={totals.bills_minor} needsCheck={summary.needs_check_payments} showRows={showRows} />
       <CategoryBreakdown summary={summary} onCategory={showCategory} />
       <Suspense fallback={<p className='usage-note' role='status'>Loading chart...</p>}><MoneyChart trend={summary.trend} currency={currency} /></Suspense>
       <div className='breakdown-grid'>
@@ -313,6 +324,7 @@ export function MoneyPanel({ snapshot, query, setQuery, disabled, mutate, api, o
     </>}
     {view === 'review' && <ReviewQueue review={ledger.review} onSource={setSource}
       renderEntry={entry => <EntryRow key={[entry.entry_id, entry.revision, entry.status, entry.decision, entry.category].join(':')} entry={entry} categories={categories} disabled={disabled} mutate={mutate} onSource={setSource} />} />}
+    </div>
     <p className='usage-note'>Scanned {summary.scan.done + summary.scan.not_transaction} saved emails{summary.scan.waiting ? `, ${summary.scan.waiting} waiting` : ''}. Each amount is found on this computer and hidden from AI providers as a numbered placeholder; the provider only says which placeholder is the total.</p>
     {source && <SourceEmailDialog api={api} emailId={source.email_id} evidence={source.evidence} generation={snapshot.session.generation}
       onClose={() => setSource(null)} onOpenInInbox={() => { setSource(null); openSource(source.email_id); }} />}

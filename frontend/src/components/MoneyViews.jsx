@@ -147,7 +147,7 @@ const REVIEW_KINDS = { unstated: 'Amount not stated', unverified: 'Amount not cr
 
 // Everything waiting for you, across all months.
 export function ReviewQueue({ review, renderEntry, onSource }) {
-  if (!review) return <p className='breakdown-empty'>Loading...</p>;
+  if (!review) return <p className='breakdown-empty' role='status'><span className='money-spinner' aria-hidden='true' />Loading what needs your check...</p>;
   if (!review.total) return <p className='breakdown-empty'>Nothing needs your check. Every payment and investment found is either counted or left out with its reason.</p>;
   return <div className='money-review'>
     <p className='money-rules'>Nothing here is in any total until you decide. Payments: <strong>Count it</strong> or <strong>Don&apos;t count</strong>. Investment confirmations: open the email; they are never guessed.</p>

@@ -1430,3 +1430,85 @@ button.money-metric:focus-visible {
   color: var(--muted);
   text-decoration: line-through;
 }
+
+/* Money: visible while new data loads; the old view stays readable but dimmed. */
+.money-updating {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 0;
+  height: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12.5px;
+  transition: height .15s ease;
+}
+
+.money-updating.visible {
+  height: 22px;
+}
+
+.money-body {
+  display: grid;
+  gap: 16px;
+  transition: opacity .15s ease;
+}
+
+.money-body.busy {
+  opacity: .55;
+  pointer-events: none;
+}
+
+.money-spinner {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  border: 2px solid var(--line-strong);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  vertical-align: -2px;
+  animation: money-spin .8s linear infinite;
+}
+
+@keyframes money-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .money-spinner { animation: none; }
+  .money-body, .money-updating { transition: none; }
+}
+
+/* Inbox: a clear state while the source email is found or results refresh. */
+.source-lookup {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 48px 16px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.source-lookup strong {
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.money-spinner.large {
+  width: 22px;
+  height: 22px;
+  margin: 0 0 4px;
+  border-width: 3px;
+}
+
+.email-results.refreshing .board {
+  opacity: .55;
+  transition: opacity .15s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .email-results.refreshing .board { transition: none; }
+}
