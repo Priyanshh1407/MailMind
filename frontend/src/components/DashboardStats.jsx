@@ -39,6 +39,6 @@ export function DashboardStats({ snapshot }) {
     <Stat icon={TriangleAlert} label="Overdue" value={actionValue(summary?.overdue)} detail="Past their deadline" />
     <Stat icon={Coins} label="Tokens today" value={usage?.todayState === 'ready' ? <AnimatedCount value={usage.today.totals.total_tokens} /> : '-'} detail="Gemini and Groq, since midnight" />
     {risk?.enabled && <Stat icon={ShieldAlert} label="Risky emails" value={<AnimatedCount value={risk.high_unreviewed} />} detail={risk.medium + ' to check carefully' + (risk.unscored ? ' · ' + risk.unscored + ' not yet checked' : '')} />}
-    {snapshot?.status?.ledger?.enabled && <Stat icon={IndianRupee} label="Spent this month" value={spent == null ? '-' : formatMoney(spent, ledger.summary.currency)} detail="From your receipts; amounts stay local" />}
+    {snapshot?.status?.ledger?.enabled && <Stat icon={IndianRupee} label="Spent this month" value={spent == null ? '-' : formatMoney(spent, ledger.summary.currency)} detail="Counted payments only; the Money tab shows the working" />}
   </section>;
 }

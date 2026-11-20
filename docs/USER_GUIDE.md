@@ -42,7 +42,7 @@ MailMind does not read or process account mail before the Google connection succ
 
 ### Navigation and overview
 
-**Inbox**, **Action Center** and **Usage** sit in the top navbar, so you can switch sections from anywhere. **Money**, **Ask** and **Follow-ups** appear there too when those features are switched on. On narrow screens they move to their own row under the logo. Opening **Action Center** or **Usage** scrolls the page so that section starts just below the navbar; opening **Inbox** returns to the top, where the overview is.
+**Inbox**, **Action Center** and **Usage** sit in the top navbar (with **Money** right after **Inbox** when it is on), so you can switch sections from anywhere. **Money**, **Ask** and **Follow-ups** appear there too when those features are switched on. On narrow screens they move to their own row under the logo. Opening **Action Center** or **Usage** scrolls the page so that section starts just below the navbar; opening **Inbox** returns to the top, where the overview is.
 
 Below the navbar, one overview of eight cards in the same design covers the whole account:
 
@@ -113,6 +113,29 @@ With the Money tab switched on (`MAILMIND_LEDGER_ENABLED=true`), MailMind reads 
 - your top merchants this month;
 - recurring charges with their next renewal, and a note when you pay for overlapping services;
 - every transaction with the sentence it came from. **Open source** shows the email; **Correct** fixes an amount, merchant or kind, and your correction is kept even if the email is scanned again.
+
+**How these numbers were calculated** sits under the totals. It shows spent as the sum of the counted payments, refunds, the net, and every payment that was *not* added, grouped by reason with the amount (a duplicate copy, a refunded card check, a price notice, a declined payment, a bill not yet paid, an investment, a transfer between your own accounts). **Show** lists those payments.
+
+Each transaction says whether it is **Counted**, **Not counted** (and why) or **Needs your check**. Payments that need your check (mail you sent yourself, a quote that does not show the amount, a possible second copy) stay out of every total until you decide:
+
+- **Count it** adds it; **Don't count** leaves it out; **Undo my choice** goes back to MailMind's decision. Totals recalculate immediately.
+- A bill counts once you pay it: correct its kind to Purchase when the payment is made, or wait for the payment receipt.
+
+Subscriptions show their monthly total as a sum of the active ones. Each says how it was found and why it has its status:
+
+- **Active**: charged recently; the next renewal date is shown.
+- **Probably ended**: no charge since the renewal was due. **Still paying** marks it active again.
+- **Cancelled**: you said so (**I cancelled it**), or a cancellation email arrived after the last charge (**Cancellation email** opens it).
+- **Not a subscription**: you said so.
+
+Cancelled and ended subscriptions stop counting from the month they ended; their past charges stay in the months they were paid.
+
+**Invested** shows your SIPs and fund purchases for the month, separately from spending. It is read from the confirmations your distributor and the fund houses (through CAMS or KFintech) send, and each installment is counted once even when three emails mention it:
+
+- the sum is shown by fund ("Fund A ₹1,000 + Fund B ₹500 = ₹1,500"); **All installments with their proof** lists each one with its folio, trade date, transaction number and buttons to open every email that confirms it;
+- **Incomplete** means fewer installments were found than in your latest confirmed month, and names the funds with no confirmation saved. Nothing is estimated;
+- a confirmation that does not state the amount is listed but not added;
+- the debit notice your distributor sends before the debit is shown as a schedule, never counted.
 
 Amounts never leave your computer: each one is hidden from AI providers as a numbered placeholder, and the provider only says which placeholder is the total. Without a provider (or in local-only mode) local rules decide. Spam is never scanned.
 

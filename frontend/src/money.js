@@ -33,7 +33,23 @@ export function monthLabel(month, style = 'long') {
   return new Date(Date.UTC(year, number - 1, 15)).toLocaleDateString(undefined, { month: style, year: 'numeric', timeZone: 'UTC' });
 }
 
-export const KIND_LABELS = { purchase: 'Purchase', subscription: 'Subscription', refund: 'Refund', bill: 'Bill due', debit: 'Debit' };
+export const KIND_LABELS = { purchase: 'Purchase', subscription: 'Subscription', refund: 'Refund', bill: 'Bill due', debit: 'Debit', investment: 'Investment', transfer: 'Transfer (own accounts)' };
+export const STATUS_LABELS = { counted: 'Counted', not_counted: 'Not counted', needs_check: 'Needs your check' };
+export const SUBSCRIPTION_STATUS = { active: 'Active', ended: 'Probably ended', cancelled: 'Cancelled', removed: 'Not a subscription' };
+// Reasons a "Count it" decision may overrule (the others follow the kind:
+// correct the kind instead). Mirrors OVERRULABLE in src/money_book.py.
+export const OVERRULABLE = ['duplicate', 'card_check', 'price_notice', 'from_you', 'unquoted', 'possible_duplicate'];
+
+// "₹1,499 a year ÷ 12 = ₹124.92 a month": the exact working behind a
+// subscription's monthly share (rounded to the paisa by the backend).
+export function monthlyWorking(item) {
+  const price = formatMoney(item.amount_minor, item.currency);
+  const monthly = formatMoney(item.monthly_minor, item.currency);
+  if (item.period === 'monthly') return price + ' a month';
+  if (item.period === 'yearly') return price + ' a year ÷ 12 = ' + monthly + ' a month';
+  if (item.period === 'quarterly') return price + ' a quarter ÷ 3 = ' + monthly + ' a month';
+  return price + ' a week × 52 ÷ 12 = ' + monthly + ' a month';
+}
 export const PERIOD_LABELS = { weekly: 'week', monthly: 'month', quarterly: 'quarter', yearly: 'year' };
 export const SOURCE_LABELS = { local: 'Local rules', gemini: 'Gemini (amount filled in locally)', groq: 'Groq (amount filled in locally)' };
 

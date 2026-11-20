@@ -96,7 +96,7 @@ def gather(conn, account_id, *, now=None, ledger=False, risk=False, follow_ups=F
         from .ledger_store import subscriptions
         today = now.astimezone(ZoneInfo(DEFAULT_TIMEZONE)).date()
         for item in subscriptions(conn, account_id, today)['subscriptions']:
-            if 0 <= (datetime.fromisoformat(item['renews_on']).date() - today).days <= 7:
+            if item['status'] == 'active' and 0 <= (datetime.fromisoformat(item['renews_on']).date() - today).days <= 7:
                 items.append(Candidate(f'renewal:{item["email_id"]}', 'renewal', f'{item["merchant"]} renews',
                                        f'{item["period"]} subscription', email_id=item['email_id'], when=item['renews_on']))
     if follow_ups:

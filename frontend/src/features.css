@@ -154,7 +154,7 @@
 
 .money-metrics {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -169,8 +169,308 @@
   background: var(--lane);
 }
 
+button.money-metric {
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.money-metric:hover,
+button.money-metric:focus-visible {
+  border-color: var(--line-strong);
+}
+
+.money-metric.attention {
+  border-color: color-mix(in srgb, var(--important) 45%, var(--line));
+  background: var(--important-soft);
+}
+
+.money-metric.attention svg {
+  color: var(--important);
+}
+
 .money-metric svg {
   color: var(--success);
+}
+
+/* "How these numbers were calculated" */
+.money-calculation {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-subtle);
+}
+
+.money-calculation summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.money-calculation h4 {
+  margin: 14px 0 8px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+}
+
+.money-working,
+.money-left-out {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.money-working li {
+  display: grid;
+  grid-template-columns: minmax(5rem, auto) auto 1fr;
+  align-items: baseline;
+  gap: 4px 14px;
+}
+
+.money-working li span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.money-working li strong {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.money-working li small,
+.money-left-out small,
+.money-rules {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.money-working-total {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.money-left-out li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.money-left-out li.needs-check {
+  border-color: color-mix(in srgb, var(--important) 45%, var(--line));
+}
+
+.money-left-out li div {
+  display: grid;
+  min-width: 0;
+}
+
+.money-left-out li > span {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.money-rules {
+  margin: 12px 0 0;
+}
+
+/* Invested */
+.money-investments {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.money-investments h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.money-investments h3 strong {
+  margin-left: auto;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.money-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--important) 45%, var(--line));
+  border-radius: 8px;
+  background: var(--important-soft);
+  font-size: 12.5px;
+}
+
+.money-warning svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--important);
+}
+
+.money-installments summary {
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 12.5px;
+}
+
+.money-installments ul {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.money-installments li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.money-installments li > div:first-child {
+  display: grid;
+  min-width: 0;
+}
+
+.money-installments li small {
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.money-installments li .actions {
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+}
+
+/* Status of each payment and subscription */
+.money-status {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.money-status strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.money-status-chip {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--review-soft);
+  color: var(--review);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.money-status.counted .money-status-chip,
+.money-status-chip.active {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.money-status.needs_check .money-status-chip {
+  background: var(--important-soft);
+  color: var(--important);
+}
+
+.money-status-chip.cancelled,
+.money-status-chip.removed {
+  background: var(--spam-soft);
+  color: var(--spam);
+}
+
+.money-entry.status-not_counted .money-amount {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.money-entry.status-needs_check {
+  border-color: color-mix(in srgb, var(--important) 45%, var(--line));
+}
+
+.money-filters {
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.money-equation {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 10px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.money-equation small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.money-subscription {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.money-subscription:not(.active) {
+  background: var(--surface-subtle);
+}
+
+.money-subscription-main {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.money-subscription-main div {
+  display: grid;
+  min-width: 0;
+}
+
+.money-ended {
+  margin-top: 10px;
+}
+
+.money-ended summary {
+  margin-bottom: 8px;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 12.5px;
 }
 
 .money-metric span {
@@ -212,21 +512,6 @@
 .money-merchants small {
   color: var(--muted);
   font-size: 11.5px;
-}
-
-.money-subscriptions li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-}
-
-.money-subscriptions li div {
-  display: grid;
-  min-width: 0;
 }
 
 .money-subscriptions small,
@@ -357,6 +642,12 @@
   border-color: var(--spam);
 }
 
+@media (max-width: 1100px) {
+  .money-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 900px) {
   .money-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -366,6 +657,16 @@
 @media (max-width: 520px) {
   .money-metrics {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .money-working li,
+  .money-left-out li {
+    grid-template-columns: 1fr auto;
+  }
+
+  .money-working li small,
+  .money-left-out li .link-button {
+    grid-column: 1 / -1;
   }
 
   .money-source {

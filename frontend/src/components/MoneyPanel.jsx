@@ -1,15 +1,49 @@
 import { lazy, Suspense, useState } from 'react';
-import { CalendarClock, ChevronLeft, ChevronRight, IndianRupee, Pencil, Receipt, Repeat, ShieldCheck, Undo2 } from 'lucide-react';
+import { CalendarClock, Check, ChevronLeft, ChevronRight, CircleHelp, IndianRupee, ListChecks, Pencil, PiggyBank, Receipt, Repeat, RotateCcw, ShieldCheck, TriangleAlert, Undo2, X } from 'lucide-react';
 import { Surface, SectionTitle } from './ui/Surface';
 import { SourceEmailDialog } from './SourceEmailDialog';
-import { daysUntil, formatMoney, KIND_LABELS, monthLabel, parseMoney, PERIOD_LABELS, shiftMonth, SOURCE_LABELS } from '../money';
+import { daysUntil, formatMoney, KIND_LABELS, monthLabel, monthlyWorking, OVERRULABLE, parseMoney, shiftMonth, SOURCE_LABELS, STATUS_LABELS, SUBSCRIPTION_STATUS } from '../money';
 import { formatEmailTime } from '../dashboard';
 
 // Recharts is shared with the Usage tab and loads on demand.
 const MoneyChart = lazy(() => import('./MoneyChart').then(module => ({ default: module.MoneyChart })));
 
-function Metric({ icon: Icon, label, value, note }) {
-  return <div className='money-metric'><Icon size={16} aria-hidden='true' /><span>{label}</span><strong>{value}</strong>{note && <small>{note}</small>}</div>;
+const FILTERS = [['all', 'All'], ['counted', 'Counted'], ['not_counted', 'Not counted'], ['needs_check', 'Needs your check']];
+const shortDate = day => new Date(day + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+
+function Metric({ icon: Icon, label, value, note, tone, onClick }) {
+  const body = <><Icon size={16} aria-hidden='true' /><span>{label}</span><strong>{value}</strong>{note && <small>{note}</small>}</>;
+  return onClick ? <button type='button' className={'money-metric ' + (tone || '')} onClick={onClick}>{body}</button>
+    : <div className={'money-metric ' + (tone || '')}>{body}</div>;
+}
+
+// The working behind the month's numbers: what was added, what was left out
+// and why. Every amount here is the sum of rows in the list below.
+function Calculation({ calculation, totals, bills, needsCheck, showRows }) {
+  const { currency, spent, refunds, not_counted: leftOut } = calculation;
+  const money = minor => formatMoney(minor, currency);
+  return <details className='money-calculation' open>
+    <summary><ListChecks size={15} aria-hidden='true' />How these numbers were calculated</summary>
+    <ol className='money-working'>
+      <li><span>Spent</span><strong>{money(spent.amount_minor)}</strong>
+        <small>The sum of {spent.count} counted payment{spent.count === 1 ? '' : 's'} (purchases, subscription charges and debits). <button type='button' className='link-button' onClick={() => showRows('counted')}>Show them</button></small></li>
+      <li><span>Refunds</span><strong>− {money(refunds.amount_minor)}</strong>
+        <small>The sum of {refunds.count} counted refund{refunds.count === 1 ? '' : 's'}.</small></li>
+      <li className='money-working-total'><span>Net</span><strong>{money(totals.net_minor)}</strong>
+        <small>{money(spent.amount_minor)} − {money(refunds.amount_minor)}</small></li>
+    </ol>
+    {leftOut.length > 0 ? <>
+      <h4>Not added to these totals</h4>
+      <ul className='money-left-out'>{leftOut.map(item => <li key={item.reason} className={item.needs_check ? 'needs-check' : ''}>
+        <div><strong>{item.label}</strong><small>{item.explanation}</small></div>
+        <span>{item.count} · {money(item.amount_minor)}</span>
+        <button type='button' className='link-button' onClick={() => showRows(item.needs_check ? 'needs_check' : 'not_counted')}>Show</button>
+      </li>)}</ul>
+    </> : <p className='breakdown-empty'>Every payment found this month is counted.</p>}
+    <p className='money-rules'>Amounts are read from each email on this computer and must appear in the quoted text shown with the payment.
+      {bills ? ' Bills due are listed but not added to spent until a payment is recorded.' : ''}
+      {needsCheck ? ` ${needsCheck} payment${needsCheck === 1 ? '' : 's'} across all months wait for your check and stay out of every total until you decide.` : ''}</p>
+  </details>;
 }
 
 function EntryRow({ entry, disabled, mutate, onSource }) {
@@ -18,6 +52,8 @@ function EntryRow({ entry, disabled, mutate, onSource }) {
   const [merchant, setMerchant] = useState(entry.merchant);
   const [kind, setKind] = useState(entry.kind);
   const minor = parseMoney(amount);
+  const decide = decision => mutate('ledger-decision-' + entry.email_id, '/ledger/decisions',
+    { method: 'PUT', body: { target: 'entry', key: entry.email_id, decision } });
   const save = async event => {
     event.preventDefault();
     if (minor == null || !merchant.trim()) return;
@@ -28,16 +64,26 @@ function EntryRow({ entry, disabled, mutate, onSource }) {
     if (Object.keys(changes).length === 1) { setEditing(false); return; }
     if (await mutate('ledger-' + entry.entry_id, '/ledger/entries/' + entry.entry_id, { method: 'PATCH', body: changes })) setEditing(false);
   };
-  return <li className={'money-entry ' + entry.kind}>
+  const canCount = !entry.decision && entry.status !== 'counted' && OVERRULABLE.includes(entry.reason);
+  const canExclude = !entry.decision && entry.status !== 'not_counted';
+  const sign = entry.status === 'counted' && entry.reason === 'refund' ? '+' : '';
+  return <li className={'money-entry ' + entry.kind + ' status-' + entry.status}>
     <div className='money-entry-main'>
       <div>
-        <strong>{entry.merchant}</strong>
-        <span className='money-entry-meta'>{KIND_LABELS[entry.kind]} · {formatEmailTime(entry.occurred_at)}{entry.user_corrected ? ' · corrected by you' : ''}</span>
+        <strong>{entry.merchant_display}</strong>
+        <span className='money-entry-meta'>{KIND_LABELS[entry.kind]} · {formatEmailTime(entry.occurred_at)} · #{entry.entry_id}{entry.user_corrected ? ' · corrected by you' : ''}</span>
       </div>
-      <span className='money-amount'>{entry.kind === 'refund' ? '+' : ''}{formatMoney(entry.amount_minor, entry.currency)}</span>
+      <span className='money-amount'>{sign}{formatMoney(entry.amount_minor, entry.currency)}</span>
     </div>
-    {entry.evidence && <q className='signal-evidence'>{entry.evidence}</q>}
+    <p className={'money-status ' + entry.status}>
+      <span className='money-status-chip'>{STATUS_LABELS[entry.status]}</span>
+      <span><strong>{entry.reason_label}.</strong> {entry.reason_text}{entry.related_to ? ` (see #${entry.related_to})` : ''}{entry.decision ? ' Your choice.' : ''}</span>
+    </p>
+    {entry.evidence ? <q className='signal-evidence'>{entry.evidence}</q> : <p className='money-entry-meta'>No quote was found for this amount.</p>}
     <div className='actions money-entry-actions'>
+      {canCount && <button className='button ghost compact' disabled={disabled} onClick={() => decide('count')}><Check size={13} />Count it</button>}
+      {canExclude && <button className='button ghost compact' disabled={disabled} onClick={() => decide('exclude')}><X size={13} />Don&apos;t count</button>}
+      {entry.decision && <button className='button ghost compact' disabled={disabled} onClick={() => decide(null)}><RotateCcw size={13} />Undo my choice</button>}
       <button className='button ghost compact' onClick={() => onSource(entry)}><Receipt size={13} />Open source</button>
       <button className='button ghost compact' disabled={disabled} aria-expanded={editing} onClick={() => setEditing(value => !value)}><Pencil size={13} />{editing ? 'Cancel' : 'Correct'}</button>
       <span className='money-source' title='How this amount was found'>{SOURCE_LABELS[entry.source]}</span>
@@ -53,6 +99,94 @@ function EntryRow({ entry, disabled, mutate, onSource }) {
   </li>;
 }
 
+function SubscriptionRow({ item, disabled, mutate, onSource }) {
+  const decide = decision => mutate('ledger-subscription-' + item.key, '/ledger/decisions',
+    { method: 'PUT', body: { target: 'subscription', key: item.key, decision } });
+  const days = daysUntil(item.renews_on);
+  return <li className={'money-subscription ' + item.status}>
+    <div className='money-subscription-main'>
+      <div>
+        <strong>{item.merchant}</strong>
+        <small>{monthlyWorking(item)} · {item.basis} · {item.charges} charge{item.charges === 1 ? '' : 's'} seen</small>
+      </div>
+      <span className={'money-status-chip ' + item.status}>{SUBSCRIPTION_STATUS[item.status]}</span>
+    </div>
+    <p className='money-entry-meta'>{item.status_reason}{item.status === 'active' ? ` Renews ${shortDate(item.renews_on)}${days >= 0 ? ` (in ${days} day${days === 1 ? '' : 's'})` : ''}.` : ''}</p>
+    {item.cancel_evidence && <q className='signal-evidence'>{item.cancel_evidence}</q>}
+    <div className='actions money-entry-actions'>
+      {item.status === 'active' && !item.decision && <>
+        <button className='button ghost compact' disabled={disabled} onClick={() => decide('cancelled')}><X size={13} />I cancelled it</button>
+        <button className='button ghost compact' disabled={disabled} onClick={() => decide('not_subscription')}><CircleHelp size={13} />Not a subscription</button>
+      </>}
+      {['ended', 'cancelled'].includes(item.status) && !item.decision && <button className='button ghost compact' disabled={disabled} onClick={() => decide('active')}><Check size={13} />Still paying</button>}
+      {item.decision && <button className='button ghost compact' disabled={disabled} onClick={() => decide(null)}><RotateCcw size={13} />Undo my choice</button>}
+      <button className='button ghost compact' onClick={() => onSource({ email_id: item.email_id, evidence: item.evidence })}><Receipt size={13} />Last charge</button>
+      {item.cancel_email_id && <button className='button ghost compact' onClick={() => onSource({ email_id: item.cancel_email_id, evidence: item.cancel_evidence })}><Receipt size={13} />Cancellation email</button>}
+    </div>
+  </li>;
+}
+
+const SOURCE_NAMES = { distributor: 'Distributor confirmation', registrar: 'Fund house confirmation' };
+
+// SIPs and fund purchases, counted once per installment from the
+// confirmations (the distributor's table and the fund houses' own emails).
+function Investments({ data, onSource }) {
+  if (!data) return null;
+  const money = minor => formatMoney(minor, 'INR');
+  const month = monthLabel(data.month);
+  const proofCount = data.installments.reduce((sum, item) => sum + item.proofs.length, 0);
+  return <section className='money-investments' aria-label='Invested'>
+    <h3><PiggyBank size={16} aria-hidden='true' />Invested in {month} <strong>{money(data.invested_minor)}</strong></h3>
+    {data.count > 0 || data.unstated > 0 ? <>
+      <p className='money-equation'>
+        {data.funds.map(item => item.fund + ' ' + money(item.amount_minor)).join(' + ')}{data.funds.length ? ' = ' : ''}<strong>{money(data.invested_minor)}</strong>
+        <small>{data.count} installment{data.count === 1 ? '' : 's'} in {data.funds.length} fund{data.funds.length === 1 ? '' : 's'}, proved by {proofCount} confirmation email{proofCount === 1 ? '' : 's'}. Each installment is counted once, by its transaction number, however many emails confirm it; a table is used only when its rows add up to the total printed in it. Investments are never added to spent.</small>
+      </p>
+      {data.incomplete && <p className='money-warning' role='status'><TriangleAlert size={14} aria-hidden='true' />
+        Incomplete: {data.incomplete.found} of your usual {data.incomplete.usual} installments have a confirmation saved for {month}{data.incomplete.missing_funds.length ? ` (no confirmation found for ${data.incomplete.missing_funds.join(', ')})` : ''}. Missing installments are not estimated.</p>}
+      {data.unstated > 0 && <p className='money-warning'><TriangleAlert size={14} aria-hidden='true' />
+        {data.unstated_emails} confirmation email{data.unstated_emails === 1 ? '' : 's'} do not state an amount (the fund house leaves it out), so {data.unstated === 1 ? 'that installment is' : 'those installments are'} listed but not added.</p>}
+      {data.net_of_stamp_duty && <p className='money-rules'>Where only the fund house confirmed an installment, its amount is the one it states, which is after stamp duty (a few paise less than the installment).</p>}
+      <details className='money-installments'>
+        <summary>All {data.installments.length} installment{data.installments.length === 1 ? '' : 's'} with their proof</summary>
+        <ul>{data.installments.map((item, index) => <li key={index}>
+          <div><strong>{item.fund}</strong><small>{item.scheme} · folio {item.folio} · {shortDate(item.trade_date)}{item.reference ? ' · transaction ' + item.reference : ''}</small></div>
+          <span className='money-amount'>{item.amount_minor === null ? 'Amount not stated' : money(item.amount_minor)}</span>
+          <div className='actions'>{item.proofs.map(proof => <button key={proof.email_id} className='button ghost compact' onClick={() => onSource(proof)}><Receipt size={13} />{SOURCE_NAMES[proof.source]}</button>)}</div>
+        </li>)}</ul>
+      </details>
+    </> : <p className='breakdown-empty'>No investment confirmations found for {month}.</p>}
+    {data.schedule && <p className='money-rules'>Last SIP debit notice: {money(data.schedule.amount_minor)} for {data.schedule.installments} installments, debited on {shortDate(data.schedule.debit_on)}. A notice is a schedule, never counted. <button type='button' className='link-button' onClick={() => onSource({ email_id: data.schedule.email_id, evidence: data.schedule.evidence })}>Open notice</button></p>}
+    {data.problems.length > 0 && <ul className='money-left-out'>{data.problems.map(item => <li key={item.email_id} className='needs-check'>
+      <div><strong>Not used: {item.subject}</strong><small>{item.why}</small></div>
+      <button type='button' className='link-button' onClick={() => onSource({ email_id: item.email_id, evidence: '' })}>Open</button>
+    </li>)}</ul>}
+  </section>;
+}
+
+function Subscriptions({ data, currency, disabled, mutate, onSource }) {
+  const all = data?.subscriptions || [];
+  const active = all.filter(item => item.status === 'active');
+  const rest = all.filter(item => item.status !== 'active');
+  const total = (data?.totals || []).find(item => item.currency === currency);
+  const parts = active.filter(item => item.currency === currency);
+  return <section className='usage-breakdown money-subscriptions-section'>
+    <h3>Subscriptions</h3>
+    <p className='money-equation' aria-label='Monthly subscription total'>
+      {parts.length ? <>{parts.map(item => formatMoney(item.monthly_minor, currency)).join(' + ')} = <strong>{formatMoney(total?.monthly_minor ?? 0, currency)} a month</strong></>
+        : <>No active subscriptions: <strong>{formatMoney(0, currency)} a month</strong></>}
+      <small>Only active subscriptions are added. A cancelled or ended one stops counting from the day it ended; its past charges stay in the months they were paid.</small>
+    </p>
+    {(data?.insights || []).map(item => <p key={item.category} className='money-insight'><Repeat size={13} aria-hidden='true' />You pay for {item.merchants.length} {item.category} services ({item.merchants.join(', ')}): {formatMoney(item.monthly_minor, item.currency)} a month.</p>)}
+    {active.length ? <ul className='money-subscriptions'>{active.map(item => <SubscriptionRow key={item.key + (item.decision || '')} item={item} disabled={disabled} mutate={mutate} onSource={onSource} />)}</ul>
+      : <p className='breakdown-empty'>No active recurring charges found.</p>}
+    {rest.length > 0 && <details className='money-ended'>
+      <summary>Ended, cancelled or removed ({rest.length}): not in the total</summary>
+      <ul className='money-subscriptions'>{rest.map(item => <SubscriptionRow key={item.key + (item.decision || '')} item={item} disabled={disabled} mutate={mutate} onSource={onSource} />)}</ul>
+    </details>}
+  </section>;
+}
+
 export function MoneyPanel({ snapshot, query, setQuery, disabled, mutate, api, openSource }) {
   const ledger = snapshot.ledger;
   const [source, setSource] = useState(null);
@@ -62,13 +196,18 @@ export function MoneyPanel({ snapshot, query, setQuery, disabled, mutate, api, o
   const summary = ledger.summary;
   const currency = summary.currency;
   const totals = summary.totals[currency] || { spent_minor: 0, refunds_minor: 0, bills_minor: 0, net_minor: 0, count: 0 };
-  const subscriptions = ledger.subscriptions?.subscriptions || [];
-  const insights = ledger.subscriptions?.insights || [];
-  const monthly = subscriptions.filter(item => item.currency === currency).reduce((sum, item) => sum + item.monthly_minor, 0);
-  const next = subscriptions.find(item => daysUntil(item.renews_on) >= 0);
+  const subscriptionData = ledger.subscriptions;
+  const active = (subscriptionData?.subscriptions || []).filter(item => item.status === 'active' && item.currency === currency);
+  const monthly = (subscriptionData?.totals || []).find(item => item.currency === currency)?.monthly_minor ?? 0;
+  const next = active.filter(item => daysUntil(item.renews_on) >= 0).sort((a, b) => a.renews_on.localeCompare(b.renews_on))[0];
   const entries = ledger.entries?.entries || [];
   const month = summary.month;
+  const status = query.ledgerStatus || 'all';
   const goMonth = delta => setQuery(previous => ({ ...previous, ledgerMonth: shiftMonth(month, delta), ledgerOffset: 0 }));
+  const showRows = value => {
+    setQuery(previous => ({ ...previous, ledgerStatus: value, ledgerOffset: 0 }));
+    document.getElementById('money-transactions')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
   const others = Object.entries(summary.totals).filter(([key]) => key !== currency);
   return <Surface className='money-panel'>
     <SectionTitle icon={<IndianRupee size={18} />} eyebrow='From your receipts' title='Money' aside={<span className='assurance-badge'><ShieldCheck size={12} aria-hidden='true' />Amounts never leave this computer</span>} />
@@ -78,33 +217,37 @@ export function MoneyPanel({ snapshot, query, setQuery, disabled, mutate, api, o
       <button className='filter-chip' aria-label='Next month' onClick={() => goMonth(1)}><ChevronRight size={14} /></button>
     </div>
     <div className='money-metrics'>
-      <Metric icon={IndianRupee} label='Spent' value={formatMoney(totals.spent_minor, currency)} note={totals.refunds_minor ? formatMoney(totals.refunds_minor, currency) + ' refunded' : null} />
-      <Metric icon={Receipt} label='Bills due' value={formatMoney(totals.bills_minor, currency)} />
-      <Metric icon={Repeat} label='Subscriptions' value={formatMoney(monthly, currency) + ' / month'} note={subscriptions.length + ' active'} />
-      <Metric icon={CalendarClock} label='Next renewal' value={next ? next.merchant : 'None found'} note={next ? formatMoney(next.amount_minor, next.currency) + ' in ' + daysUntil(next.renews_on) + ' days' : null} />
+      <Metric icon={IndianRupee} label='Spent' value={formatMoney(totals.spent_minor, currency)} note={`${summary.calculation.spent.count} counted payment${summary.calculation.spent.count === 1 ? '' : 's'}${totals.refunds_minor ? ' · ' + formatMoney(totals.refunds_minor, currency) + ' refunded' : ''}`} />
+      <Metric icon={Receipt} label='Bills due' value={formatMoney(totals.bills_minor, currency)} note='Not added to spent' />
+      <Metric icon={Repeat} label='Subscriptions' value={formatMoney(monthly, currency) + ' / month'} note={active.length + ' active'} />
+      <Metric icon={CalendarClock} label='Next renewal' value={next ? next.merchant : 'None found'} note={next ? formatMoney(next.amount_minor, next.currency) + ' on ' + shortDate(next.renews_on) : null} />
+      <Metric icon={PiggyBank} label='Invested' value={formatMoney(summary.invested.amount_minor, 'INR')}
+        note={summary.invested.count ? `${summary.invested.count} installment${summary.invested.count === 1 ? '' : 's'}${summary.invested.incomplete ? ' · incomplete' : ''}` : 'None this month'}
+        tone={summary.invested.incomplete || summary.invested.problems ? 'attention' : ''} />
+      <Metric icon={CircleHelp} label='Needs your check' value={String(summary.needs_check)} tone={summary.needs_check ? 'attention' : ''}
+        note={summary.needs_check ? 'Not in any total yet' : 'Nothing to check'} onClick={summary.needs_check ? () => showRows('needs_check') : undefined} />
     </div>
-    {others.length > 0 && <p className='usage-note'>Also this month: {others.map(([key, value]) => formatMoney(value.spent_minor, key) + ' spent').join(', ')}.</p>}
+    {others.length > 0 && <p className='usage-note'>Also this month: {others.map(([key, value]) => formatMoney(value.spent_minor, key) + ' spent').join(', ')} (other currencies are never added together).</p>}
+    <Calculation calculation={summary.calculation} totals={totals} bills={totals.bills_minor} needsCheck={summary.needs_check} showRows={showRows} />
+    <Investments data={ledger.investments} onSource={setSource} />
     <Suspense fallback={<p className='usage-note' role='status'>Loading chart...</p>}><MoneyChart trend={summary.trend} currency={currency} /></Suspense>
     <div className='breakdown-grid'>
       <section className='usage-breakdown'>
         <h3>Top merchants this month</h3>
         {summary.merchants.length ? <ul className='money-merchants'>{summary.merchants.map(row => <li key={row.merchant + row.currency}>
-          <span>{row.merchant}</span><strong>{formatMoney(row.spent_minor, row.currency)}</strong><small>{row.count} payment{row.count === 1 ? '' : 's'}</small>
-        </li>)}</ul> : <p className='breakdown-empty'>No spending recorded this month.</p>}
+          <span>{row.merchant}</span><strong>{formatMoney(row.spent_minor, row.currency)}</strong><small>{row.count} counted payment{row.count === 1 ? '' : 's'}</small>
+        </li>)}</ul> : <p className='breakdown-empty'>No counted spending this month.</p>}
       </section>
-      <section className='usage-breakdown'>
-        <h3>Subscriptions</h3>
-        {insights.map(item => <p key={item.category} className='money-insight'><Repeat size={13} aria-hidden='true' />You pay for {item.merchants.length} {item.category} services ({item.merchants.join(', ')}): {formatMoney(item.monthly_minor, item.currency)} a month.</p>)}
-        {subscriptions.length ? <ul className='money-subscriptions'>{subscriptions.map(item => <li key={item.merchant + item.currency}>
-          <div><strong>{item.merchant}</strong><small>{formatMoney(item.amount_minor, item.currency)} / {PERIOD_LABELS[item.period]} · {item.basis}</small></div>
-          <span className={daysUntil(item.renews_on) <= 7 ? 'renews soon' : 'renews'}>Renews {new Date(item.renews_on + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span>
-        </li>)}</ul> : <p className='breakdown-empty'>No recurring charges found yet.</p>}
-      </section>
+      <Subscriptions data={subscriptionData} currency={currency} disabled={disabled} mutate={mutate} onSource={setSource} />
     </div>
-    <section className='money-entries' aria-label='Transactions'>
-      <h3>Transactions in {monthLabel(month)} <small>({ledger.entries?.total ?? 0})</small></h3>
-      {entries.length ? <ul>{entries.map(entry => <EntryRow key={entry.entry_id + ':' + entry.revision} entry={entry} disabled={disabled} mutate={mutate} onSource={setSource} />)}</ul>
-        : <p className='breakdown-empty'>No transactions found in this month&apos;s saved mail.</p>}
+    <section className='money-entries' id='money-transactions' aria-label='Transactions'>
+      <h3>Transactions in {monthLabel(month)} <small>({ledger.entries?.total ?? 0}{status === 'all' ? '' : ' ' + STATUS_LABELS[status].toLowerCase()})</small></h3>
+      <div className='window-selector money-filters' role='group' aria-label='Show transactions'>
+        {FILTERS.map(([value, label]) => <button key={value} className={'filter-chip' + (status === value ? ' active' : '')} aria-pressed={status === value}
+          onClick={() => setQuery(previous => ({ ...previous, ledgerStatus: value, ledgerOffset: 0 }))}>{label}</button>)}
+      </div>
+      {entries.length ? <ul>{entries.map(entry => <EntryRow key={[entry.entry_id, entry.revision, entry.status, entry.decision].join(':')} entry={entry} disabled={disabled} mutate={mutate} onSource={setSource} />)}</ul>
+        : <p className='breakdown-empty'>{status === 'all' ? 'No transactions found in this month’s saved mail.' : 'Nothing in this list for this month.'}</p>}
       {ledger.entries && ledger.entries.total > ledger.entries.limit && <div className='actions'>
         <button className='button ghost compact' disabled={!query.ledgerOffset} onClick={() => setQuery(previous => ({ ...previous, ledgerOffset: Math.max(0, previous.ledgerOffset - 50) }))}><Undo2 size={13} />Newer</button>
         <button className='button ghost compact' disabled={ledger.entries.offset + ledger.entries.limit >= ledger.entries.total} onClick={() => setQuery(previous => ({ ...previous, ledgerOffset: previous.ledgerOffset + 50 }))}>Older</button>

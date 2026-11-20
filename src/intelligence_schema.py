@@ -336,3 +336,35 @@ def migration_20(conn):
         updated_at TEXT NOT NULL
     )""")
     conn.execute('CREATE INDEX daily_briefs_recent ON daily_briefs(account_id,brief_id DESC)')
+
+
+def migration_21(conn):
+    # Money phase 1: two more kinds (investment, transfer), your decisions
+    # (count / don't count a payment; a subscription is active, cancelled or
+    # not a subscription), and cancellation notices found in your mail.
+    rebuild_check(
+        conn, 'ledger_entries',
+        "kind IN ('purchase','subscription','refund','bill','debit')",
+        "kind IN ('purchase','subscription','refund','bill','debit','investment','transfer')")
+    conn.execute("""CREATE TABLE ledger_decisions (
+        account_id TEXT NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
+        target TEXT NOT NULL CHECK(target IN ('entry','subscription')),
+        target_key TEXT NOT NULL CHECK(length(target_key) BETWEEN 1 AND 200),
+        decision TEXT NOT NULL CHECK(
+            (target='entry' AND decision IN ('count','exclude')) OR
+            (target='subscription' AND decision IN ('active','cancelled','not_subscription'))),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY(account_id,target,target_key)
+    )""")
+    conn.execute("""CREATE TABLE ledger_events (
+        account_id TEXT NOT NULL,
+        email_id TEXT NOT NULL,
+        event TEXT NOT NULL CHECK(event IN ('cancelled')),
+        merchant TEXT NOT NULL CHECK(length(merchant) BETWEEN 1 AND 80),
+        sender_domain TEXT CHECK(sender_domain IS NULL OR length(sender_domain)<=253),
+        occurred_at TEXT NOT NULL,
+        evidence TEXT NOT NULL DEFAULT '' CHECK(length(evidence)<=200),
+        PRIMARY KEY(account_id,email_id),
+        FOREIGN KEY(account_id,email_id) REFERENCES email_logs(account_id,email_id) ON DELETE CASCADE
+    )""")

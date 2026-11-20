@@ -198,9 +198,26 @@ With `MAILMIND_LEDGER_ENABLED=true`, each worker cycle scans up to 20 saved Impo
 
 `ledger_entries` holds one row per email; `ledger_scans` records what was scanned and with which extraction version. A correction you make in the Money tab sets `user_corrected` and is never overwritten by a rescan. Subscriptions are derived at read time: a stated subscription, or two or more charges from one merchant about a month (±5 days) or a year (±10 days) apart; overlapping categories (for example two streaming services) are reported as insights.
 
+**The Money book** (`src/money_book.py`). Stored rows are never rewritten to make a total come out differently. Every read joins each row with its email's sender, subject and body, the user's decisions (`ledger_decisions`) and the cancellation notices (`ledger_events`), and decides each row in order:
+
+1. *excluded by you* (a `exclude` decision);
+2. unless the user corrected the row: *failed* (declined/failed payment wording) and *investment* (mutual fund units, SIPs, shares, deposits), from the email's own words;
+3. the kind: *bill due* (shown, not added to spent), *investment*, *transfer*;
+4. a `count` decision or a user correction counts the row as its kind;
+5. *needs your check*: sent from the account's own address, or a quote that does not contain the amount;
+6. *price notice*: a subscription quote with future/price wording and no charge wording;
+7. *duplicate* / *possible duplicate* against earlier rows of the same reason, merchant (canonical: legal suffixes and card descriptors removed), currency and amount within 2 days: a shared order/transaction reference or an identical email is a copy, different references are separate payments, otherwise the user decides;
+8. *card check*: ₹2 or less, refunded by the same merchant within 10 days (paired by order reference first).
+
+Subscriptions are derived from the counted charges (price notices only supply renewal dates): a stated period, or the last two gaps a month or a year apart at the same price (within 5%). Status: the user's decision, else *cancelled* if a cancellation notice from the same merchant or sender domain is dated on or after the last charge, else *ended* if the expected renewal plus a grace period (3/7/10/14 days for weekly/monthly/quarterly/yearly) has passed, else *active*. Monthly shares are exact fractions rounded half up to the paisa; renewals step by calendar months.
+
+The scan (extraction version `ledger-v2`) also records cancellation notices, treats declined payments as non-transactions, deletes a row whose email is no longer a transaction (unless the user corrected it), cuts every quote locally around the chosen amount, and never uses the account owner as the merchant. Migration 21 widens the `kind` CHECK (`investment`, `transfer`) with `rebuild_check` and adds `ledger_decisions` and `ledger_events`; both are purged with the account.
+
 Migration 17 also rebuilds two CHECK constraints in place (`rebuild_check`, from each table's own stored definition) so token events and rate limits accept the assistant features' operations and scopes.
 
-Routes: `GET /ledger/summary?month=YYYY-MM`, `GET /ledger/entries`, `PATCH /ledger/entries/{id}` (revision-checked), `GET /ledger/subscriptions`.
+**Investments** (`src/investments.py`) are parsed at read time from the saved mail of the distributor (`njindiaonline.com/.in`) and registrar (`camsonline.com`, `kfintech.com`) domains, in any category, with exact-template parsers: the distributor's SIP transaction confirmation (each row: transaction ID, trade date, folio, amount; both table layouts; the rows must add up to the printed total or the email is reported and unused), its debit intimation (a schedule, never counted), and the registrars' per-installment confirmations (folio, trade date, amount when stated). Reconciliation: distributor lines are unique by transaction ID; a registrar confirmation proves the first free line with the same folio, a trade date within 3 days and an amount within ₹1 (stamp duty), else it is a word-for-word copy of an email already used (a proof), else it is its own installment. Emails that failed SPF or DMARC are reported, never counted. The month view reports the total, per-fund sums, every installment with its proof emails, confirmations without an amount, and whether the month has fewer installments than the latest distributor-confirmed month (naming the missing funds; nothing is estimated). Nothing is stored, so there is no migration and nothing to purge beyond the mail itself.
+
+Routes: `GET /ledger/summary?month=YYYY-MM` (totals plus `calculation`: the counted sums and every left-out bucket with its reason), `GET /ledger/entries?status=all|counted|not_counted|needs_check` (each row with its decision and reason), `PATCH /ledger/entries/{id}` (revision-checked), `PUT /ledger/decisions` (`{target: entry|subscription, key, decision}`, `decision: null` undoes), `GET /ledger/subscriptions` (each with status, proof and history; `totals` sum active ones only), `GET /ledger/investments?month=YYYY-MM` (the month's installments with proofs, schedule, problems and a 12-month trend; the summary carries the invested total). Ask's `ledger_summary` tool and the daily brief read the same book.
 
 ### Ask your inbox
 

@@ -231,14 +231,20 @@ class Tools:
         if not self.ledger_enabled:
             return {'error': 'the money ledger is switched off'}
         from .ledger import merchant_key
-        from .ledger_store import local_month, month_bounds
+        from .ledger_store import load_book, local_month, month_bounds
         month = args.get('month') if isinstance(args.get('month'), str) and re.fullmatch(r'\d{4}-(0[1-9]|1[0-2])', args.get('month')) else local_month()
         merchant = normalize_text(args.get('merchant') or '', limit=80)
         start, end = month_bounds(month)
+        # The Money book decides what counts (duplicates, card checks,
+        # investments, your exclusions), exactly as the Money tab shows it.
         with self.read_db() as conn:
-            rows = [dict(row) for row in conn.execute(
-                'SELECT entry_id,email_id,kind,amount_minor,currency,merchant,occurred_at FROM ledger_entries '
-                'WHERE account_id=? AND occurred_at>=? AND occurred_at<? ORDER BY occurred_at', (self.account_id, start, end))]
+            rows = [{'entry_id': entry['entry_id'], 'email_id': entry['email_id'], 'kind': entry['kind'],
+                     'amount_minor': entry['amount_minor'], 'currency': entry['currency'],
+                     'merchant': entry['merchant_display'], 'occurred_at': entry['occurred_at'],
+                     'reason': entry['reason'], 'counted': entry['status'] == 'counted', 'note': entry['reason_label']}
+                    for entry in load_book(conn, self.account_id).entries
+                    # Copies and declined payments are not separate payments.
+                    if entry['reason'] not in ('duplicate', 'failed') and start <= entry['occurred_at'] < end]
         if merchant:
             key = merchant_key(merchant)
             rows = [row for row in rows if key in merchant_key(row['merchant']) or merchant_key(row['merchant']) in key]
@@ -248,9 +254,10 @@ class Tools:
             token = '{{ledger:entry:%d}}' % row['entry_id']
             session.tokens[token] = (row['amount_minor'], row['currency'])
             entries.append({'email_id': row['email_id'], 'date': _local_date(row['occurred_at']),
-                            'merchant': row['merchant'], 'kind': row['kind'], 'amount': token})
+                            'merchant': row['merchant'], 'kind': row['kind'], 'amount': token,
+                            'in_total': row['counted'], 'note': row['note']})
         for row in rows:
-            if row['kind'] in ('purchase', 'subscription', 'debit'):
+            if row['counted'] and row['reason'] == 'spent':
                 spent[row['currency']] = spent.get(row['currency'], 0) + row['amount_minor']
         totals = {}
         suffix = (':' + re.sub(r'[^a-z0-9]+', '-', merchant.casefold()).strip('-')) if merchant else ''

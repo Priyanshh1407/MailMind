@@ -112,7 +112,8 @@ class CloudAnswerTests(unittest.TestCase):
 class SubscriptionTests(unittest.TestCase):
     def entry(self, merchant, day, amount=64900, kind='purchase'):
         return {'merchant': merchant, 'currency': 'INR', 'kind': kind, 'amount_minor': amount,
-                'occurred_at': day + 'T09:00:00.000000Z', 'renews_on': None, 'period': None, 'email_id': merchant + day}
+                'occurred_at': day + 'T09:00:00.000000Z', 'renews_on': None, 'period': None, 'email_id': merchant + day,
+                'evidence': f'Paid Rs {amount // 100}'}
 
     def test_monthly_and_yearly_series_but_not_irregular_repeats(self):
         entries = [self.entry('Netflix', '2026-07-05'), self.entry('Netflix', '2026-08-04'), self.entry('Netflix', '2026-09-03'),
@@ -281,7 +282,8 @@ class StructuredCallTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, 'cloud_disabled_local_only')
 
 
-class ApiTests(LedgerBase):
+class ApiBase(LedgerBase):
+    """A signed-in API client (shared by the Money test modules)."""
     def client_for(self, settings):
         app = create_app(settings=settings, model_factory=Mock(return_value=Mock(model_loaded=False)),
                          vector_factory=Mock(return_value=Mock()))
@@ -295,6 +297,8 @@ class ApiTests(LedgerBase):
         client.headers['X-CSRF-Token'] = client.get('/session').json()['csrf_token']
         return client
 
+
+class ApiTests(ApiBase):
     def test_summary_entries_correction_and_subscriptions(self):
         self.seed('m-1')
         self.seed('other', account=B)

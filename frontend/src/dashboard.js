@@ -114,6 +114,10 @@ export function dashboardQueries(query = {}) {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(query.ledgerMonth)) throw new TypeError('Ledger month must be YYYY-MM.');
     ledger.set('month', query.ledgerMonth);
   }
+  if (query.ledgerStatus && query.ledgerStatus !== 'all') {
+    if (!['counted', 'not_counted', 'needs_check'].includes(query.ledgerStatus)) throw new TypeError('Unknown ledger status filter.');
+    ledger.set('status', query.ledgerStatus);
+  }
   return { email, actions, tokenWindow, ledger };
 }
 
@@ -204,7 +208,7 @@ async function readDashboard(api, query, signal, jobId, clock) {
       : Promise.resolve(unavailable(emptyTodayTokens));
   const month = queries.ledger.get('month');
   const ledgerRead = (path, empty) => readable ? optionalRead(() => scoped(path), empty) : Promise.resolve(unavailable(empty));
-  const [status, telemetry, page, actionSummary, actionPage, tokenUsage, tokenToday, ledgerSummary, ledgerEntries, ledgerSubscriptions] = await Promise.all([
+  const [status, telemetry, page, actionSummary, actionPage, tokenUsage, tokenToday, ledgerSummary, ledgerEntries, ledgerSubscriptions, ledgerInvestments] = await Promise.all([
     scoped('/status'), scoped('/telemetry'),
     readable ? scoped('/emails?' + queries.email) : Promise.resolve(null),
     readable ? optionalRead(() => scoped('/actions/summary'), emptySummary) : Promise.resolve(unavailable(emptySummary)),
@@ -214,6 +218,7 @@ async function readDashboard(api, query, signal, jobId, clock) {
     ledgerRead('/ledger/summary' + (month ? '?month=' + month : ''), null),
     ledgerRead('/ledger/entries?' + queries.ledger, null),
     ledgerRead('/ledger/subscriptions', null),
+    ledgerRead('/ledger/investments' + (month ? '?month=' + month : ''), null),
   ]);
   let job = null;
   if (jobId) { try { job = await api.request('/jobs/' + encodeURIComponent(jobId), { signal }); } catch (error) { if (error.status !== 404) throw error; } }
@@ -230,8 +235,9 @@ async function readDashboard(api, query, signal, jobId, clock) {
       todayState: tokenToday.state, todayError: tokenToday.error,
     },
     ledger: {
-      state: ledgerSummary.state, error: ledgerSummary.error || ledgerEntries.error || ledgerSubscriptions.error,
+      state: ledgerSummary.state, error: ledgerSummary.error || ledgerEntries.error || ledgerSubscriptions.error || ledgerInvestments.error,
       summary: ledgerSummary.data, entries: ledgerEntries.data, subscriptions: ledgerSubscriptions.data,
+      investments: ledgerInvestments.data,
     },
     refreshMs: Math.max(0, clock() - start), checkedAt: new Date().toISOString(),
   };

@@ -149,11 +149,13 @@ class MoneyTokenTests(AgentBase):
         {{ledger:spent:2026-09}}; the model wrote that form, which was never
         issued, so the allowlist correctly refused it."""
         with connection(self.settings.db_path) as conn:
-            for email_id, kind, minor in (('bill', 'purchase', 47000), ('landlord', 'subscription', 64900), ('injected', 'refund', 129900)):
+            for email_id, kind, minor, quote in (('bill', 'purchase', 47000, 'Paid Rs 470'),
+                                                 ('landlord', 'subscription', 64900, 'Charged Rs 649 this month'),
+                                                 ('injected', 'refund', 129900, 'Refund of Rs 1,299')):
                 conn.execute("""INSERT INTO ledger_entries(account_id,email_id,kind,amount_minor,currency,merchant,occurred_at,
                                     evidence,source,extraction_version,created_at,updated_at)
-                                VALUES (?,?,?,?,'INR','Shop','2026-10-02T05:00:00.000000Z','','local','v',?,?)""",
-                             (A, email_id, kind, minor, '2026-10-02T05:00:00.000000Z', '2026-10-02T05:00:00.000000Z'))
+                                VALUES (?,?,?,?,'INR','Shop','2026-10-02T05:00:00.000000Z',?,'local','v',?,?)""",
+                             (A, email_id, kind, minor, quote, '2026-10-02T05:00:00.000000Z', '2026-10-02T05:00:00.000000Z'))
         session = Session()
         result = self.tools().ledger_summary(session, {'month': '2026-10'})
         self.assertEqual(result['spent'], {'INR': '{{ledger:spent:2026-10}}'})  # the documented form

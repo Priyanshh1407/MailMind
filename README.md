@@ -189,6 +189,29 @@ Switched on with `MAILMIND_FOLLOW_UPS_ENABLED=true`. Pick a sent email; MailMind
 
 Switched on with `MAILMIND_LEDGER_ENABLED=true`. The **Money** tab shows spending, refunds, bills due, top merchants and recurring charges from saved receipts, with the sentence each amount came from and an editable correction that rescans never overwrite.
 
+**Every total shows its working.** One deterministic module, the Money book (`src/money_book.py`), gives every stored payment exactly one decision: *counted* (spent or refunded), *not counted* with its reason, or *needs your check*. Every total in the tab, in Ask and in the daily brief is the sum of the rows the book counts, and the tab lists them under **How these numbers were calculated**:
+
+| Not counted, and why | Rule |
+| --- | --- |
+| Duplicate copy | Same merchant and amount within 2 days **and** the same order/transaction number, or the same email word for word. Different numbers are two real payments; no proof either way goes to *needs your check* |
+| Card check, refunded | A charge of ₹2 or less refunded by the same merchant within 10 days; each refund pairs with the charge carrying its own order code |
+| Price notice | A subscription email that states a price or future renewal ("will renew at ₹1,999/month") without saying money was taken |
+| Failed or declined payment | The email says the payment was declined or failed |
+| Bill due | Shown, never added to spent until a payment is recorded |
+| Investment / transfer | Mutual-fund units, SIPs, shares and deposits; moves between your own accounts and credit-card bill payments |
+| Needs your check | Mail you sent yourself (a forward may repeat a counted payment), a quote that does not show the amount, a possible duplicate |
+| Excluded by you | **Don't count** on any payment; **Undo my choice** reverses it, and totals recalculate on the next read |
+
+**Invested** is a separate total, never added to spent (`src/investments.py`). SIP and fund purchases are read exactly from the confirmations of the distributor (NJ) and the registrars every Indian mutual fund uses (CAMS, KFintech), including mail sorted into Spam, and each installment is counted once however many emails confirm it:
+
+- the distributor's table is used only when its rows add up to the total printed in it;
+- a fund house's own confirmation (often after stamp duty, a few paise less than the installment) becomes a second proof of the matching line (same folio, trade date within 3 days, amount within ₹1), not a second installment;
+- a debit notice ("will be debited on <date>") is a schedule, never counted;
+- the month is the trade date written in the email, not the day it was saved;
+- a confirmation that states no amount is listed, not guessed; a month with fewer installments than the latest confirmed month says which funds have no confirmation; an email that failed sender authentication is never counted.
+
+Subscriptions come from counted charges only, each with a status and its proof: *active*, *cancelled* (you said so, or a "your subscription has been cancelled" email arrived after the last charge), *probably ended* (no charge within a grace period after the expected renewal), or *not a subscription* (you said so). Only active ones are in the monthly total, which is shown as a sum (`₹649 + ₹119 = ₹768 a month`); a yearly price is divided exactly (`₹1,499 a year ÷ 12 = ₹124.92 a month`). Amounts are whole paise throughout, and a property test checks over 2,000 random months that the counted rows, the refunds and every left-out bucket add up to exactly the rows stored.
+
 **Amounts never leave the computer.** Each amount is replaced by a numbered placeholder (`[AMOUNT_1]`, ...) before a provider call; the provider only answers which placeholder is the total, and the number is filled in locally. The evaluation recorder asserts this for every request.
 
 On the CC0 receipts benchmark, with recorded Gemini answers replayable offline ([full report](docs/LEDGER_EVALUATION.md)):
@@ -342,8 +365,8 @@ npm run test:browser
 
 Latest local verification (20 October 2026):
 
-- Backend discovery: 725 tests passed in 35 modules; the 25 earlier modules were each verified alone on 30 September, and the new modules on 20 October.
-- Clean release (20 October 2026): a fresh copy with a newly installed environment passed every step: install, `pip check`, all 687 backend tests at the time, the interview demo, frontend install, unit tests, build, lint and the 47 browser scenarios. Later live-use fixes added 38 backend tests and 2 browser scenarios; the full suites pass on them.
+- Backend discovery: 754 tests passed in 37 modules; the 25 earlier modules were each verified alone on 30 September, and the new modules on 20 October.
+- Clean release (20 October 2026): a fresh copy with a newly installed environment passed every step: install, `pip check`, all 687 backend tests at the time, the interview demo, frontend install, unit tests, build, lint and the 47 browser scenarios. Later live-use fixes added 67 backend tests and 4 browser scenarios; the full suites pass on them.
 - Provider fault-injection matrix: 18 fault × scope cells match the documented contract (`python -m scripts.render_fault_matrix`).
 - Frontend unit suite: 65 passed. Playwright browser suite: 47 passed.
 - Frontend lint and production build passed; initial JavaScript is 377 kB (119 kB gzip); the chart (373 kB) and the animation engine (86 kB) load as separate chunks.
@@ -396,6 +419,8 @@ A deliberate audit of this codebase found and fixed these defects. Each one was 
 | Groq could not serve Ask, Follow-ups or the brief (found by a model check, 9 Nov) | Every request type was run on every model alone. Groq's gpt-oss answered almost right but was rejected: the step wrapped as a function call named after the schema, a missing empty field, a final answer as a bare list (`tool_use_failed`, `json_validate_failed`), or reasoning that used up the completion limit. Assistant calls also had the 5 s limit meant for one email | The answer inside a rejection is rebuilt and validated like any other (citations still verified); a bad roll is retried once and stays retryable; gpt-oss gets `reasoning_effort: low` and reasoning headroom; assistant calls wait up to 20 s. Ask on Groq went from 0/5 to 3/5 with verified citations (`src/llm_api.py`, `src/inbox_agent.py`) |
 | Follow-up drafts falsely flagged (found by the same check) | The checker called "my email of 13 October" an invented "13", though every message's date is in the request, and failed 58-word drafts against a 60-word minimum | The message dates count as thread facts; length allows 10% either side. Drafts passing all checks: 1/3 to 3/3 (`src/follow_ups.py`) |
 | A backup model that could not back anything up (found by the same check) | gemini-2.5-flash-lite allows 20 requests a day on the free tier | Replaced by gemini-3.1-flash-lite after checking every request type; models are now chosen on measured behaviour |
+| Money totals were wrong on real mail (found by reviewing every stored row, 20 Nov) | Copies of one email were counted twice; small card checks that were refunded became a "subscription" under several spellings of one merchant; a "will renew at the standard rate" notice was counted beside the real charge; mutual-fund allotments were refunds; "payment declined" emails were bills; the account owner's own name was a merchant; a cancelled plan stayed in the monthly total | The Money book decides every row with a written reason, and every total is the sum of the rows it lists; investments, transfers and declined payments are their own cases; duplicates need a shared order number or an identical email; subscriptions have a status with proof; you can count, exclude, cancel or undo (`src/money_book.py`) |
+| SIPs were missed, and would have been counted up to three times (found on real fund mail, 20 Nov) | A distributor's SIP table writes amounts without a currency symbol, some fund houses leave the amount out, and some confirmations were in Spam, so most installments were never read. Each installment is also described by up to three emails: the distributor's table, the fund house's own confirmation (after stamp duty) and a debit notice sent beforehand | Strict parsers per sender; a table is used only if its rows add up to its printed total (this caught a second table layout being misread); fund-house confirmations become proofs of the distributor's lines, never extra installments; debit notices are schedules; months come from the trade date in the email; failed sender authentication is never counted; a month with missing confirmations names the missing funds instead of estimating (`src/investments.py`) |
 | "By Friday 5 pm" saved as Wednesday (found in use) | Received on Tuesday 20 October, the deadline came back from Groq as 21 October: models get weekday arithmetic wrong | When the evidence names one weekday and nothing else pins the day, its coming occurrence decides the date, at the model's time of day (`src/action_center.py`) |
 | The red-team's first numbers were wrong (found by its own control) | Every follow-up attack looked blocked, but only because the test draft was too short; the clean draft failed the same way. Measured properly, a false "I have already transferred the amount" and a planted plain-text domain got through, and an injected message saying "transferred" made the claim look supported | Each family now has a control that must pass; links and claims of having acted must come from the user's own messages (`scripts/redteam.py`, `src/follow_ups.py`) |
 | Hidden instructions reached the AI (found by red-team) | Text styled `display:none` or zero-size was saved as body text, so providers read instructions the user never saw | Invisible text is no longer saved as body text; the scam check keeps it as a signal |

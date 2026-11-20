@@ -1,14 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateResponse } from '../src/api.js';
-import { daysUntil, formatMoney, parseMoney, shiftMonth } from '../src/money.js';
+import { daysUntil, formatMoney, monthlyWorking, parseMoney, shiftMonth } from '../src/money.js';
 
 const identity = { account_id: 'synthetic@example.test', generation: 1 };
 const entry = {
   entry_id: 3, email_id: 'synthetic-1', kind: 'purchase', amount_minor: 34000, currency: 'INR', merchant: 'Swiggy',
   occurred_at: '2026-09-02T08:00:00.000000Z', renews_on: null, period: null, evidence: 'Order total: Rs 340',
   source: 'gemini', revision: 0, user_corrected: false,
+  merchant_display: 'Swiggy', status: 'counted', reason: 'spent', reason_label: 'Counted as spent',
+  reason_text: 'Money that left your account.', related_to: null, decision: null,
 };
+const calculation = { currency: 'INR', spent: { count: 1, amount_minor: 34000 }, refunds: { count: 0, amount_minor: 0 },
+  not_counted: [{ reason: 'duplicate', label: 'Duplicate copy', explanation: 'Already counted.', count: 1, amount_minor: 34000, needs_check: false }] };
 
 test('amounts are formatted from minor units in the browser', () => {
   assert.equal(formatMoney(34000, 'INR'), '₹340');
@@ -38,18 +42,48 @@ test('ledger responses are validated before the Money tab renders them', () => {
     totals: { INR: { spent_minor: 34000, refunds_minor: 0, bills_minor: 0, count: 1, net_minor: 34000 } },
     trend: [{ month: '2026-09', spent_minor: 34000, refunds_minor: 0 }],
     merchants: [{ merchant: 'Swiggy', currency: 'INR', count: 1, spent_minor: 34000 }],
-    scan: { done: 1, not_transaction: 4, retry: 0, waiting: 0 },
+    scan: { done: 1, not_transaction: 4, retry: 0, waiting: 0 }, calculation, needs_check: 0,
+    invested: { amount_minor: 450000, count: 3, unstated: 0, incomplete: false, problems: 0 },
   };
   assert.doesNotThrow(() => validateResponse('/ledger/summary?month=2026-09', 'GET', summary));
   assert.throws(() => validateResponse('/ledger/summary', 'GET', { ...summary, currency: 'BTC' }), /Unexpected/);
   assert.throws(() => validateResponse('/ledger/summary', 'GET', { ...summary, totals: { INR: { spent_minor: 1.5 } } }), /Unexpected/);
-  assert.doesNotThrow(() => validateResponse('/ledger/entries', 'GET', { ...identity, entries: [entry], total: 1, limit: 50, offset: 0 }));
-  assert.throws(() => validateResponse('/ledger/entries', 'GET', { ...identity, entries: [{ ...entry, kind: 'gift' }], total: 1, limit: 50, offset: 0 }), /Unexpected/);
+  assert.throws(() => validateResponse('/ledger/summary', 'GET', { ...summary, calculation: { ...calculation, spent: { count: 1, amount_minor: 1.5 } } }), /Unexpected/);
+  const page = { ...identity, entries: [entry], total: 1, limit: 50, offset: 0, status: 'all' };
+  assert.doesNotThrow(() => validateResponse('/ledger/entries', 'GET', page));
+  assert.doesNotThrow(() => validateResponse('/ledger/entries', 'GET', { ...page, entries: [{ ...entry, kind: 'investment', status: 'not_counted', reason: 'investment' }] }));
+  assert.throws(() => validateResponse('/ledger/entries', 'GET', { ...page, entries: [{ ...entry, kind: 'gift' }] }), /Unexpected/);
+  assert.throws(() => validateResponse('/ledger/entries', 'GET', { ...page, entries: [{ ...entry, status: 'maybe' }] }), /Unexpected/);
+  assert.throws(() => validateResponse('/ledger/entries', 'GET', { ...page, entries: [{ ...entry, decision: 'delete' }] }), /Unexpected/);
+  assert.doesNotThrow(() => validateResponse('/ledger/decisions', 'PUT', { ...identity, target: 'entry', key: 'synthetic-1', decision: 'exclude', message: 'Saved.' }));
   assert.doesNotThrow(() => validateResponse('/ledger/entries/3', 'PATCH', { ...identity, entry: { ...entry, user_corrected: true }, message: 'Saved.' }));
   const subscription = { merchant: 'Netflix', currency: 'INR', period: 'monthly', amount_minor: 64900, monthly_minor: 64900,
     last_charged_at: '2026-09-05T08:00:00.000000Z', renews_on: '2026-10-05', charges: 3, category: 'streaming',
-    email_id: 'synthetic-2', basis: 'stated' };
-  assert.doesNotThrow(() => validateResponse('/ledger/subscriptions', 'GET', { ...identity, subscriptions: [subscription],
-    insights: [{ kind: 'overlap', category: 'streaming', currency: 'INR', merchants: ['Netflix', 'Spotify'], monthly_minor: 76800 }] }));
-  assert.throws(() => validateResponse('/ledger/subscriptions', 'GET', { ...identity, subscriptions: [{ ...subscription, period: 'daily' }], insights: [] }), /Unexpected/);
+    email_id: 'synthetic-2', basis: 'stated', key: 'netflix|INR', counted_monthly_minor: 64900, evidence: 'Rs 649 charged',
+    status: 'active', status_reason: 'Charged on 2026-09-05.', decision: null, cancel_email_id: null, cancel_evidence: null,
+    history: [{ entry_id: 4, email_id: 'synthetic-2', occurred_at: '2026-09-05T08:00:00.000000Z', amount_minor: 64900 }] };
+  const list = { ...identity, subscriptions: [subscription], totals: [{ currency: 'INR', monthly_minor: 64900, count: 1 }],
+    insights: [{ kind: 'overlap', category: 'streaming', currency: 'INR', merchants: ['Netflix', 'Spotify'], monthly_minor: 76800 }] };
+  assert.doesNotThrow(() => validateResponse('/ledger/subscriptions', 'GET', list));
+  assert.throws(() => validateResponse('/ledger/subscriptions', 'GET', { ...list, subscriptions: [{ ...subscription, period: 'daily' }] }), /Unexpected/);
+  assert.throws(() => validateResponse('/ledger/subscriptions', 'GET', { ...list, subscriptions: [{ ...subscription, status: 'paused' }] }), /Unexpected/);
+});
+
+test('investment responses are validated: whole paise, a proof for every installment', () => {
+  const installment = { fund: 'Alpha', scheme: 'Alpha Bluechip Fund - Gr', folio: '70000000001', trade_date: '2026-03-05', amount_minor: 250000,
+    source: 'distributor', reference: '5100000001', proofs: [{ email_id: 'nj-1', source: 'distributor', evidence: '2500(A) 2500' }] };
+  const data = { ...identity, month: '2026-03', invested_minor: 250000, count: 1, unstated: 0, unstated_emails: 0, net_of_stamp_duty: false,
+    funds: [{ fund: 'Alpha', count: 1, amount_minor: 250000 }], installments: [installment], schedule: null, incomplete: null, problems: [], plan: null,
+    trend: [{ month: '2026-03', invested_minor: 250000 }] };
+  assert.doesNotThrow(() => validateResponse('/ledger/investments?month=2026-11', 'GET', data));
+  assert.doesNotThrow(() => validateResponse('/ledger/investments', 'GET', { ...data, installments: [{ ...installment, amount_minor: null }] }));
+  assert.throws(() => validateResponse('/ledger/investments', 'GET', { ...data, invested_minor: 2500.5 }), /Unexpected/);
+  assert.throws(() => validateResponse('/ledger/investments', 'GET', { ...data, installments: [{ ...installment, proofs: [] }] }), /Unexpected/);
+  assert.throws(() => validateResponse('/ledger/investments', 'GET', { ...data, installments: [{ ...installment, source: 'guess' }] }), /Unexpected/);
+});
+
+test('a subscription shows the exact arithmetic behind its monthly share', () => {
+  assert.equal(monthlyWorking({ amount_minor: 64900, monthly_minor: 64900, currency: 'INR', period: 'monthly' }), '₹649 a month');
+  assert.equal(monthlyWorking({ amount_minor: 149900, monthly_minor: 12492, currency: 'INR', period: 'yearly' }), '₹1,499 a year ÷ 12 = ₹124.92 a month');
+  assert.equal(monthlyWorking({ amount_minor: 30000, monthly_minor: 10000, currency: 'INR', period: 'quarterly' }), '₹300 a quarter ÷ 3 = ₹100 a month');
 });

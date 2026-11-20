@@ -30,7 +30,7 @@ const INITIAL_QUERY = {
   offset: 0, search: '', category: '', emailId: '',
   actionOffset: 0, actionStatus: 'open', actionFilter: 'open', actionType: '',
   actionDueFrom: '', actionDueTo: '', tokenWindow: 'day',
-  ledgerMonth: '', ledgerOffset: 0,
+  ledgerMonth: '', ledgerOffset: 0, ledgerStatus: 'all',
 };
 // Panels stay mounted (hidden) so state survives a tab switch; the content
 // fades up each time its panel becomes the visible one.
@@ -47,9 +47,9 @@ function TabPanel({ id, active, children }) {
 
 const TABS = [
   { key: 'inbox', label: 'Inbox' },
+  { key: 'money', label: 'Money', when: status => status?.ledger?.enabled },
   { key: 'actions', label: 'Action Center' },
   { key: 'usage', label: 'Usage' },
-  { key: 'money', label: 'Money', when: status => status?.ledger?.enabled },
   { key: 'ask', label: 'Ask', when: status => status?.questions?.enabled },
   { key: 'follow-ups', label: 'Follow-ups', when: status => status?.follow_ups?.enabled },
 ];

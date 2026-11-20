@@ -100,10 +100,44 @@ function validRisk(risk) {
 }
 
 const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP'];
-const LEDGER_KINDS = ['purchase', 'subscription', 'refund', 'bill', 'debit'];
+const LEDGER_KINDS = ['purchase', 'subscription', 'refund', 'bill', 'debit', 'investment', 'transfer'];
 const LEDGER_PERIODS = ['weekly', 'monthly', 'quarterly', 'yearly'];
+const LEDGER_STATUSES = ['counted', 'not_counted', 'needs_check'];
+const SUBSCRIPTION_STATUSES = ['active', 'ended', 'cancelled', 'removed'];
+// The Money book's decision on a row (present on every row the API returns).
+function validBookDecision(entry) {
+  return LEDGER_STATUSES.includes(entry.status) && typeof entry.reason === 'string' && typeof entry.reason_label === 'string'
+    && typeof entry.reason_text === 'string' && typeof entry.merchant_display === 'string'
+    && (entry.related_to === null || positiveInteger(entry.related_to)) && [null, 'count', 'exclude'].includes(entry.decision);
+}
+function validCalculation(value) {
+  return record(value) && CURRENCIES.includes(value.currency) && ['spent', 'refunds'].every(key => keysAreIntegers(value[key], ['count', 'amount_minor']))
+    && Array.isArray(value.not_counted) && value.not_counted.every(item => record(item) && typeof item.reason === 'string' && typeof item.label === 'string'
+      && typeof item.explanation === 'string' && integer(item.count) && integer(item.amount_minor) && typeof item.needs_check === 'boolean');
+}
+function validSubscription(row) {
+  return record(row) && typeof row.key === 'string' && typeof row.merchant === 'string' && CURRENCIES.includes(row.currency) && LEDGER_PERIODS.includes(row.period)
+    && positiveInteger(row.amount_minor) && integer(row.monthly_minor) && integer(row.counted_monthly_minor) && /^\d{4}-\d{2}-\d{2}$/.test(row.renews_on)
+    && positiveInteger(row.charges) && typeof row.email_id === 'string' && typeof row.evidence === 'string' && typeof row.basis === 'string'
+    && SUBSCRIPTION_STATUSES.includes(row.status) && typeof row.status_reason === 'string' && [null, 'active', 'cancelled', 'not_subscription'].includes(row.decision)
+    && (row.cancel_email_id === null || typeof row.cancel_email_id === 'string') && Array.isArray(row.history)
+    && row.history.every(item => record(item) && positiveInteger(item.entry_id) && typeof item.email_id === 'string' && positiveInteger(item.amount_minor));
+}
+function validInvestments(data) {
+  const day = value => /^\d{4}-\d{2}-\d{2}$/.test(value);
+  return identity(data) && /^\d{4}-\d{2}$/.test(data.month) && ['invested_minor', 'count', 'unstated', 'unstated_emails'].every(key => integer(data[key]))
+    && typeof data.net_of_stamp_duty === 'boolean'
+    && Array.isArray(data.funds) && data.funds.every(row => record(row) && typeof row.fund === 'string' && integer(row.count) && integer(row.amount_minor))
+    && Array.isArray(data.installments) && data.installments.every(row => record(row) && typeof row.fund === 'string' && typeof row.folio === 'string'
+      && day(row.trade_date) && (row.amount_minor === null || integer(row.amount_minor)) && ['distributor', 'registrar'].includes(row.source)
+      && Array.isArray(row.proofs) && row.proofs.length > 0 && row.proofs.every(proof => record(proof) && typeof proof.email_id === 'string' && typeof proof.evidence === 'string'))
+    && (data.schedule === null || (record(data.schedule) && day(data.schedule.debit_on) && integer(data.schedule.amount_minor) && integer(data.schedule.installments) && typeof data.schedule.email_id === 'string'))
+    && (data.incomplete === null || (record(data.incomplete) && integer(data.incomplete.found) && integer(data.incomplete.usual) && Array.isArray(data.incomplete.missing_funds)))
+    && Array.isArray(data.problems) && data.problems.every(row => record(row) && typeof row.email_id === 'string' && typeof row.why === 'string')
+    && Array.isArray(data.trend) && data.trend.every(row => record(row) && /^\d{4}-\d{2}$/.test(row.month) && integer(row.invested_minor));
+}
 function validLedgerEntry(entry) {
-  return record(entry) && positiveInteger(entry.entry_id) && typeof entry.email_id === 'string'
+  return record(entry) && positiveInteger(entry.entry_id) && typeof entry.email_id === 'string' && validBookDecision(entry)
     && LEDGER_KINDS.includes(entry.kind) && positiveInteger(entry.amount_minor) && CURRENCIES.includes(entry.currency)
     && typeof entry.merchant === 'string' && timestamp(entry.occurred_at)
     && (entry.renews_on === null || /^\d{4}-\d{2}-\d{2}$/.test(entry.renews_on))
@@ -193,10 +227,12 @@ export function validateResponse(path, method, data) {
   if (valid && method === 'GET' && route.endsWith('/history')) valid = identity(data) && Array.isArray(data.feedback) && Array.isArray(data.processing);
   if (valid && ((method === 'POST' && ['/authenticate','/inbox/sync','/ingestion/fetch-next','/intelligence/backfill','/signals/backfill'].includes(route)) || route.startsWith('/jobs/'))) valid = ['string','number'].includes(typeof data.job_id) && typeof data.status === 'string';
   if (valid && method === 'POST' && route === '/intelligence/backfill') valid = typeof data.message === 'string' && ['requested','admitted','eligible','capacity'].every(key => integer(data[key])) && data.requested >= 1 && data.requested <= 100 && data.admitted >= 1 && data.admitted <= data.requested && data.capacity <= 1000;
-  if (valid && method === 'GET' && route === '/ledger/summary') valid = identity(data) && /^\d{4}-\d{2}$/.test(data.month) && CURRENCIES.includes(data.currency) && record(data.totals) && Object.entries(data.totals).every(([key, value]) => CURRENCIES.includes(key) && keysAreIntegers(value, ['spent_minor', 'refunds_minor', 'bills_minor', 'count']) && Number.isInteger(value.net_minor)) && Array.isArray(data.trend) && data.trend.every(row => record(row) && /^\d{4}-\d{2}$/.test(row.month) && integer(row.spent_minor) && integer(row.refunds_minor)) && Array.isArray(data.merchants) && data.merchants.every(row => record(row) && typeof row.merchant === 'string' && CURRENCIES.includes(row.currency) && integer(row.spent_minor) && integer(row.count)) && keysAreIntegers(data.scan, ['done', 'not_transaction', 'retry', 'waiting']);
-  if (valid && method === 'GET' && route === '/ledger/entries') valid = identity(data) && Array.isArray(data.entries) && data.entries.every(validLedgerEntry) && ['total', 'limit', 'offset'].every(key => integer(data[key]));
+  if (valid && method === 'GET' && route === '/ledger/summary') valid = identity(data) && /^\d{4}-\d{2}$/.test(data.month) && CURRENCIES.includes(data.currency) && record(data.totals) && Object.entries(data.totals).every(([key, value]) => CURRENCIES.includes(key) && keysAreIntegers(value, ['spent_minor', 'refunds_minor', 'bills_minor', 'count']) && Number.isInteger(value.net_minor)) && Array.isArray(data.trend) && data.trend.every(row => record(row) && /^\d{4}-\d{2}$/.test(row.month) && integer(row.spent_minor) && integer(row.refunds_minor)) && Array.isArray(data.merchants) && data.merchants.every(row => record(row) && typeof row.merchant === 'string' && CURRENCIES.includes(row.currency) && integer(row.spent_minor) && integer(row.count)) && keysAreIntegers(data.scan, ['done', 'not_transaction', 'retry', 'waiting']) && validCalculation(data.calculation) && integer(data.needs_check) && keysAreIntegers(data.invested, ['amount_minor', 'count', 'unstated', 'problems']) && typeof data.invested.incomplete === 'boolean';
+  if (valid && method === 'GET' && route === '/ledger/investments') valid = validInvestments(data);
+  if (valid && method === 'GET' && route === '/ledger/entries') valid = identity(data) && Array.isArray(data.entries) && data.entries.every(validLedgerEntry) && ['total', 'limit', 'offset'].every(key => integer(data[key])) && ['all', ...LEDGER_STATUSES].includes(data.status);
+  if (valid && method === 'PUT' && route === '/ledger/decisions') valid = identity(data) && ['entry', 'subscription'].includes(data.target) && typeof data.key === 'string' && typeof data.message === 'string';
   if (valid && method === 'PATCH' && /^\/ledger\/entries\/\d+$/.test(route)) valid = identity(data) && validLedgerEntry(data.entry) && typeof data.message === 'string';
-  if (valid && method === 'GET' && route === '/ledger/subscriptions') valid = identity(data) && Array.isArray(data.subscriptions) && data.subscriptions.every(row => record(row) && typeof row.merchant === 'string' && CURRENCIES.includes(row.currency) && LEDGER_PERIODS.includes(row.period) && positiveInteger(row.amount_minor) && integer(row.monthly_minor) && /^\d{4}-\d{2}-\d{2}$/.test(row.renews_on) && positiveInteger(row.charges) && typeof row.email_id === 'string') && Array.isArray(data.insights) && data.insights.every(row => record(row) && typeof row.category === 'string' && Array.isArray(row.merchants) && integer(row.monthly_minor));
+  if (valid && method === 'GET' && route === '/ledger/subscriptions') valid = identity(data) && Array.isArray(data.subscriptions) && data.subscriptions.every(validSubscription) && Array.isArray(data.insights) && data.insights.every(row => record(row) && typeof row.category === 'string' && Array.isArray(row.merchants) && integer(row.monthly_minor)) && Array.isArray(data.totals) && data.totals.every(row => record(row) && CURRENCIES.includes(row.currency) && integer(row.monthly_minor) && integer(row.count));
   if (valid && method === 'POST' && route === '/questions') valid = positiveInteger(data.question_id) && data.status === 'running' && typeof data.message === 'string';
   if (valid && method === 'GET' && /^\/questions\/\d+$/.test(route)) valid = identity(data) && validQuestion(data);
   if (valid && method === 'GET' && route === '/questions') valid = identity(data) && Array.isArray(data.questions) && data.questions.every(validQuestion);

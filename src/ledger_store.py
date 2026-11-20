@@ -13,9 +13,11 @@ from zoneinfo import ZoneInfo
 
 from .database import utc_timestamp
 from .intelligence_contract import DEFAULT_TIMEZONE, TokenOperation
-from .ledger import (EXTRACTION_VERSION, OUTPUT_SCHEMA, SYSTEM_INSTRUCTION, detect_subscriptions,
-                     extract_by_rules, is_transaction, provider_contents, resolve_cloud_answer,
-                     subscription_insights)
+from .email_signals import domain_of
+from .ledger import (EXTRACTION_VERSION, OUTPUT_SCHEMA, SYSTEM_INSTRUCTION, cancellation_notice, extract_by_rules,
+                     is_transaction, merchant_from_sender, provider_contents, resolve_cloud_answer)
+from .money_book import (ENTRY_DECISIONS, NEEDS_CHECK, OVERRULABLE, REASONS, SUBSCRIPTION_DECISIONS, build_book,
+                         insights, month_calculation)
 from .provider_policy import retry_delay
 
 SCAN_LIMIT = 20
@@ -48,6 +50,31 @@ def save_entry(conn, account_id, email_id, entry, occurred_at):
          EXTRACTION_VERSION, stamp, stamp))
 
 
+def _forget_entry(conn, account_id, email_id):
+    """A rescan found no transaction here: drop the old row, unless you
+    corrected it (your correction is kept)."""
+    conn.execute('DELETE FROM ledger_entries WHERE account_id=? AND email_id=? AND user_corrected=0',
+                 (account_id, email_id))
+
+
+def _note_cancellation(conn, account_id, row):
+    """Record (or clear) a "your subscription has been cancelled" notice."""
+    evidence = cancellation_notice(row['subject'], row['body'])
+    if evidence is None:
+        conn.execute('DELETE FROM ledger_events WHERE account_id=? AND email_id=?', (account_id, row['email_id']))
+        return False
+    from email.utils import parseaddr
+    address = parseaddr(row['sender'] or '')[1]
+    conn.execute(
+        """INSERT INTO ledger_events(account_id,email_id,event,merchant,sender_domain,occurred_at,evidence)
+           VALUES (?,?,'cancelled',?,?,?,?)
+           ON CONFLICT(account_id,email_id) DO UPDATE SET merchant=excluded.merchant,
+               sender_domain=excluded.sender_domain,occurred_at=excluded.occurred_at,evidence=excluded.evidence""",
+        (account_id, row['email_id'], merchant_from_sender(row['sender'], account_id)[:80],
+         (domain_of(address) or None), row['created_at'], evidence[:200]))
+    return True
+
+
 def _mark(conn, account_id, email_id, status, *, attempts=0, retry_at=0.0, code=None):
     conn.execute(
         """INSERT INTO ledger_scans(account_id,email_id,status,extraction_version,attempt_count,next_retry_at,
@@ -77,7 +104,7 @@ def scan_ledger(manager, context, token, *, fence, guard, extract, recorder_fact
     with manager.guard(context) as conn:
         fence(manager, context, token, conn)
         rows = due_scans(conn, context.account_id, limit, now)
-    counts = {'scanned': 0, 'entries': 0, 'not_transaction': 0, 'retry': 0}
+    counts = {'scanned': 0, 'entries': 0, 'not_transaction': 0, 'retry': 0, 'cancellations': 0}
     cloud_used = False
     for row in rows:
         counts['scanned'] += 1
@@ -85,6 +112,8 @@ def scan_ledger(manager, context, token, *, fence, guard, extract, recorder_fact
         if not is_transaction(row['subject'], row['body']):
             with manager.guard(context) as conn:
                 fence(manager, context, token, conn)
+                counts['cancellations'] += _note_cancellation(conn, context.account_id, row)
+                _forget_entry(conn, context.account_id, row['email_id'])
                 _mark(conn, context.account_id, row['email_id'], 'not_transaction')
             counts['not_transaction'] += 1
             continue
@@ -101,7 +130,8 @@ def scan_ledger(manager, context, token, *, fence, guard, extract, recorder_fact
             try:
                 answer, source = extract(contents, recorder, guard)
                 entry = resolve_cloud_answer(answer, sender=row['sender'], masked=masked, amounts=amounts,
-                                             received=received, source=source)
+                                             received=received, source=source, subject=row['subject'],
+                                             body=row['body'], account_address=context.account_id)
             except Exception as error:
                 from .account_state import WorkCancelled
                 if isinstance(error, WorkCancelled):
@@ -110,6 +140,7 @@ def scan_ledger(manager, context, token, *, fence, guard, extract, recorder_fact
         attempts = (row['attempt_count'] or 0) + 1
         with manager.guard(context) as conn:
             fence(manager, context, token, conn)
+            counts['cancellations'] += _note_cancellation(conn, context.account_id, row)
             temporary = failure is not None and getattr(failure, 'retryable', False)
             if temporary and attempts < settings.max_processing_attempts:
                 _mark(conn, context.account_id, row['email_id'], 'retry', attempts=attempts,
@@ -118,8 +149,9 @@ def scan_ledger(manager, context, token, *, fence, guard, extract, recorder_fact
                 continue
             if entry is None:
                 # Local-only, no provider, a permanent failure, or out of retries.
-                entry = extract_by_rules(row['sender'], row['subject'], row['body'], received)
+                entry = extract_by_rules(row['sender'], row['subject'], row['body'], received, context.account_id)
             if entry is None or entry.get('kind') == 'none':
+                _forget_entry(conn, context.account_id, row['email_id'])
                 _mark(conn, context.account_id, row['email_id'], 'not_transaction')
                 counts['not_transaction'] += 1
                 continue
@@ -165,50 +197,79 @@ def _shift_month(month, delta):
     return f'{index // 12:04d}-{index % 12 + 1:02d}'
 
 
+ENTRY_FIELDS = ('entry_id', 'email_id', 'kind', 'amount_minor', 'currency', 'merchant', 'occurred_at', 'renews_on',
+                'period', 'evidence', 'source', 'revision')
+
+
 def public_entry(row):
-    return {key: row[key] for key in ('entry_id', 'email_id', 'kind', 'amount_minor', 'currency', 'merchant',
-                                      'occurred_at', 'renews_on', 'period', 'evidence', 'source', 'revision')} | {
-        'user_corrected': bool(row['user_corrected'])}
+    """A stored row as the API shows it (the book adds its decision)."""
+    entry = {key: row[key] for key in ENTRY_FIELDS} | {'user_corrected': bool(row['user_corrected'])}
+    for key in ('merchant_display', 'status', 'reason', 'reason_label', 'reason_text', 'related_to', 'decision'):
+        if key in row.keys() if hasattr(row, 'keys') else key in row:
+            entry[key] = row[key]
+    return entry
 
 
-def _totals(conn, account_id, start, end):
+def load_book(conn, account_id, today=None):
+    """Every stored row with its email's sender, subject and body, your
+    decisions and the cancellation notices, decided by the Money book."""
+    today = today or datetime.now(ZoneInfo(DEFAULT_TIMEZONE)).date()
+    rows = [dict(row) for row in conn.execute(
+        """SELECT l.*, e.sender, e.subject, substr(e.body,1,20000) AS body FROM ledger_entries l
+           JOIN email_logs e ON e.account_id=l.account_id AND e.email_id=l.email_id
+           WHERE l.account_id=?""", (account_id,))]
+    decisions = {(row['target'], row['target_key']): row['decision'] for row in conn.execute(
+        'SELECT target,target_key,decision FROM ledger_decisions WHERE account_id=?', (account_id,))}
+    events = [dict(row) for row in conn.execute(
+        'SELECT email_id,merchant,sender_domain,occurred_at,evidence FROM ledger_events WHERE account_id=?',
+        (account_id,))]
+    return build_book(rows, decisions=decisions, events=events, account_address=account_id, today=today)
+
+
+def _in(entry, start, end):
+    return start <= entry['occurred_at'] < end
+
+
+def _totals(entries):
+    """Per currency: the sums of the book's counted rows, and the bills due
+    (unique, not excluded by you), which are shown but never added to spent."""
     totals = {}
-    for row in conn.execute(
-            """SELECT currency,kind,COUNT(*) AS count,SUM(amount_minor) AS amount FROM ledger_entries
-               WHERE account_id=? AND occurred_at>=? AND occurred_at<? GROUP BY currency,kind""",
-            (account_id, start, end)):
-        bucket = totals.setdefault(row['currency'], {'spent_minor': 0, 'refunds_minor': 0, 'bills_minor': 0,
-                                                     'count': 0})
-        bucket['count'] += row['count']
-        if row['kind'] in SPEND_KINDS:
-            bucket['spent_minor'] += row['amount']
-        elif row['kind'] == 'refund':
-            bucket['refunds_minor'] += row['amount']
-        else:
-            bucket['bills_minor'] += row['amount']
+    for entry in entries:
+        bucket = totals.setdefault(entry['currency'], {'spent_minor': 0, 'refunds_minor': 0, 'bills_minor': 0,
+                                                       'count': 0})
+        if entry['status'] == 'counted':
+            bucket['count'] += 1
+            key = 'spent_minor' if entry['reason'] == 'spent' else 'refunds_minor'
+            bucket[key] += entry['amount_minor']
+        elif entry['reason'] == 'bill_due':
+            bucket['bills_minor'] += entry['amount_minor']
     for bucket in totals.values():
         bucket['net_minor'] = bucket['spent_minor'] - bucket['refunds_minor']
     return totals
 
 
-def ledger_summary(conn, account_id, month):
+def ledger_summary(conn, account_id, month, today=None):
+    book = load_book(conn, account_id, today)
     start, end = month_bounds(month)
-    totals = _totals(conn, account_id, start, end)
-    primary = conn.execute(
-        'SELECT currency FROM ledger_entries WHERE account_id=? GROUP BY currency ORDER BY COUNT(*) DESC LIMIT 1',
-        (account_id,)).fetchone()
-    currency = primary['currency'] if primary else 'INR'
+    rows = [entry for entry in book.entries if _in(entry, start, end)]
+    totals = _totals(rows)
+    counts = {}
+    for entry in book.entries:
+        counts[entry['currency']] = counts.get(entry['currency'], 0) + 1
+    currency = max(sorted(counts), key=counts.get) if counts else 'INR'
     trend = []
     for offset in range(-11, 1):
         label = _shift_month(month, offset)
-        bucket = _totals(conn, account_id, *month_bounds(label)).get(currency, {})
+        bucket = _totals([entry for entry in book.entries if _in(entry, *month_bounds(label))]).get(currency, {})
         trend.append({'month': label, 'spent_minor': bucket.get('spent_minor', 0),
                       'refunds_minor': bucket.get('refunds_minor', 0)})
-    merchants = [dict(row) for row in conn.execute(
-        f"""SELECT merchant,currency,COUNT(*) AS count,SUM(amount_minor) AS spent_minor FROM ledger_entries
-            WHERE account_id=? AND occurred_at>=? AND occurred_at<? AND kind IN ({','.join('?' * len(SPEND_KINDS))})
-            GROUP BY merchant,currency ORDER BY spent_minor DESC LIMIT 10""",
-        (account_id, start, end, *SPEND_KINDS))]
+    merchants = {}
+    for entry in rows:
+        if entry['status'] == 'counted' and entry['reason'] == 'spent':
+            item = merchants.setdefault((entry['merchant_display'], entry['currency']), {
+                'merchant': entry['merchant_display'], 'currency': entry['currency'], 'count': 0, 'spent_minor': 0})
+            item['count'] += 1
+            item['spent_minor'] += entry['amount_minor']
     scans = {row['status']: row['count'] for row in conn.execute(
         'SELECT status,COUNT(*) AS count FROM ledger_scans WHERE account_id=? GROUP BY status', (account_id,))}
     waiting = conn.execute(
@@ -217,25 +278,53 @@ def ledger_summary(conn, account_id, month):
            WHERE e.account_id=? AND COALESCE(e.human_label,e.prediction) IN ('IMPORTANT','UPDATES')
              AND (s.email_id IS NULL OR s.extraction_version!=?)""",
         (account_id, EXTRACTION_VERSION)).fetchone()[0]
-    return {'month': month, 'currency': currency, 'totals': totals, 'trend': trend, 'merchants': merchants,
+    invested = investments(conn, account_id, month, today)
+    return {'month': month, 'currency': currency, 'totals': totals, 'trend': trend,
+            'invested': {'amount_minor': invested['invested_minor'], 'count': invested['count'],
+                         'unstated': invested['unstated'], 'incomplete': invested['incomplete'] is not None,
+                         'problems': len(invested['problems'])},
+            'merchants': sorted(merchants.values(), key=lambda item: (-item['spent_minor'], item['merchant']))[:10],
+            'calculation': month_calculation(rows, currency),
+            'needs_check': sum(1 for entry in book.entries if entry['status'] == 'needs_check'),
             'scan': {'done': scans.get('done', 0), 'not_transaction': scans.get('not_transaction', 0),
                      'retry': scans.get('retry', 0), 'waiting': waiting}}
 
 
-def list_entries(conn, account_id, *, month=None, merchant=None, limit=50, offset=0):
-    clauses, values = ['account_id=?'], [account_id]
+def investments(conn, account_id, month, today=None):
+    """The month's SIP and fund purchases, reconciled from the distributor's
+    and the registrars' confirmations (src/investments.py), plus the last
+    twelve months' invested totals."""
+    from .investments import load_investments, month_view
+    today = today or datetime.now(ZoneInfo(DEFAULT_TIMEZONE)).date()
+    installments, schedules, problems = load_investments(conn, account_id)
+    view = month_view(installments, schedules, problems, month, today)
+    view['trend'] = [{'month': label, 'invested_minor': sum(item.amount_minor or 0 for item in installments
+                                                            if item.trade_date.strftime('%Y-%m') == label)}
+                     for label in (_shift_month(month, offset) for offset in range(-11, 1))]
+    return view
+
+
+ENTRY_FILTERS = ('all', 'counted', 'not_counted', 'needs_check')
+
+
+def list_entries(conn, account_id, *, month=None, merchant=None, status='all', limit=50, offset=0, today=None):
+    entries = load_book(conn, account_id, today).entries
     if month:
         start, end = month_bounds(month)
-        clauses.append('occurred_at>=? AND occurred_at<?')
-        values += [start, end]
+        entries = [entry for entry in entries if _in(entry, start, end)]
     if merchant:
-        clauses.append('merchant=?')
-        values.append(merchant)
-    where = ' AND '.join(clauses)
-    total = conn.execute(f'SELECT COUNT(*) FROM ledger_entries WHERE {where}', values).fetchone()[0]
-    rows = conn.execute(f'SELECT * FROM ledger_entries WHERE {where} ORDER BY occurred_at DESC,entry_id DESC '
-                        'LIMIT ? OFFSET ?', (*values, limit, offset)).fetchall()
-    return [public_entry(row) for row in rows], total
+        entries = [entry for entry in entries if merchant in (entry['merchant'], entry['merchant_display'])]
+    if status != 'all':
+        entries = [entry for entry in entries if entry['status'] == status]
+    entries = sorted(entries, key=lambda entry: (entry['occurred_at'], entry['entry_id']), reverse=True)
+    return [public_entry(entry) for entry in entries[offset:offset + limit]], len(entries)
+
+
+def get_entry(conn, account_id, entry_id, today=None):
+    for entry in load_book(conn, account_id, today).entries:
+        if entry['entry_id'] == entry_id:
+            return public_entry(entry)
+    return None
 
 
 class EntryConflict(Exception):
@@ -250,21 +339,58 @@ def correct_entry(conn, account_id, entry_id, expected_revision, changes):
     if row['revision'] != expected_revision:
         raise EntryConflict()
     allowed = {key: value for key, value in changes.items() if key in ('amount_minor', 'merchant', 'kind')}
-    if not allowed:
-        return public_entry(row)
-    assignments = ', '.join(f'{key}=?' for key in allowed)
-    conn.execute(f'UPDATE ledger_entries SET {assignments},user_corrected=1,revision=revision+1,updated_at=? '
-                 'WHERE account_id=? AND entry_id=?', (*allowed.values(), utc_timestamp(), account_id, entry_id))
-    return public_entry(conn.execute('SELECT * FROM ledger_entries WHERE account_id=? AND entry_id=?',
-                                     (account_id, entry_id)).fetchone())
+    if allowed:
+        assignments = ', '.join(f'{key}=?' for key in allowed)
+        conn.execute(f'UPDATE ledger_entries SET {assignments},user_corrected=1,revision=revision+1,updated_at=? '
+                     'WHERE account_id=? AND entry_id=?', (*allowed.values(), utc_timestamp(), account_id, entry_id))
+    return get_entry(conn, account_id, entry_id)
+
+
+class DecisionRejected(Exception):
+    pass
+
+
+def set_decision(conn, account_id, target, key, decision):
+    """Record your decision (None removes it: undo). An entry is named by its
+    email ID, a subscription by its key from the subscriptions list."""
+    if target == 'entry':
+        if conn.execute('SELECT 1 FROM ledger_entries WHERE account_id=? AND email_id=?',
+                        (account_id, key)).fetchone() is None:
+            return False
+        if decision not in (None, *ENTRY_DECISIONS):
+            raise DecisionRejected('An entry can be counted or not counted.')
+        if decision == 'count':
+            entry = next((item for item in load_book(conn, account_id).entries if item['email_id'] == key), None)
+            reason = entry['reason'] if entry else None
+            if entry and entry['decision'] != 'count' and entry['status'] != 'counted' and reason not in OVERRULABLE:
+                raise DecisionRejected(f'"{REASONS[reason][0]}" is decided by the kind: correct the kind instead.')
+    else:
+        if not any(item['key'] == key for item in load_book(conn, account_id).subscriptions):
+            return False
+        if decision not in (None, *SUBSCRIPTION_DECISIONS):
+            raise DecisionRejected('A subscription can be active, cancelled or not a subscription.')
+    if decision is None:
+        conn.execute('DELETE FROM ledger_decisions WHERE account_id=? AND target=? AND target_key=?',
+                     (account_id, target, key))
+    else:
+        stamp = utc_timestamp()
+        conn.execute(
+            """INSERT INTO ledger_decisions(account_id,target,target_key,decision,created_at,updated_at)
+               VALUES (?,?,?,?,?,?) ON CONFLICT(account_id,target,target_key)
+               DO UPDATE SET decision=excluded.decision,updated_at=excluded.updated_at""",
+            (account_id, target, key, decision, stamp, stamp))
+    return True
 
 
 def subscriptions(conn, account_id, today=None):
-    today = today or datetime.now(ZoneInfo(DEFAULT_TIMEZONE)).date()
-    since = utc_timestamp(datetime.combine(today - timedelta(days=400), datetime.min.time(), tzinfo=timezone.utc))
-    entries = [dict(row) for row in conn.execute(
-        'SELECT * FROM ledger_entries WHERE account_id=? AND occurred_at>=? ORDER BY occurred_at',
-        (account_id, since))]
-    found = [item for item in detect_subscriptions(entries, today)
-             if date.fromisoformat(item['renews_on']) >= today - timedelta(days=45)]
-    return {'subscriptions': found, 'insights': subscription_insights(found)}
+    """Every subscription the book found, with its status and proof. Only
+    active ones are in the monthly total; the calculation lists them."""
+    found = load_book(conn, account_id, today).subscriptions
+    totals = {}
+    for item in found:
+        if item['status'] == 'active':
+            bucket = totals.setdefault(item['currency'], {'currency': item['currency'], 'monthly_minor': 0, 'count': 0})
+            bucket['monthly_minor'] += item['monthly_minor']
+            bucket['count'] += 1
+    return {'subscriptions': found, 'insights': insights(found), 'totals': sorted(totals.values(),
+                                                                                  key=lambda item: item['currency'])}
