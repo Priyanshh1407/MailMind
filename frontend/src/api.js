@@ -169,7 +169,9 @@ function validInvestments(data) {
 function validPlan(data) {
   const day = value => /^\d{4}-\d{2}-\d{2}$/.test(value);
   const tip = value => value === null || (record(value) && ['amount_minor', 'weekly_minor', 'covers_minor', 'weeks'].every(key => integer(value[key])) && value.covers_minor >= value.amount_minor);
+  const gaps = data.festival_dates_missing;
   return identity(data) && day(data.today) && day(data.first_mail) && day(data.festival_dates_checked_on) && typeof data.disclaimer === 'string'
+    && (gaps === undefined || (Array.isArray(gaps) && gaps.every(item => record(item) && typeof item.name === 'string' && integer(item.known_until))))
     && Array.isArray(data.festivals) && data.festivals.every(item => record(item) && typeof item.name === 'string' && day(item.day) && integer(item.days_away)
       && typeof item.moon === 'boolean' && tip(item.suggestion) && (item.why_none === null || typeof item.why_none === 'string')
       && (item.last === null || (record(item.last) && day(item.last.day) && day(item.last.from) && day(item.last.to))))

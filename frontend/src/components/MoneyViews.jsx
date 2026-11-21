@@ -256,6 +256,8 @@ export function PlanAhead({ plan, onSource }) {
     <section className='plan-section' aria-label='Festivals'>
       <h3><PartyPopper size={15} aria-hidden='true' />Festivals in the next 12 months</h3>
       {withTip.length > 0 && <p className='money-rules'>Setting aside all of these together: {withTip.map(item => inr(item.suggestion.weekly_minor)).join(' + ')} = <strong>{inr(withTip.reduce((sum, item) => sum + item.suggestion.weekly_minor, 0))} a week</strong> for now (each one only until its own festival).</p>}
+      {(plan.festival_dates_missing || []).length > 0 && <p className='section-error plan-dates-missing' role='status'>
+        Dates for {plan.festival_dates_missing.map(item => `${item.name} after ${item.known_until}`).join(', ')} are not loaded yet, so {plan.festival_dates_missing.length === 1 ? 'it is' : 'they are'} left out of this plan and the reminders. The festival table in MailMind needs its next years added.</p>}
       {onNow.map(item => <p key={'now' + item.key} className='plan-on-now'><span className='status-pill'>On now</span><strong>{item.name}</strong> {item.days_away > 0 ? `· the festival day is ${formatDay(item.day)}, in ${item.days_away} day${item.days_away === 1 ? '' : 's'}` : '· today'}. Festival spending has already begun, so nothing is set aside for it.</p>)}
       {withTip.length > 0 && <ul className='plan-cards'>{withTip.map(item => <FestivalCard key={item.key + item.day} item={item} onSource={onSource} />)}</ul>}
       {quiet.length > 0 && <details className='plan-quiet'>

@@ -30,7 +30,7 @@ from email.utils import parseaddr
 from fractions import Fraction
 import re
 
-from .festivals import CHECKED_ON, occurrences, previous
+from .festivals import CHECKED_ON, missing, occurrences, previous
 
 BASELINE_DAYS = 90
 MIN_BASELINE_DAYS = 30
@@ -284,4 +284,6 @@ def plan(context, subscriptions, installments, schedules, trips):
     from .plan_reminders import DISCLAIMER
     return {'today': context.today.isoformat(), 'first_mail': context.first_mail.isoformat(), 'disclaimer': DISCLAIMER,
             'festival_dates_checked_on': CHECKED_ON, 'festivals': festival_plan(context),
+            # Festivals whose next date is not in the table yet: named, never dropped silently.
+            'festival_dates_missing': missing(context.today, context.today + timedelta(days=HORIZON_DAYS)),
             'trips': trip_plan(context, trips), 'upcoming': upcoming_plan(context, subscriptions, installments, schedules)}

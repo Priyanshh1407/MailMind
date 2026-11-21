@@ -160,7 +160,8 @@ class PlanApiTests(ApiBase):
         self.scan(extract=None)
         client = self.client_for(self.settings)
         result = client.get('/ledger/plan').json()
-        self.assertEqual(result['festival_dates_checked_on'], '2026-11-20')
+        self.assertEqual(result['festival_dates_checked_on'], '2026-11-21')
+        self.assertEqual(result['festival_dates_missing'], [])  # every festival has its next date
         self.assertTrue(result['festivals'])
         self.assertEqual(result['upcoming']['total_minor'], sum(item['amount_minor'] for item in result['upcoming']['items']))
 
