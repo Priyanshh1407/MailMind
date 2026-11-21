@@ -41,6 +41,8 @@ def send_telegram_alert(sender, subject, summary, *, timeout=5, settings=None):
     message = ('MailMind Priority Alert\n\nFrom: ' + normalize_text(sender,limit=512)
                + '\nSubject: ' + normalize_text(subject,limit=1000)
                + '\n\nSnippet:\n' + normalize_text(summary,limit=1000))
+    from .investment_privacy import guard_text
+    message = guard_text(message)  # the last check before Telegram
     try:
         response = requests.post(f'https://api.telegram.org/bot{token}/sendMessage',
                                  json={'chat_id':chat_id,'text':message}, timeout=timeout)

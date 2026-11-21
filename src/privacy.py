@@ -16,9 +16,9 @@ def redact(text):
 def external_email(sender,subject,body):
     # Display names are arbitrary identifiers; omit the sender entirely. An
     # investment record is replaced by a neutral description first.
-    from .investment_privacy import shield
+    from .investment_privacy import guard_text, shield
     subject,body=shield(sender,subject,body)
-    return {'sender':'[SENDER]', 'subject':redact(subject),'body':redact(body)}
+    return {'sender':'[SENDER]', 'subject':guard_text(redact(subject)),'body':guard_text(redact(body))}
 
 
 def safe_subject(sender,subject):

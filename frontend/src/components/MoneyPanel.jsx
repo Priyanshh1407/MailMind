@@ -36,7 +36,7 @@ function Calculation({ calculation, totals, bills, needsCheck, showRows }) {
       <h4>Not added to these totals</h4>
       <ul className='money-left-out'>{leftOut.map(item => <li key={item.reason} className={item.needs_check ? 'needs-check' : ''}>
         <div><strong>{item.label}</strong><small>{item.explanation}</small></div>
-        <span>{item.count} · {money(item.amount_minor)}</span>
+        <span>{item.reason === 'investment' ? 'Total under Invested' : `${item.count} · ${money(item.amount_minor)}`}</span>
         <button type='button' className='link-button' onClick={() => showRows(item.needs_check ? 'needs_check' : 'not_counted')}>Show</button>
       </li>)}</ul>
     </> : <p className='breakdown-empty'>Every payment found this month is counted.</p>}
@@ -144,6 +144,15 @@ function Investments({ data, onSource }) {
         {data.funds.map(item => item.fund + ' ' + money(item.amount_minor)).join(' + ')}{data.funds.length ? ' = ' : ''}<strong>{money(data.invested_minor)}</strong>
         <small>{data.count} installment{data.count === 1 ? '' : 's'} in {data.funds.length} fund{data.funds.length === 1 ? '' : 's'}, proved by {proofCount} confirmation email{proofCount === 1 ? '' : 's'}. Each installment is counted once however many emails confirm it, and only when its amount is proved: a distributor's table must add up to the total printed in it, and a fund house's confirmation must satisfy units × NAV = amount. Everything is read on this computer; investment emails reach AI services only as "an investment record". Investments are never added to spent.</small>
       </p>
+      {/* Each fund with its installments: a fund's total is several SIPs, never one payment. */}
+      <ul className='invest-funds' aria-label='Each fund and its installments'>{data.funds.map(fund => {
+        const parts = data.installments.filter(item => item.counted && item.fund === fund.fund && item.amount_minor !== null);
+        return <li key={fund.fund}>
+          <span className='invest-fund-name'><strong>{fund.fund}</strong><small>{fund.count} SIP installment{fund.count === 1 ? '' : 's'}</small></span>
+          <span className='invest-fund-parts'>{parts.length > 1 ? parts.map(item => money(item.amount_minor)).join(' + ') + ' =' : ''}</span>
+          <strong className='money-amount'>{money(fund.amount_minor)}</strong>
+        </li>;
+      })}</ul>
       {data.incomplete && <p className='money-warning' role='status'><TriangleAlert size={14} aria-hidden='true' />
         Incomplete: {data.incomplete.found} of your usual {data.incomplete.usual} installments have a confirmation saved for {month}{data.incomplete.missing_funds.length ? ` (no confirmation found for ${data.incomplete.missing_funds.join(', ')})` : ''}. Missing installments are not estimated.</p>}
       {data.unstated > 0 && <p className='money-warning'><TriangleAlert size={14} aria-hidden='true' />
@@ -342,6 +351,8 @@ export function MoneyPanel({ snapshot, loading = false, query, setQuery, disable
         <button className='filter-chip' aria-label='Previous month' title='Previous month (Left arrow)' onClick={() => goMonth(-1)}><ChevronLeft size={14} /></button>
         <strong>{monthLabel(month)}</strong>
         <button className='filter-chip' aria-label='Next month' title='Next month (Right arrow)' onClick={() => goMonth(1)}><ChevronRight size={14} /></button>
+        {summary.today && <span className='money-today'>Today, <time dateTime={summary.today}>{formatDay(summary.today)}</time>
+          {summary.today.slice(0, 7) !== month && <button type='button' className='link-button' onClick={() => setQuery(previous => ({ ...previous, ledgerMonth: summary.today.slice(0, 7), ledgerOffset: 0 }))}>This month</button>}</span>}
       </div>}
     </div>
     <div className={'money-body' + (loading ? ' busy' : '')} aria-busy={loading}>

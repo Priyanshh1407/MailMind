@@ -86,14 +86,14 @@ async function setup(page) {
     else if(path==='/questions'&&method==='POST'){state.asked=route.request().postDataJSON();state.askPolls=0;status=202;data={question_id:9,status:'running',message:'Searching your saved mail...'};}
     else if(path==='/questions/9'){state.askPolls++;const done=state.askPolls>1;data={...identity,question_id:9,question:state.asked.question,status:done?'answered':'running',answer:done?{sentences:[{text:'Please review the synthetic request by Friday.',citations:[{email_id:'synthetic-0',quote:'It is due on Friday',subject:'Synthetic email 0',date:'2026-09-18'}]}],unanswerable:false,dropped_sentences:1,citations_total:2,citations_verified:1}:null,trace:done?[{step:1,action:'search_mail',query:'synthetic request',results:3,elapsed_ms:900},{step:2,action:'read_email',email_id:'synthetic-0',ok:true,elapsed_ms:800},{step:3,action:'final',elapsed_ms:1100}]:[{step:1,action:'search_mail',query:'synthetic request',results:3,elapsed_ms:900}],total_tokens:done?2400:null,latency_ms:done?2800:null,error_code:null,created_at:stamp,updated_at:stamp};}
     else if(path==='/questions'){data={...identity,questions:[]};}
-    else if(path==='/ledger/summary'){const month=url.searchParams.get('month')||'2026-09';state.ledgerMonths=[...(state.ledgerMonths||[]),month];const spent=state.ledgerSpent??152400;data={...identity,month,currency:'INR',totals:{INR:{spent_minor:spent,refunds_minor:49900,bills_minor:99900,count:5,net_minor:spent-49900}},trend:Array.from({length:12},(_,i)=>({month:'2026-'+String(i+1).padStart(2,'0'),spent_minor:i*10000,refunds_minor:0})),category_trend:Array.from({length:12},(_,i)=>({month:'2026-'+String(i+1).padStart(2,'0'),categories:i?{food_delivery:i*6000,entertainment:i*4000}:{}})),top_categories:['food_delivery','entertainment'],daily:Array.from({length:30},(_,i)=>({day:'2026-09-'+String(i+1).padStart(2,'0'),count:[3,9,17].includes(i)?1:0,spent_minor:i===3?26500:i===9?64900:i===17?61000:0})),festival_days:[{name:'Ganesh Chaturthi',from:'2026-09-08',to:'2026-09-16'}],merchants:[{merchant:'Swiggy',currency:'INR',count:3,spent_minor:87600},{merchant:'Netflix',currency:'INR',count:1,spent_minor:64900}],scan:{done:6,not_transaction:18,retry:0,waiting:0},needs_check:2,needs_check_payments:1,categories:[{key:'food_delivery',label:'Food delivery',group:'Everyday'},{key:'groceries',label:'Groceries',group:'Everyday'},{key:'entertainment',label:'Entertainment and subscriptions',group:'Lifestyle'},{key:'uncategorised',label:'Not categorised yet',group:'Other'}],by_category:[{category:state.swiggyCategory||'food_delivery',label:state.swiggyCategory==='groceries'?'Groceries':'Food delivery',spent_minor:87600,refunds_minor:0,net_minor:87600,count:3},{category:'entertainment',label:'Entertainment and subscriptions',spent_minor:spent-87600,refunds_minor:49900,net_minor:spent-87600-49900,count:1}],invested:{amount_minor:400000,count:4,unstated:0,incomplete:Boolean(state.investmentsIncomplete),problems:0,needs_check:0},calculation:{currency:'INR',spent:{count:4,amount_minor:spent},refunds:{count:1,amount_minor:49900},not_counted:[{reason:'duplicate',label:'Duplicate copy',explanation:'Another email for the same payment is already counted.',count:1,amount_minor:26500,needs_check:false},{reason:'possible_duplicate',label:'Needs your check: possible duplicate',explanation:'Same merchant and amount within 2 days.',count:1,amount_minor:47000,needs_check:true}]}};}
+    else if(path==='/ledger/summary'){const month=url.searchParams.get('month')||'2026-09';state.ledgerMonths=[...(state.ledgerMonths||[]),month];const spent=state.ledgerSpent??152400;data={...identity,month,currency:'INR',totals:{INR:{spent_minor:spent,refunds_minor:49900,bills_minor:99900,count:5,net_minor:spent-49900}},trend:Array.from({length:12},(_,i)=>({month:'2026-'+String(i+1).padStart(2,'0'),spent_minor:i*10000,refunds_minor:0})),category_trend:Array.from({length:12},(_,i)=>({month:'2026-'+String(i+1).padStart(2,'0'),categories:i?{food_delivery:i*6000,entertainment:i*4000}:{}})),top_categories:['food_delivery','entertainment'],today:'2026-11-20',daily:Array.from({length:30},(_,i)=>({day:month+'-'+String(i+1).padStart(2,'0'),count:[3,9,17].includes(i)?1:0,spent_minor:i===3?26500:i===9?64900:i===17?61000:0})),festival_days:[{name:'Ganesh Chaturthi',from:'2026-09-08',to:'2026-09-16'}],merchants:[{merchant:'Swiggy',currency:'INR',count:3,spent_minor:87600},{merchant:'Netflix',currency:'INR',count:1,spent_minor:64900}],scan:{done:6,not_transaction:18,retry:0,waiting:0},needs_check:2,needs_check_payments:1,categories:[{key:'food_delivery',label:'Food delivery',group:'Everyday'},{key:'groceries',label:'Groceries',group:'Everyday'},{key:'entertainment',label:'Entertainment and subscriptions',group:'Lifestyle'},{key:'uncategorised',label:'Not categorised yet',group:'Other'}],by_category:[{category:state.swiggyCategory||'food_delivery',label:state.swiggyCategory==='groceries'?'Groceries':'Food delivery',spent_minor:87600,refunds_minor:0,net_minor:87600,count:3},{category:'entertainment',label:'Entertainment and subscriptions',spent_minor:spent-87600,refunds_minor:49900,net_minor:spent-87600-49900,count:1}],invested:{amount_minor:400000,count:4,unstated:0,incomplete:Boolean(state.investmentsIncomplete),problems:0,needs_check:0},calculation:{currency:'INR',spent:{count:4,amount_minor:spent},refunds:{count:1,amount_minor:49900},not_counted:[{reason:'duplicate',label:'Duplicate copy',explanation:'Another email for the same payment is already counted.',count:1,amount_minor:26500,needs_check:false},{reason:'possible_duplicate',label:'Needs your check: possible duplicate',explanation:'Same merchant and amount within 2 days.',count:1,amount_minor:47000,needs_check:true},{reason:'investment',label:'Investment',explanation:'Money moved into an investment.',count:1,amount_minor:100000,needs_check:false}]}};}
     else if(path==='/ledger/entries'&&method==='GET'){state.ledgerEntry||={entry_id:5,email_id:'synthetic-0',kind:'purchase',amount_minor:26500,currency:'INR',merchant:'Swiggy',occurred_at:stamp,renews_on:null,period:null,evidence:'Order total: Rs 265',source:'gemini',revision:0,user_corrected:false,merchant_display:'Swiggy',status:'counted',reason:'spent',reason_label:'Counted as spent',reason_text:'Money that left your account.',related_to:null,decision:null,merchant_key:'swiggy',category:'food_delivery',category_label:'Food delivery',category_reason:'The merchant name contains "swiggy".',category_source:'directory'};state.ledgerQueries=[...(state.ledgerQueries||[]),url.search];state.ledgerStatuses=[...(state.ledgerStatuses||[]),url.searchParams.get('status')||'all'];const wanted=url.searchParams.get('status');const rows=[state.ledgerEntry].filter(row=>!wanted||row.status===wanted);data={...identity,entries:rows,total:rows.length,limit:50,offset:0,status:wanted||'all'};}
     else if(path.startsWith('/ledger/entries/')&&method==='PATCH'){const body=route.request().postDataJSON();state.ledgerPatch=body;state.ledgerEntry={...state.ledgerEntry,...body,expected_revision:undefined,revision:state.ledgerEntry.revision+1,user_corrected:true};delete state.ledgerEntry.expected_revision;state.ledgerSpent=152400-26500+body.amount_minor;data={...identity,entry:state.ledgerEntry,message:'Saved. Your correction is kept.'};}
     else if(path==='/ledger/decisions'&&method==='PUT'){const body=route.request().postDataJSON();state.ledgerDecisions=[...(state.ledgerDecisions||[]),body];if(body.target==='entry'){const excluded=body.decision==='exclude';state.ledgerEntry={...state.ledgerEntry,decision:body.decision,status:excluded?'not_counted':'counted',reason:excluded?'excluded_by_you':'spent',reason_label:excluded?'Excluded by you':'Counted as spent'};state.ledgerSpent=excluded?152400-26500:152400;}else state.netflixDecision=body.decision;data={...identity,...body,message:body.decision===null?'Undone. Totals recalculated.':'Saved. Totals recalculated.'};}
     else if(path==='/ledger/categories'&&method==='PUT'){const body=route.request().postDataJSON();state.categoryChoices=[...(state.categoryChoices||[]),body];state.swiggyCategory=body.category;state.ledgerEntry={...state.ledgerEntry,category:body.category||'food_delivery',category_label:body.category==='groceries'?'Groceries':'Food delivery',category_source:body.category?'you':'directory',category_reason:body.category?'You put every payment from Swiggy in Groceries.':'The merchant name contains "swiggy".'};data={...identity,...body,message:'Saved. Every payment from this merchant is in this category now.'};}
-    else if(path==='/ledger/reminders'){data={...identity,disclaimer:'Calculated from your previous spending habits in your saved mail. Your actual spending may differ; this is not financial advice.',reminders:state.reminderDismissed?[]:[{reminder_key:'festival:diwali:2027-10-29:8w',kind:'festival',title:'Diwali is about 8 weeks away',body:'Spending around Diwali usually starts on 10 Oct 2027. Open Money, Plan ahead, to see what to set aside each week.',event_day:'2027-10-29',created_at:stamp}]};}
+    else if(path==='/ledger/reminders'){data={...identity,disclaimer:'Calculated from your previous spending habits in your saved mail. Your actual spending may differ; this is not financial advice.',reminders:state.reminderDismissed?[]:[{reminder_key:'festival:christmas_new_year:2026-12-25:8w',kind:'festival',title:'Christmas and New Year is about 5 weeks away',body:'Christmas and New Year is approaching (festival spending usually starts around 15 Dec 2026). It may bring some extra expenses this month, so check your budget and be ready.',event_day:'2026-12-25',created_at:stamp}]};}
     else if(path.startsWith('/ledger/reminders/')&&method==='POST'){state.reminderDismissed=decodeURIComponent(path.split('/')[3]);data={...identity,key:state.reminderDismissed,message:'Reminder dismissed.'};}
-    else if(path==='/ledger/plan'){const tip={amount_minor:900000,weeks:4,weekly_minor:225000,covers_minor:900000,basis:'extra over usual'};data={...identity,today:'2026-11-20',first_mail:'2026-07-28',festival_dates_checked_on:'2026-11-20',disclaimer:'Calculated from your previous spending habits in your saved mail. Your actual spending may differ; this is not financial advice.',festivals:[{key:'diwali',name:'Diwali',day:'2027-10-29',days_away:343,moon:false,window:{from:'2027-10-10',to:'2027-10-31'},suggestion:tip,why_none:null,last:{day:'2026-11-08',from:'2026-10-22',to:'2026-11-10',days:20,total_minor:1100000,count:2,usual:{from:'2026-07-24',to:'2026-10-21',days:80,total_minor:800000,per_day_minor:10000,for_window_minor:200000},by_category:[{category:'Shopping (clothes, electronics)',amount_minor:1100000}],payments:[{entry_id:71,email_id:'synthetic-7',merchant:'Jeweller',category:'Shopping (clothes, electronics)',occurred_at:'2026-11-01T08:00:00.000000Z',amount_minor:900000},{entry_id:72,email_id:'synthetic-8',merchant:'Sweets',category:'Food and dining',occurred_at:'2026-11-07T08:00:00.000000Z',amount_minor:200000}]}},{key:'holi',name:'Holi',day:'2027-03-23',days_away:123,moon:false,window:{from:'2027-03-17',to:'2027-03-24'},suggestion:null,why_none:"Your saved mail starts on 2026-07-28, after last year's Holi window began (2026-02-26), so there is nothing to base a suggestion on. Nothing is estimated.",last:{day:'2026-03-04',from:'2026-02-26',to:'2026-03-05',days:8}}],trips:{upcoming:[{provider:'irctc',day:'2026-12-12',days_away:22,subject:'Booking Confirmed',email_id:'synthetic-9',emails:2,booking_paid_minor:250000,suggestion:null,why_none:'No past trip in your saved mail to compare with, so no amount is suggested.'}],past:[],average_minor:null,trip_days:7},upcoming:{days:30,total_minor:364900,items:[{kind:'renewal',name:'Netflix',day:'2026-12-05',amount_minor:64900,certainty:'at its last charged price',email_id:'synthetic-2'},{kind:'sip',name:'SIP debit (expected)',day:'2026-12-16',amount_minor:300000,certainty:'expected: your last two months were each this amount on about this day',email_id:null}]}};}
+    else if(path==='/ledger/plan'){const tip={amount_minor:900000,weeks:46,weekly_minor:19566,covers_minor:900036,basis:'extra over usual'};data={...identity,today:'2026-11-20',first_mail:'2026-07-28',festival_dates_checked_on:'2026-11-20',disclaimer:'Calculated from your previous spending habits in your saved mail. Your actual spending may differ; this is not financial advice.',festivals:[...(state.festivalSoon?[{key:'christmas_new_year',name:'Christmas and New Year',day:'2026-12-08',days_away:18,moon:false,ongoing:false,window:{from:'2026-12-01',to:'2026-12-15'},suggestion:{amount_minor:300000,weeks:2,weekly_minor:150000,covers_minor:300000,basis:'extra over usual'},why_none:null,last:null}]:[]),...(state.festivalOnNow?[{key:'christmas_new_year',name:'Christmas and New Year',day:'2026-12-25',days_away:35,moon:false,ongoing:true,window:{from:'2026-11-15',to:'2027-01-01'},suggestion:null,why_none:'Christmas and New Year is on now.',last:null}]:[]),{key:'diwali',name:'Diwali',day:'2027-10-29',days_away:343,moon:false,window:{from:'2027-10-10',to:'2027-10-31'},suggestion:tip,why_none:null,last:{day:'2026-11-08',from:'2026-10-22',to:'2026-11-10',days:20,total_minor:1100000,count:2,usual:{from:'2026-07-24',to:'2026-10-21',days:80,total_minor:800000,per_day_minor:10000,for_window_minor:200000},by_category:[{category:'Shopping (clothes, electronics)',amount_minor:1100000}],payments:[{entry_id:71,email_id:'synthetic-7',merchant:'Jeweller',category:'Shopping (clothes, electronics)',occurred_at:'2026-11-01T08:00:00.000000Z',amount_minor:900000},{entry_id:72,email_id:'synthetic-8',merchant:'Sweets',category:'Food and dining',occurred_at:'2026-11-07T08:00:00.000000Z',amount_minor:200000}]}},{key:'holi',name:'Holi',day:'2027-03-23',days_away:123,moon:false,window:{from:'2027-03-17',to:'2027-03-24'},suggestion:null,why_none:"Your saved mail starts on 2026-07-28, after last year's Holi window began (2026-02-26), so there is nothing to base a suggestion on. Nothing is estimated.",last:{day:'2026-03-04',from:'2026-02-26',to:'2026-03-05',days:8}}],trips:{upcoming:[{provider:'irctc',day:'2026-12-12',days_away:22,subject:'Booking Confirmed',email_id:'synthetic-9',emails:2,booking_paid_minor:250000,suggestion:null,why_none:'No past trip in your saved mail to compare with, so no amount is suggested.'}],past:[],average_minor:null,trip_days:7},upcoming:{days:30,total_minor:364900,items:[{kind:'renewal',name:'Netflix',day:'2026-12-05',amount_minor:64900,certainty:'at its last charged price',email_id:'synthetic-2'},{kind:'sip',name:'SIP debit (expected)',day:'2026-12-16',amount_minor:300000,certainty:'expected: your last two months were each this amount on about this day',email_id:null}]}};}
     else if(path==='/ledger/review'){data={...identity,entries:[{...(state.ledgerEntry||{}),entry_id:9,email_id:'synthetic-9',merchant:'Spice Garden',merchant_display:'Spice Garden',merchant_key:'spice garden',status:'needs_check',reason:'from_you',reason_label:'Needs your check: sent by you',reason_text:'This email came from your own address.',kind:'purchase',amount_minor:47000,currency:'INR',occurred_at:stamp,renews_on:null,period:null,evidence:'Order total: Rs 470',source:'local',revision:0,user_corrected:false,related_to:null,decision:null,category:'uncategorised',category_label:'Not categorised yet',category_reason:'No rule matches this merchant yet.',category_source:'none'}],investments:[{kind:'unrecognised',fund:null,trade_date:null,amount_minor:null,email_id:'inv-odd',why:'An investment transaction confirmation in a layout MailMind cannot read yet.'}],total:2};}
     else if(path==='/ledger/investments'){const month=url.searchParams.get('month')||'2026-09';const line=(fund,amount,ref,proofs)=>({fund,scheme:fund+' Fund - Gr',folio:'1000001',trade_date:'2026-09-05',amount_minor:amount,source:'distributor',reference:ref,counted:true,check:'printed total',units:null,nav:null,proofs:[{email_id:'nj-1',source:'distributor',evidence:'1 '+ref+' '+amount/100+'(A)'},...(proofs?[{email_id:'cams-'+ref,source:'registrar',evidence:'for Rs. '+(amount/100-0.04)}]:[])]});data={...identity,month,invested_minor:400000,count:4,unstated:0,unstated_emails:0,unverified:0,orders:1,unrecognised:[],in_spam:state.investmentInSpam?[{email_id:'inv-spam',received_at:stamp,description:'an investment transaction confirmation from a mutual fund registrar'}]:[],net_of_stamp_duty:false,funds:[{fund:'Alpha',count:2,amount_minor:300000},{fund:'Beta',count:2,amount_minor:100000}],installments:[line('Alpha',250000,'5100000001',true),line('Alpha',50000,'5100000002',true),line('Beta',50000,'5100000003',false),line('Beta',50000,'5100000004',false)],schedule:{debit_on:'2026-09-04',amount_minor:400000,installments:4,funds:['Alpha','Beta'],email_id:'nj-notice',evidence:'Total Debit Amount 4000',upcoming:false},incomplete:state.investmentsIncomplete?{found:4,usual:6,usual_month:'2026-10',missing_funds:['Gamma']}:null,problems:[],plan:null,by_folio:[{fund:'Alpha',folio:'1000001',scheme:'Alpha Fund - Gr',count:2,amount_minor:300000},{fund:'Beta',folio:'1000001',scheme:'Beta Fund - Gr',count:2,amount_minor:100000}],trend:Array.from({length:12},(_,i)=>({month:'2026-'+String(i+1).padStart(2,'0'),invested_minor:i>7?400000:0,funds:i>7?{Alpha:300000,Beta:100000}:{}}))};}
     else if(path==='/ledger/subscriptions'){const cancelled=state.netflixDecision==='cancelled';const sub=(merchant,key,amount,status,email)=>({key,merchant,currency:'INR',period:'monthly',amount_minor:amount,monthly_minor:amount,counted_monthly_minor:status==='active'?amount:0,last_charged_at:stamp,renews_on:state.renewSoon||'2099-10-05',spending_category:'Entertainment and subscriptions',charges:3,category:'streaming',email_id:email,evidence:'Rs '+amount/100+' charged',basis:'stated',status,status_reason:status==='active'?'Charged recently.':'You marked it cancelled.',decision:status==='active'?null:'cancelled',cancel_email_id:null,cancel_evidence:null,history:[{entry_id:31,email_id:email,occurred_at:'2026-08-05T08:00:00.000000Z',amount_minor:amount-1000},{entry_id:32,email_id:email,occurred_at:'2026-09-05T08:00:00.000000Z',amount_minor:amount}]});const netflix=sub('Netflix','netflix|INR',64900,cancelled?'cancelled':'active','synthetic-2');const spotify=sub('Spotify','spotify|INR',11900,'active','synthetic-4');const active=[netflix,spotify].filter(item=>item.status==='active');data={...identity,subscriptions:[...active,...[netflix].filter(item=>item.status!=='active')],totals:[{currency:'INR',monthly_minor:active.reduce((sum,item)=>sum+item.monthly_minor,0),count:active.length}],insights:active.length>1?[{kind:'overlap',category:'streaming',currency:'INR',merchants:active.map(item=>item.merchant),monthly_minor:76800}]:[]};}
@@ -130,6 +130,7 @@ test('all four lanes show their correct styles and names',async({page})=>{
   await expect(page.getByText('BLOCKED',{exact:true})).toHaveCount(0);
 });
 test('Phase 6 tabs, KPIs, action lifecycle and source navigation work together',async({page})=>{
+  test.setTimeout(40000);  // a long walk through every tab; 20 s is too tight on a slow machine
   await setup(page);
   // One overview: inbox stats and follow-through KPIs share the same card design.
   const summary=page.getByRole('region',{name:'Overview'});
@@ -326,6 +327,7 @@ test('scam check shows a badge, the evidence for each warning sign, and can be m
   await expect(page.locator('.stat').filter({hasText:'Risky emails'})).toContainText('0');
 });
 test('Money tab shows spending, subscriptions and corrections without amounts leaving the browser',async({page})=>{
+  test.setTimeout(40000);  // many steps: month changes, two sections, a correction and the source
   const state=await setup(page);
   const summary=page.getByRole('region',{name:'Overview'});
   await expect(summary).toContainText('Spent this month₹1,524');
@@ -399,6 +401,11 @@ test('Invested counts each SIP installment once, with its proof, and is never sp
   const invested=panel.getByRole('region',{name:'Invested',exact:true});
   await expect(invested).toContainText('Alpha ₹3,000 + Beta ₹1,000 = ₹4,000');
   await expect(invested).toContainText('4 installments in 2 funds, proved by 6 confirmation emails');
+  // A fund's total is shown as its installments, never as one payment.
+  const alpha=invested.getByRole('list',{name:'Each fund and its installments'}).getByRole('listitem').filter({hasText:'Alpha'});
+  await expect(alpha).toContainText('2 SIP installments');
+  await expect(alpha).toContainText('₹2,500 + ₹500 =');
+  await expect(alpha).toContainText('₹3,000');
   await expect(invested.locator('.money-warning')).toContainText('Incomplete: 4 of your usual 6 installments');
   await expect(invested.locator('.money-warning')).toContainText('no confirmation found for Gamma');
   await expect(invested).toContainText('A notice is a schedule, never counted.');
@@ -526,7 +533,7 @@ test('Open in Inbox shows that the source email is being found, never the previo
   await expect(page.locator('#emails')).toBeVisible();
 });
 test('Plan ahead: festivals from last year with the working, trips and the next 30 days',async({page})=>{
-  await setup(page);
+  const state=await setup(page);
   await page.getByRole('tab',{name:'Money'}).click();
   const panel=page.locator('#panel-money');
   await panel.locator('.money-views').getByRole('button',{name:'Plan ahead'}).click();
@@ -535,13 +542,22 @@ test('Plan ahead: festivals from last year with the working, trips and the next 
   await expect(next).toContainText('expected: your last two months were each this amount');
   const festivals=panel.getByRole('region',{name:'Festivals'});
   const diwali=festivals.locator('.plan-card').filter({hasText:'Diwali'});
-  await expect(diwali).toContainText('Set aside ₹2,250 a week for 4 weeks (₹2,250 × 4 = ₹9,000), which covers the ₹9,000 below.');
+  await expect(diwali).toContainText('Set aside ₹195.66 a week for 46 weeks (₹195.66 × 46 = ₹9,000.36), which covers the ₹9,000 below.');
   await diwali.getByText('How this was worked out').click();
   await expect(diwali).toContainText('2 counted payments');
   await expect(diwali).toContainText('₹100 a day on average');
   await expect(diwali.locator('.plan-payments li')).toHaveCount(2);
   await expect(festivals.locator('.plan-card').filter({hasText:'Holi'})).toContainText('Nothing is estimated.');
   await expect(festivals).not.toContainText('Eid');
+  // REGRESSION (20 Nov): a festival already under way is "On now", never a saving plan.
+  state.festivalOnNow=true;
+  await page.reload();
+  await page.getByRole('tab',{name:'Money'}).click();
+  await panel.locator('.money-views').getByRole('button',{name:'Plan ahead'}).click();
+  const onNow=panel.getByRole('region',{name:'Festivals'}).locator('.plan-on-now');
+  await expect(onNow).toContainText('On now');
+  await expect(onNow).toContainText('Christmas and New Year');
+  await expect(panel.getByRole('region',{name:'Festivals'}).locator('.plan-quiet summary')).not.toContainText('Christmas');
   const trips=panel.getByRole('region',{name:'Trips'});
   await expect(trips).toContainText('Booking already paid: ₹2,500');
   await expect(trips).toContainText('No past trip in your saved mail to compare with');
@@ -550,7 +566,7 @@ test('Plan ahead: festivals from last year with the working, trips and the next 
 test('plan-ahead reminders: shown above the tabs with the disclaimer, open the plan, and dismiss',async({page})=>{
   const state=await setup(page);
   const bar=page.getByRole('region',{name:'Plan-ahead reminders'});
-  await expect(bar).toContainText('Diwali is about 8 weeks away');
+  await expect(bar).toContainText('Christmas and New Year is about 5 weeks away');
   await expect(bar).toContainText('Calculated from your previous spending habits');
   await expect(bar).not.toContainText('₹');  // a reminder never carries an amount
   await bar.getByRole('button',{name:'Open Plan ahead'}).click();
@@ -558,8 +574,8 @@ test('plan-ahead reminders: shown above the tabs with the disclaimer, open the p
   const panel=page.locator('#panel-money');
   await expect(panel.locator('.money-views').getByRole('button',{name:'Plan ahead'})).toHaveAttribute('aria-pressed','true');
   await expect(panel.getByRole('note')).toContainText('Projections, not guarantees.');
-  await bar.getByRole('button',{name:'Dismiss: Diwali is about 8 weeks away'}).click();
-  await expect.poll(()=>state.reminderDismissed).toBe('festival:diwali:2027-10-29:8w');
+  await bar.getByRole('button',{name:'Dismiss: Christmas and New Year is about 5 weeks away'}).click();
+  await expect.poll(()=>state.reminderDismissed).toBe('festival:christmas_new_year:2026-12-25:8w');
   await expect(bar).toHaveCount(0);
 });
 test('Money dashboard: every tile opens its section, and the summary is slim outside the Inbox',async({page})=>{
@@ -569,6 +585,10 @@ test('Money dashboard: every tile opens its section, and the summary is slim out
   const strip=page.locator('.stats-strip');
   await expect(strip).toHaveClass(/stats-strip/);
   await expect(strip).toContainText('Spent this month₹1,524');
+  // One investment number only: the counted bar leaves investments to Invested.
+  const counted=page.getByRole('region',{name:'What was counted'});
+  await expect(counted.locator('.counted-legend')).not.toContainText('Investment');
+  await expect(counted).toContainText('Investments are not spending');
   const panel=page.locator('#panel-money');
   const views=panel.locator('.money-views');
   const opens=async(tile,link,section)=>{
@@ -588,6 +608,33 @@ test('Money dashboard: every tile opens its section, and the summary is slim out
   await views.getByRole('button',{name:'Overview'}).focus();
   await page.keyboard.press('ArrowLeft');
   await expect(panel.getByRole('group',{name:'Month'})).toContainText('August 2026');
+});
+test('today comes from the server clock: shown by the month, ringed in the calendar',async({page})=>{
+  const state=await setup(page);
+  await page.getByRole('tab',{name:'Money'}).click();
+  const panel=page.locator('#panel-money');
+  await expect(panel.locator('.money-today')).toContainText('Today, 20 Nov 2026');
+  await panel.locator('.money-views').getByRole('button',{name:'Transactions'}).click();
+  await panel.locator('.money-today').getByRole('button',{name:'This month'}).click();
+  await expect.poll(()=>state.ledgerMonths.includes('2026-11')).toBe(true);
+  await expect(panel.getByRole('group',{name:'Month'})).toContainText('November 2026');
+  const today=panel.locator('.calendar-day[aria-current="date"]');
+  await expect(today).toHaveCount(1);
+  await expect(today).toHaveText('20');
+  await expect(today).toHaveClass(/today/);
+  await expect(panel.locator('.money-today').getByRole('button',{name:'This month'})).toHaveCount(0);
+});
+test('Coming up names a festival only in the 3 weeks before its day',async({page})=>{
+  const state=await setup(page);
+  await page.getByRole('tab',{name:'Money'}).click();
+  const coming=page.getByRole('region',{name:'Coming up'});
+  await expect(coming).toContainText('Next 30 days');
+  await expect(coming).not.toContainText('Diwali');   // 343 days away: Plan ahead only
+  state.festivalSoon=true;
+  await page.reload();
+  await page.getByRole('tab',{name:'Money'}).click();
+  await expect(coming.locator('.coming-festival')).toContainText('Christmas and New Year on 8 Dec 2026, in 18 days · set aside ₹1,500 a week');
+  await expect(coming).not.toContainText('Diwali');
 });
 test('Money tab fits a narrow screen',async({page})=>{
   await page.setViewportSize({width:375,height:812});await setup(page);

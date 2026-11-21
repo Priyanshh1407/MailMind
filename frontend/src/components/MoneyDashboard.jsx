@@ -24,16 +24,22 @@ function Figure({ icon: Icon, label, value, note, tone = '', onClick }) {
 
 // "What was counted": the month's payments as one bar, counted first, then
 // everything left out by reason. Every segment is a sum of listed payments.
-function CountedBar({ calculation, onPick }) {
+// Investments are not spending and have their own figure (Invested, built
+// from the distributor's statement), so they are left out of this bar: one
+// investment number on the dashboard, never two that disagree.
+function CountedBar({ calculation, onPick, onInvested }) {
   const money = minor => formatMoney(minor, calculation.currency);
   const segments = [
     { key: 'spent', label: 'Counted as spent', amount: calculation.spent.amount_minor, tone: 'counted', status: 'counted' },
     { key: 'refunds', label: 'Refunds', amount: calculation.refunds.amount_minor, tone: 'refund', status: 'counted' },
-    ...calculation.not_counted.map(item => ({ key: item.reason, label: item.label, amount: item.amount_minor,
+    ...calculation.not_counted.filter(item => item.reason !== 'investment').map(item => ({ key: item.reason, label: item.label, amount: item.amount_minor,
       tone: item.needs_check ? 'check' : 'left-out', status: item.needs_check ? 'needs_check' : 'not_counted' })),
   ].filter(item => item.amount > 0);
   const total = segments.reduce((sum, item) => sum + item.amount, 0);
-  if (!total) return <p className='breakdown-empty'>No payments found this month.</p>;
+  const invested = calculation.not_counted.some(item => item.reason === 'investment');
+  const note = invested && <p className='usage-note counted-invest-note'>Investments are not spending, so they are not in this bar.{' '}
+    <button type='button' className='link-button' onClick={onInvested}>See Invested</button></p>;
+  if (!total) return <><p className='breakdown-empty'>No spending payments found this month.</p>{note}</>;
   return <div className='counted'>
     <div className='counted-bar' role='img' aria-label={'Payments this month: ' + segments.map(item => item.label + ' ' + money(item.amount)).join(', ')}>
       {segments.map(item => <button key={item.key} type='button' className={'counted-seg ' + item.tone} style={{ flexGrow: item.amount }}
@@ -42,6 +48,7 @@ function CountedBar({ calculation, onPick }) {
     <ul className='counted-legend'>{segments.map(item => <li key={item.key}>
       <span className={'swatch ' + item.tone} aria-hidden='true' />{item.label}<strong>{money(item.amount)}</strong>
     </li>)}</ul>
+    {note}
   </div>;
 }
 
@@ -57,10 +64,15 @@ function MerchantBars({ merchants, onPick }) {
   </li>)}</ul>;
 }
 
+const FESTIVAL_SOON_DAYS = 21;
+
 function ComingUp({ plan, subscriptions, onPlan }) {
   if (!plan) return chartFallback;
   const items = plan.upcoming.items.slice(0, 4);
-  const festival = plan.festivals.find(item => item.suggestion && item.suggestion.weeks > 0);
+  // A festival shows here only in the last 3 weeks before its day (not months
+  // ahead, not once it has begun); the full year stays in Plan ahead, and the
+  // reminders keep their own timing.
+  const festival = plan.festivals.find(item => !item.ongoing && item.days_away > 0 && item.days_away <= FESTIVAL_SOON_DAYS);
   const next = (subscriptions || []).filter(item => item.status === 'active' && daysUntil(item.renews_on) >= 0)
     .sort((a, b) => a.renews_on.localeCompare(b.renews_on))[0];
   return <>
@@ -70,7 +82,8 @@ function ComingUp({ plan, subscriptions, onPlan }) {
     {items.length > 0 && <p className='coming-total'>Next 30 days: <strong>{formatMoney(plan.upcoming.total_minor, 'INR')}</strong></p>}
     {!items.length && next && <p className='coming-total'>Next renewal: {next.merchant} on {formatDay(next.renews_on)}</p>}
     {festival && <button type='button' className='coming-festival' onClick={onPlan}>
-      <strong>{festival.name}</strong> in {Math.round(festival.days_away / 7)} weeks · set aside {formatMoney(festival.suggestion.weekly_minor, 'INR')} a week
+      <strong>{festival.name}</strong> on {formatDay(festival.day)}, {festival.days_away === 1 ? 'tomorrow' : `in ${festival.days_away} days`}
+      {festival.suggestion?.weeks > 0 ? ` · set aside ${formatMoney(festival.suggestion.weekly_minor, 'INR')} a week` : ''}
     </button>}
     <p className='plan-disclaimer'>Projections from your previous spending; actual spending may differ.</p>
   </>;
@@ -140,7 +153,8 @@ export function MoneyDashboard({ summary, ledger, monthly, activeCount, reviewCo
         <p className='dash-note'>Categories come from merchant names on this computer. Alcohol counts as Food and dining.</p>
       </Tile>
       <Tile title='What was counted' link='See the working' onLink={() => document.getElementById('money-working')?.setAttribute('open', '')}>
-        <CountedBar calculation={summary.calculation} onPick={status => status === 'needs_check' ? setView('review') : drill({ status })} />
+        <CountedBar calculation={summary.calculation} onPick={status => status === 'needs_check' ? setView('review') : drill({ status })}
+          onInvested={() => setView('investments')} />
         <h4 className='dash-subhead'>Top merchants</h4>
         <MerchantBars merchants={summary.merchants} onPick={merchant => drill({ status: 'counted', search: merchant })} />
       </Tile>

@@ -43,13 +43,22 @@ def _nice(day):
     return f'{value.day} {value.strftime("%b %Y")}'
 
 
+def _away(days):
+    """How far off the festival day really is, in words."""
+    if days <= 1:
+        return 'tomorrow' if days == 1 else 'today'
+    if days < 14:
+        return f'in {days} days'
+    return f'about {round(days / 7)} weeks away'
+
+
 def due(plan, today):
     """The reminders due today from a plan: (key, title, body, kind, event_day)."""
     found = []
     for item in plan['festivals']:
         tip = item.get('suggestion')
         until = _days(item['window']['from'], today)
-        for days, step, words in FESTIVAL_STEPS:
+        for days, step, _words in FESTIVAL_STEPS:
             if 0 < until <= days:
                 starts = _nice(item['window']['from'])
                 if tip and tip.get('weeks'):
@@ -58,7 +67,11 @@ def due(plan, today):
                 else:
                     body = (f"{item['name']} is approaching (festival spending usually starts around {starts}). It may "
                             'bring some extra expenses this month, so check your budget and be ready.')
-                found.append((f"festival:{item['key']}:{item['day']}:{step}", f"{item['name']} is {words} away", body,
+                # The step (2w/8w) only decides when to remind; the title says
+                # how far the festival day really is (REGRESSION: on 20 Nov,
+                # Christmas, 35 days away, was titled "about 8 weeks away").
+                found.append((f"festival:{item['key']}:{item['day']}:{step}",
+                              f"{item['name']} is {_away(_days(item['day'], today))}", body,
                               'festival', item['day']))
                 break  # only the nearest step that is due
     for item in plan['upcoming']['items']:

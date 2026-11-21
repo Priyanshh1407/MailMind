@@ -312,7 +312,10 @@ def ledger_summary(conn, account_id, month, today=None):
              AND (s.email_id IS NULL OR s.extraction_version!=?)""",
         (account_id, EXTRACTION_VERSION)).fetchone()[0]
     invested = investments(conn, account_id, month, today)
-    return {'month': month, 'currency': currency, 'totals': totals, 'trend': trend,
+    # "Today" comes from this computer's clock, in India time, every time it
+    # is asked; the browser shows this day, never its own guess.
+    clock_today = today or datetime.now(ZoneInfo(DEFAULT_TIMEZONE)).date()
+    return {'month': month, 'today': clock_today.isoformat(), 'currency': currency, 'totals': totals, 'trend': trend,
             'invested': {'amount_minor': invested['invested_minor'], 'count': invested['count'],
                          'unstated': invested['unstated'], 'incomplete': invested['incomplete'] is not None,
                          'problems': len(invested['problems']),
@@ -447,10 +450,17 @@ def export_csv(conn, account_id, **filters):
     for entry in rows:
         money_in = entry['kind'] == 'refund'
         quote = ' '.join((entry.get('evidence') or '').split())
+        # An investment amount never leaves the app, not even in a file you
+        # might share: the row stays (fund, date), the amount does not.
+        investment = entry['kind'] == 'investment'
+        if investment:
+            from .investment_privacy import guard_text
+            quote = guard_text('investment ' + quote)[len('investment '):]
         writer.writerow([_cell(item) for item in (
             _received(entry['occurred_at']).isoformat(), entry['merchant_display'], entry['category_label'],
             KIND_WORDS.get(entry['kind'], entry['kind']), STATUS_WORDS.get(entry['status'], entry['status']),
-            entry['reason_label'], 'In' if money_in else 'Out', _plain(entry['amount_minor']), entry['currency'],
+            entry['reason_label'], 'In' if money_in else 'Out',
+            'Hidden (investment)' if investment else _plain(entry['amount_minor']), entry['currency'],
             quote, 'Corrected by you' if entry.get('user_corrected') else SOURCE_WORDS.get(entry['source'], entry['source']),
             entry['email_id'])])
         if entry['status'] == 'counted':

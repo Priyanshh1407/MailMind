@@ -41,6 +41,17 @@ class DueTests(unittest.TestCase):
         approaching = next(body for key, _title, body, *_rest in holi if key.startswith('festival:holi'))
         self.assertIn('Holi is approaching', approaching)
         self.assertIn('extra expenses this month, so check your budget and be ready', approaching)
+        # REGRESSION (seen 20 Nov): the title named the step ("about 8
+        # weeks") for a festival 35 days away. It now says the real distance.
+        titles = {key: title for key, title, *_rest in due(plan(), date(2026, 11, 20))}
+        self.assertEqual(titles['festival:pongal:2027-01-15:8w'], 'Makar Sankranti / Pongal is about 8 weeks away')
+        near = {key: title for key, title, *_rest in due(plan(today='2026-12-30'), date(2026, 12, 30))}
+        self.assertEqual(near['festival:pongal:2027-01-15:2w'], 'Makar Sankranti / Pongal is about 2 weeks away')  # 16 days
+        christmas = {'key': 'christmas_new_year', 'name': 'Christmas and New Year', 'day': '2026-12-25',
+                     'window': {'from': '2026-12-15', 'to': '2027-01-01'}, 'suggestion': None}
+        title = next(title for key, title, *_rest in due({**plan(), 'festivals': [christmas]}, date(2026, 11, 20))
+                     if key.startswith('festival:christmas'))
+        self.assertEqual(title, 'Christmas and New Year is about 5 weeks away')
         # Too early for any of them.
         self.assertEqual(due(plan(festival_start='2027-06-01', renewal='2026-12-20', sip='2026-12-20', trip='2027-02-01'),
                              date(2026, 11, 20)), [])

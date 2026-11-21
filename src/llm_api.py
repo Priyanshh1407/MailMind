@@ -825,6 +825,9 @@ def call_structured(contents, *, system, schema, schema_name, settings, operatio
     """
     if settings.local_only:
         raise StructuredUnavailable('cloud_disabled_local_only', False)
+    # Last check before the text leaves this computer (src/investment_privacy.py).
+    from .investment_privacy import guard_payload
+    contents = guard_payload(contents)
     budget = RequestBudget(budget_seconds or settings.classification_budget_seconds)
     guard = before_request or nullcontext
     failures = []

@@ -65,6 +65,19 @@ class FestivalPlanTests(unittest.TestCase):
         self.assertLess(tip['covers_minor'] - tip['amount_minor'], tip['weeks'])  # by less than a paisa a week
         self.assertEqual(tip['weekly_minor'] * tip['weeks'], tip['covers_minor'])
 
+    def test_a_festival_already_under_way_is_on_now_with_nothing_to_set_aside(self):
+        # REGRESSION (seen 20 Nov): a festival whose spending had begun still
+        # read as upcoming ("starts within a week", a negative week count).
+        entries = [paid(date(2026, 7, 1) + timedelta(days=offset), 10000) for offset in range(130)]
+        entries.append(paid(date(2026, 11, 1), 900000, 'Jeweller'))
+        result = self.plan_for(entries, today=date(2027, 10, 20))  # Diwali 29 Oct 2027, its window began earlier
+        self.assertTrue(result['ongoing'])
+        self.assertIsNone(result['suggestion'])
+        self.assertIn('is on now', result['why_none'])
+        before = self.plan_for(entries, today=date(2027, 8, 1))
+        self.assertFalse(before['ongoing'])
+        self.assertGreater(before['suggestion']['weeks'], 0)
+
     def test_nothing_is_estimated_without_history(self):
         result = self.plan_for([paid(date(2026, 11, 10), 50000)], today=date(2026, 11, 20), first_mail=date(2026, 11, 1))
         self.assertIsNone(result['suggestion'])

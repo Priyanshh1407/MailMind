@@ -110,7 +110,16 @@ def festival_plan(context):
         last = next((other for other in history if other['key'] == item['key'] and other['day'] == last_day), None)
         plan = {'key': item['key'], 'name': item['name'], 'day': item['day'].isoformat(),
                 'window': {'from': item['start'].isoformat(), 'to': item['end'].isoformat()}, 'moon': item['moon'],
-                'days_away': (item['day'] - context.today).days, 'last': None, 'suggestion': None, 'why_none': None}
+                'days_away': (item['day'] - context.today).days, 'last': None, 'suggestion': None, 'why_none': None,
+                'ongoing': item['start'] <= context.today}
+        if plan['ongoing']:
+            # Festival spending has already begun: it is happening now, and
+            # there are no weeks left to set money aside (REGRESSION: this
+            # read as "starts within a week" with a negative week count).
+            plan['why_none'] = (f"{item['name']} is on now: festival spending usually began on "
+                                f"{item['start'].isoformat()}, so there is nothing left to set aside week by week.")
+            plans.append(plan)
+            continue
         if last is None:
             plan['why_none'] = 'MailMind has no date for last year\'s ' + item['name'] + '.'
             plans.append(plan)

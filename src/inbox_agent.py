@@ -244,6 +244,8 @@ class Tools:
                      'reason': entry['reason'], 'counted': entry['status'] == 'counted', 'note': entry['reason_label']}
                     for entry in load_book(conn, self.account_id).entries
                     # Copies and declined payments are not separate payments.
+                    # Amounts (investments included) reach the provider only
+                    # as placeholder tokens, filled in on this computer.
                     if entry['reason'] not in ('duplicate', 'failed') and start <= entry['occurred_at'] < end]
         if merchant:
             key = merchant_key(merchant)

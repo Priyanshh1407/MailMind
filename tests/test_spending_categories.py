@@ -110,6 +110,7 @@ class CategoryApiTests(ApiBase):
         self.assertEqual(len(summary['categories']), len(CATEGORIES))
         # Every chart adds up to the number beside it: the 12 months by category
         # to each month's spent, and the days of the month to the month.
+        self.assertRegex(summary['today'], r'^\d{4}-\d{2}-\d{2}$')  # from this computer's clock
         spent = summary['totals']['INR']['spent_minor']
         by_month = {row['month']: row['spent_minor'] for row in summary['trend']}
         for row in summary['category_trend']:

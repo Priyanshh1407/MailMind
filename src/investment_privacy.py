@@ -135,3 +135,63 @@ def records_in_spam(conn, account_id, limit=20):
             if len(found) >= limit:
                 break
     return found
+
+
+# ---- The last check before anything leaves this computer -------------------
+# `shield` replaces a whole investment record. This is the second, wider net,
+# applied at every exit (AI providers and Telegram), whatever path the text
+# took: near any investment word, a bare number that could be an amount,
+# units or a NAV (1,000 / 1000.00 / 12.3456) and any ISIN become placeholders.
+# Ordinary text with no investment word is untouched.
+_INVEST_WORD = re.compile(r'(?i)\b(?:sips?|systematic investment|mutual funds?|folios?|navs?|units?|schemes?|amcs?|'
+                          r'invest(?:ed|ment|ments|ing)?|redemptions?|allot(?:ted|ment)|isin|elss|demat|stocks?|shares?)\b')
+# A whole number, never part of a longer one: "81.0012," and "1,000." are
+# caught; "[AMOUNT_1]", "ledger:entry:123" and "2026-10-12" are not numbers here.
+_BARE_NUMBER = re.compile(r'(?<![\w:/\[-])(?<!\d[.,])(?:\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d+\.\d{2,4}|\d{3,7})'
+                          r'(?![\w/:\]-])(?![.,]\d)')
+_ISIN = re.compile(r'\bIN[EF][A-Z0-9]{9}\b')
+_YEAR = re.compile(r'(?:19|20)\d\d')
+_NEAR = 160
+
+
+def guard_text(text):
+    """`text` with every investment-like number near an investment word masked."""
+    if not isinstance(text, str) or not _INVEST_WORD.search(text):
+        return text
+    text = _ISIN.sub('[ISIN]', text)
+
+    def mask(match):
+        if _YEAR.fullmatch(match.group(0)):
+            return match.group(0)  # a year is a date, not an amount
+        window = text[max(0, match.start() - _NEAR):match.end() + _NEAR]
+        return '[AMOUNT]' if _INVEST_WORD.search(window) else match.group(0)
+    return _BARE_NUMBER.sub(mask, text)
+
+
+def _walk(value):
+    if isinstance(value, str):
+        return guard_text(value)
+    if isinstance(value, list):
+        return [_walk(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _walk(item) for key, item in value.items()}
+    return value
+
+
+def guard_payload(contents):
+    """A provider payload (text, JSON text, or a list/dict) with `guard_text`
+    applied to every string; JSON stays valid JSON, and an unchanged payload
+    is returned exactly as it was."""
+    import json
+    if isinstance(contents, (list, dict)):
+        return _walk(contents)
+    if not isinstance(contents, str):
+        return contents
+    try:
+        parsed = json.loads(contents)
+    except ValueError:
+        return guard_text(contents)
+    if not isinstance(parsed, (list, dict)):
+        return guard_text(contents)
+    guarded = _walk(parsed)
+    return contents if guarded == parsed else json.dumps(guarded, ensure_ascii=False)

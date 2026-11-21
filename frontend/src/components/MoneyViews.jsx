@@ -43,14 +43,16 @@ export function SpendingCalendar({ summary, selected, onDay }) {
       {Array.from({ length: lead }, (_, index) => <span key={'blank' + index} aria-hidden='true' />)}
       {days.map(row => {
         const festival = festive(row.day);
-        return <button key={row.day} type='button' className={'calendar-day level-' + level(row.spent_minor) + (festival ? ' festival' : '') + (selected === row.day ? ' selected' : '')}
-          disabled={!row.count} aria-pressed={selected === row.day}
+        const today = row.day === summary.today;
+        return <button key={row.day} type='button' className={'calendar-day level-' + level(row.spent_minor) + (festival ? ' festival' : '') + (today ? ' today' : '') + (summary.today && row.day > summary.today ? ' future' : '') + (selected === row.day ? ' selected' : '')}
+          disabled={!row.count} aria-pressed={selected === row.day} aria-current={today ? 'date' : undefined}
           title={`${formatDay(row.day)}: ${formatMoney(row.spent_minor, summary.currency)} in ${row.count} payment${row.count === 1 ? '' : 's'}${festival ? ' · ' + festival.name : ''}`}
-          aria-label={`${formatDay(row.day)}: ${formatMoney(row.spent_minor, summary.currency)}${festival ? ', ' + festival.name : ''}`}
+          aria-label={`${today ? 'Today, ' : ''}${formatDay(row.day)}: ${formatMoney(row.spent_minor, summary.currency)}${festival ? ', ' + festival.name : ''}`}
           onClick={() => onDay(row.day)}>{Number(row.day.slice(8))}</button>;
       })}
     </div>
     <p className='calendar-key'><span className='calendar-day level-1' aria-hidden='true' /> less <span className='calendar-day level-4' aria-hidden='true' /> more
+      {days.some(row => row.day === summary.today) && <><span className='calendar-day today' aria-hidden='true' /> today</>}
       {(summary.festival_days || []).length > 0 && <><span className='calendar-day festival' aria-hidden='true' /> {summary.festival_days.map(item => item.name).join(', ')}</>}</p>
   </section>;
 }
@@ -143,7 +145,9 @@ export function InvestmentTrend({ data }) {
   const series = [...order.slice(0, SERIES.length).map(fund => ({ key: fund, label: fund, color: color(fund) })),
     ...(order.length > SERIES.length ? [{ key: 'other', label: 'Other', color: OTHER }] : [])];
   const rows = data.trend.map(row => ({ month: row.month, total: row.invested_minor, parts: fold(row.funds) }));
-  const thisMonth = Object.entries(fold(data.trend.at(-1)?.funds)).map(([key, value]) => ({ key, label: key === 'other' ? 'Other' : key, value, color: key === 'other' ? OTHER : color(key) }));
+  const counts = Object.fromEntries((data.funds || []).map(item => [item.fund, item.count]));
+  const named = key => key === 'other' ? 'Other' : key + (counts[key] ? ` · ${counts[key]} SIP${counts[key] === 1 ? '' : 's'}` : '');
+  const thisMonth = Object.entries(fold(data.trend.at(-1)?.funds)).map(([key, value]) => ({ key, label: named(key), value, color: key === 'other' ? OTHER : color(key) }));
   return <div className='invest-charts'>
     <section className='dash-tile' aria-label='Invested by month'>
       <header><h3>Invested by month</h3></header>
@@ -193,13 +197,20 @@ const weeksText = weeks => weeks + ' week' + (weeks === 1 ? '' : 's');
 
 // One festival: last year's window, what it cost over usual, and the weekly
 // amount that covers it. Every number is shown with how it was made.
+// The festival's year is always shown: on 21 Nov 2026 "Diwali" alone read as
+// this year's Diwali (over on 10 Nov) when the card was for 29 Oct 2027.
+function awayText(days) {
+  if (days <= 1) return days === 1 ? 'tomorrow' : 'today';
+  return days < 14 ? `in ${days} days` : `about ${Math.round(days / 7)} weeks away`;
+}
+
 function FestivalCard({ item, onSource }) {
   const last = item.last;
   const tip = item.suggestion;
   return <li className='plan-card'>
     <div className='plan-card-head'>
-      <strong>{item.name}</strong>
-      <span>{shortDate(item.day)} · in {item.days_away} day{item.days_away === 1 ? '' : 's'}{item.moon ? ' · the date can move by a day' : ''}</span>
+      <strong>{item.name} {item.day.slice(0, 4)}</strong>
+      <span>{formatDay(item.day)} · {awayText(item.days_away)}{item.moon ? ' · the date can move by a day' : ''}</span>
     </div>
     {tip && tip.weeks > 0 && <p className='plan-tip'><Wallet size={14} aria-hidden='true' />Set aside <strong>{inr(tip.weekly_minor)} a week</strong> for {weeksText(tip.weeks)} ({inr(tip.weekly_minor)} × {tip.weeks} = {inr(tip.covers_minor)}), which covers the {inr(tip.amount_minor)} below.</p>}
     {item.why_none && <p className='money-rules'>{item.why_none}</p>}
@@ -223,8 +234,10 @@ function FestivalCard({ item, onSource }) {
 export function PlanAhead({ plan, onSource }) {
   if (!plan) return <p className='breakdown-empty' role='status'><span className='money-spinner' aria-hidden='true' />Working out what is coming...</p>;
   const { festivals, trips, upcoming } = plan;
-  const withTip = festivals.filter(item => item.suggestion && item.suggestion.weeks > 0);
-  const quiet = festivals.filter(item => !(item.suggestion && item.suggestion.weeks > 0));
+  // A festival whose spending has begun is happening now: no weeks left to save.
+  const onNow = festivals.filter(item => item.ongoing);
+  const withTip = festivals.filter(item => !item.ongoing && item.suggestion && item.suggestion.weeks > 0);
+  const quiet = festivals.filter(item => !item.ongoing && !(item.suggestion && item.suggestion.weeks > 0));
   return <div className='plan-ahead'>
     <p className='plan-disclaimer' role='note'><strong>Projections, not guarantees.</strong> {plan.disclaimer}</p>
     <PlanTimeline plan={plan} />
@@ -243,9 +256,10 @@ export function PlanAhead({ plan, onSource }) {
     <section className='plan-section' aria-label='Festivals'>
       <h3><PartyPopper size={15} aria-hidden='true' />Festivals in the next 12 months</h3>
       {withTip.length > 0 && <p className='money-rules'>Setting aside all of these together: {withTip.map(item => inr(item.suggestion.weekly_minor)).join(' + ')} = <strong>{inr(withTip.reduce((sum, item) => sum + item.suggestion.weekly_minor, 0))} a week</strong> for now (each one only until its own festival).</p>}
+      {onNow.map(item => <p key={'now' + item.key} className='plan-on-now'><span className='status-pill'>On now</span><strong>{item.name}</strong> {item.days_away > 0 ? `· the festival day is ${formatDay(item.day)}, in ${item.days_away} day${item.days_away === 1 ? '' : 's'}` : '· today'}. Festival spending has already begun, so nothing is set aside for it.</p>)}
       {withTip.length > 0 && <ul className='plan-cards'>{withTip.map(item => <FestivalCard key={item.key + item.day} item={item} onSource={onSource} />)}</ul>}
       {quiet.length > 0 && <details className='plan-quiet'>
-        <summary>No amount yet for {quiet.map(item => `${item.name} (${formatDay(item.day)})`).join(', ')}</summary>
+        <summary>No amount yet for {quiet.map(item => `${item.name} ${item.day.slice(0, 4)} (${formatDay(item.day)})`).join(', ')}</summary>
         <ul className='plan-cards'>{quiet.map(item => <FestivalCard key={item.key + item.day} item={item} onSource={onSource} />)}</ul>
       </details>}
       <p className='money-rules'>Each suggestion is what last year&apos;s same festival cost you over your usual spending, from your own counted payments. Festival dates were checked against published calendars on {shortDate(plan.festival_dates_checked_on)}. Your saved mail starts on {shortDate(plan.first_mail)}; festivals before that have nothing to go on, and nothing is estimated for them.</p>
