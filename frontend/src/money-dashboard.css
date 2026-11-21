@@ -1183,3 +1183,6 @@ button.money-metric:hover {
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
+
+/* The note under the counted bar: investments have their own figure. */
+.counted-invest-note { margin-top: 10px; }

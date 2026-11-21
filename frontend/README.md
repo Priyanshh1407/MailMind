@@ -82,7 +82,10 @@ section-local, while a session/account mismatch cancels the complete snapshot.
 | <code>DashboardStats</code> | The overview: eight KPI cards in one design (saved, processed, feedback, classification time, open actions, due soon, overdue, tokens today) in two rows of four, plus Risky emails and Spent this month when enabled, then two rows of five |
 | <code>SectionTabs</code> | The header tablist; App shows Money, Ask and Follow-ups only when <code>/status</code> reports them enabled |
 | <code>RiskPanel</code> | Scam badge and the "Scam check" panel: score meter, each warning sign with its evidence, and "I've checked this email" |
-| <code>MoneyPanel</code> / <code>MoneyChart</code> | Month navigation, spent/bills/subscriptions metrics, 12-month chart (lazy Recharts), top merchants, subscriptions with overlap insights, and transactions with Open source and Correct |
+| <code>MoneyPanel</code> | The Money tab: section switcher, month picker with today's date, the working, transactions with categories, decisions and CSV export, and the Investments section with each fund's installments |
+| <code>MoneyDashboard</code> | Overview: six figures and the cards (spending by category, what was counted, coming up, last 12 months, subscriptions); every card opens its section. Charts load lazily (Recharts) |
+| <code>MoneyViews</code> | Subscriptions, the spending calendar (today highlighted), Investments charts and Plan ahead (festival cards with their year, On now, missing dates, trips and the next 30 days) |
+| <code>PlanReminders</code> | The one-line reminder bar above every tab, with +N more, Open Plan ahead and Dismiss |
 | <code>AskPanel</code> | Question box, job polling, numbered citations that open the source email, the step trace and recent questions (helpers in <code>ask.js</code>) |
 | <code>FollowUpsPanel</code> | Sent mail with "No reply" badges, thread summary, editable draft with "Check before sending" notes, Copy and Open in Gmail |
 | <code>DailyBrief</code> | The morning brief at the top of the Inbox: section cards with icons and counts, cited sentences, plain-summary items as rows that open their email, a status pill, a progress state while it is written, suggested actions with Approve/Dismiss, and the agent trace |

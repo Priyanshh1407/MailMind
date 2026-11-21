@@ -132,32 +132,55 @@ Cancelled and ended subscriptions stop counting from the month they ended; their
 
 **Sections.** The Money tab opens on **Overview**; **Transactions**, **Subscriptions**, **Investments** and **Needs your check** sit beside it. Switching sections is instant; changing a filter shows **Updating...** while the new results load. The Needs your check number is the same on the card, the section button, the button beside the transaction filters and the list: it always means the one queue across all months, including investment confirmations, never just this month's payments. **Open in inbox** from any source email shows **Finding the source email...** until that email is shown.
 
+#### The Money dashboard, card by card
+
+**Overview** opens with six figures. Each one is a button that opens the list behind it:
+
+| Figure | What it shows | Click to see |
+| --- | --- | --- |
+| **Spent** | This month's counted spending: purchases, subscription charges and debits | Those payments |
+| **Net** | Spent minus refunds | Every payment |
+| **Bills due** | Bills found but not yet paid; not added to Spent until a payment is recorded | The bills |
+| **Subscriptions** | Active subscriptions as a monthly total | Subscriptions |
+| **Invested** | This month's SIP installments; never counted as spending | Investments |
+| **Needs your check** | Payments MailMind is unsure of; in no total until you decide | The review list |
+
+Under the figures:
+
+1. **Where the money went in <month>**: a ring of the month's spending by category. Click a slice to see those payments. With no counted spending it says so; bank and card alert emails are not read yet, so a UPI or card payment with no receipt email is not seen.
+2. **What was counted**: one bar of every payment found this month, counted as spent, refunds, and left out with the reason (a duplicate copy, a possible duplicate waiting for your check). Investments are not in this bar: they are not spending and have their own figure, **Invested**, so the dashboard shows one investment number, never two. **Top merchants** lists the five biggest. **See the working** opens the step-by-step sum.
+3. **Coming up**: renewals and SIP debits due in the next 30 days with their total. A festival appears here only in the 3 weeks before its day, with a weekly amount to set aside while there is still a full week left; the whole year stays in **Plan ahead**.
+4. **Last 12 months**: a bar per month by category. Click a month to switch the dashboard to it.
+5. **Subscriptions**: a ring of active subscriptions by monthly cost, and a strip of their renewals over the next 12 months.
+
+Today's date, from your computer's clock, is shown beside the month picker; **This month** jumps back to it.
+
 **Where the money went** (on Overview) shows the month's spending by category, as bars that add up exactly to Spent; click a category to see its payments. Every payment shows its category and why (for example "The merchant name contains 'indian oil'"). **Change category** puts every past and future payment from that merchant in the category you choose; **Undo category** goes back. Payments MailMind cannot place are shown as **Not categorised yet**, never hidden in Miscellaneous. Alcohol counts as Food and dining. Investments, transfers to yourself and credit-card bill payments are never spending.
 
-**Transactions** filters by category, kind and status, searches merchants and quotes, and with **All months** lists everything. **Export CSV** downloads exactly the rows shown, with their category, status and reason, built on your computer.
+**Transactions** has a calendar of the month (today is highlighted, festival days are outlined; click a day for its payments), filters by category, kind and status, searches merchants and quotes, and with **All months** lists everything. **Export CSV** downloads exactly the rows shown, with readable headings, the amount as a plain number and the totals at the end, built on your computer. If the month on screen has no payments, it exports every month and says so. Investment rows are kept, but their amount is written as *Hidden (investment)*.
 
 **Subscriptions** lists what renews in the next 60 days with the expected total, and every subscription's charges with price changes. **Investments** shows twelve months of invested totals and the month by fund and folio. **Needs your check** is one list, across all months, of payments and investment confirmations that are in no total until you decide.
 
 **Plan ahead** shows what is coming and what to set aside, only from your own history:
 
 - **The next 30 days**: renewals and SIP debits with their dates and a total (an SIP date marked *expected* is worked out from your last two months).
-- **Festivals in the next 12 months**: for each, how much to set aside a week, and **How this was worked out**: what you spent around the same festival last year (every payment listed), your usual spending for that many days, and the extra. If your saved mail does not go back to last year's festival, it says so and suggests nothing.
+- **Festivals in the next 12 months**: each card shows the festival's year and date (for example *Diwali 2027 · 29 Oct 2027 · about 49 weeks away*), so next year's festival is never mistaken for this year's. A festival already under way is listed as **On now**, with nothing to set aside. Dates run to 2030; where calendars differ by a day the card says the date can move by a day, and if a festival's next date is missing the page names it. For each, how much to set aside a week, and **How this was worked out**: what you spent around the same festival last year (every payment listed), your usual spending for that many days, and the extra. If your saved mail does not go back to last year's festival, it says so and suggests nothing.
 - **Trips and bookings**: upcoming trips found in booking emails; with past trips to compare, a weekly amount based on what they cost you.
 
 These are projections calculated from your previous spending habits in your saved mail; what you actually spend may differ, and they are not financial advice.
 
-**Reminders.** When something is coming (any festival, at 8 and 2 weeks before: with an amount to set aside, or otherwise a note that it is approaching and may bring extra expenses, so check your budget and be ready; a renewal 3 days before; an SIP debit 2 days before; a trip 14 days before), a **Coming up** bar appears above every tab. **Open Plan ahead** shows the amounts; **Dismiss** hides a reminder. Each one appears once. To also get them on Telegram, set `MAILMIND_PLAN_REMINDERS_TELEGRAM_ENABLED=true` and the Telegram bot settings (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`); reminders made before the bot is set up are kept and sent once it is: the Telegram message names the event and asks you to open the Money tab, and never includes an amount or a merchant name.
+**Reminders.** When something is coming (any festival, at 8 and 2 weeks before: with an amount to set aside, or otherwise a note that it is approaching and may bring extra expenses, so check your budget and be ready; a renewal 3 days before; an SIP debit 2 days before; a trip 14 days before), a one-line reminder bar appears above every tab, titled with the real distance (*Christmas and New Year is about 5 weeks away*; **+N more** when there are several). **Open Plan ahead** shows the amounts; **Dismiss** hides a reminder. Each one appears once. To also get them on Telegram, set `MAILMIND_PLAN_REMINDERS_TELEGRAM_ENABLED=true` and the Telegram bot settings (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`); reminders made before the bot is set up are kept and sent once it is: the Telegram message names the event and asks you to open the Money tab, and never includes an amount or a merchant name.
 
 **Invested** shows your SIPs and fund purchases for the month, separately from spending. It is read from the confirmations your distributor and the fund houses (through CAMS or KFintech) send, and each installment is counted once even when three emails mention it:
 
-- the sum is shown by fund ("Fund A ₹1,000 + Fund B ₹500 = ₹1,500"); **All installments with their proof** lists each one with its folio, trade date, transaction number and buttons to open every email that confirms it;
+- the sum is shown by fund ("Fund A ₹1,000 + Fund B ₹500 = ₹1,500"), and each fund lists its own installments and how they add up ("2 SIP installments: ₹500 + ₹500 = ₹1,000"), so two equal installments are never mistaken for one payment; **All installments with their proof** lists each one with its folio, trade date, transaction number and buttons to open every email that confirms it;
 - **Incomplete** means fewer installments were found than in your latest confirmed month, and names the funds with no confirmation saved. Nothing is estimated;
 - a confirmation that does not state the amount is listed but not added;
 - the debit notice your distributor sends before the debit is shown as a schedule, never counted;
 - whatever app you invest through, the fund house's own confirmation is read; on its own it is added only when units × NAV equals its amount, otherwise it waits for your check. Platform order emails ("SIP order placed") are not counted: the fund house's confirmation is;
 - a confirmation in a layout MailMind cannot read yet is listed as **Needs your check**, never guessed.
 
-Investment emails never reach an AI service in readable form: sorting, Ask, the daily brief and Telegram alerts see only "an investment record" with no funds, amounts, units or dates. If a real confirmation was sorted into **Spam**, its card says so and asks you to check it; one that failed the sender checks is flagged as a possible scam.
+Investment emails never reach an AI service in readable form: sorting, Ask, the daily brief and Telegram alerts see only "an investment record" with no funds, amounts, units or dates. A last check on every request to Gemini, Groq or Telegram also masks any number near an investment word, whatever path the text took. If a real confirmation was sorted into **Spam**, its card says so and asks you to check it; one that failed the sender checks is flagged as a possible scam.
 
 Amounts never leave your computer: each one is hidden from AI providers as a numbered placeholder, and the provider only says which placeholder is the total. Without a provider (or in local-only mode) local rules decide. Spam is never scanned.
 

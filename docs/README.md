@@ -6,9 +6,11 @@ This directory contains the current operational and technical documentation for 
 
 | Document | Audience | Purpose |
 | --- | --- | --- |
-| [Project README](../README.md) | Everyone | Product overview, quick start, architecture summary, and verified limits |
+| [Project README](../README.md) | Everyone | What MailMind does and why it is different, a tour with screenshots, the numbers, quick start and limits |
 | [User guide](USER_GUIDE.md) | Operators and demonstrators | Dashboard behavior, Gmail intake, search, feedback, recovery, and account actions |
 | [Architecture](ARCHITECTURE.md) | Developers and reviewers | Process ownership, persistence, data flow, failure isolation, and security boundaries |
+| [Money design](MONEY.md) | Everyone curious about the Money tab | How every total is decided and shown, investments, categories, Plan ahead, reminders and the privacy rules for amounts |
+| [Engineering log](ENGINEERING_LOG.md) | Developers, reviewers and interviewers | Every bug found in use, by audit or by evaluation, with its impact and fix |
 | [Setup and release](SETUP_AND_RELEASE.md) | Developers | Installation, configuration, startup, diagnostics, testing, and release checklist |
 | [Privacy and local-only](PRIVACY_AND_LOCAL_ONLY.md) | Operators and security reviewers | Data destinations, local retention, deletion, and offline routing guarantees |
 | [Security policy](../SECURITY.md) | Security reviewers | Supported threat model, implemented controls, known limits, and reporting guidance |
