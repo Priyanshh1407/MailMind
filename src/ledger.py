@@ -29,7 +29,7 @@ from .risk_analysis import FREEMAIL, registrable
 # transactions, the quote is always cut from the email around the amount
 # itself, and mail you sent yourself never makes you the merchant.
 EXTRACTION_VERSION = 'ledger-v2'
-KINDS = ('purchase', 'subscription', 'refund', 'bill', 'debit', 'investment', 'transfer')
+KINDS = ('purchase', 'subscription', 'refund', 'bill', 'debit', 'investment', 'transfer', 'credit')
 PERIODS = ('weekly', 'monthly', 'quarterly', 'yearly')
 CURRENCIES = ('INR', 'USD', 'EUR', 'GBP')
 MAX_AMOUNTS = 20

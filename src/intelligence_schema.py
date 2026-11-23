@@ -192,8 +192,8 @@ def rebuild_check(conn, table, old, new):
     """
     import re
     sql = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone()[0]
-    if new in sql:
-        return  # already rebuilt (for example a rewound test database)
+    if new in sql or (new.endswith(')') and new[:-1] in sql):
+        return  # already rebuilt, or widened further by a later migration (a rewound test database)
     if sql.count(old) != 1:
         raise ValueError(f'Unexpected {table} definition')
     indexes = [row[0] for row in conn.execute(
@@ -402,3 +402,69 @@ def migration_23(conn):
         PRIMARY KEY(account_id,reminder_key)
     )""")
     conn.execute('CREATE INDEX plan_reminders_active ON plan_reminders(account_id,dismissed_at,event_day)')
+
+
+def migration_24(conn):
+    # Money phase 4: bank alerts from any bank, rules you teach once, and
+    # values learned for masking.
+    # - ledger_entries: a 'credit' kind (money received, never spending) and
+    #   the facts a bank alert proves (bank, method, account ending, reference,
+    #   payment address, whether the sender passed its checks, whether the
+    #   date came from the email or from its arrival).
+    rebuild_check(
+        conn, 'ledger_entries',
+        "kind IN ('purchase','subscription','refund','bill','debit','investment','transfer')",
+        "kind IN ('purchase','subscription','refund','bill','debit','investment','transfer','credit')")
+    present = {row[1] for row in conn.execute('PRAGMA table_info(ledger_entries)')}
+    for column, rule in (
+            ('bank', 'length(bank) BETWEEN 1 AND 60'),
+            ('method', "method IN ('atm','upi','card','nach','neft','imps','rtgs','cheque','netbanking')"),
+            ('account_hint', 'length(account_hint) BETWEEN 1 AND 8'),
+            ('reference', 'length(reference) BETWEEN 1 AND 40'),
+            ('payee_address', 'length(payee_address) BETWEEN 1 AND 120'),
+            ('sender_verified', 'sender_verified IN (0,1)'),
+            ('day_from_email', 'day_from_email IN (0,1)')):
+        if column in present:
+            continue  # a rewound test database keeps its columns
+        conn.execute(f'ALTER TABLE ledger_entries ADD COLUMN {column} {"INTEGER" if column in ("sender_verified", "day_from_email") else "TEXT"} '
+                     f'CHECK({column} IS NULL OR ({rule}))')
+    # Two new categories: Wallet top-ups and Paid to people.
+    from .spending_categories import CHOOSABLE
+    old = ','.join(f"'{key}'" for key in CHOOSABLE if key not in ('wallet_topups', 'paid_to_person'))
+    new = ','.join(f"'{key}'" for key in CHOOSABLE)
+    rebuild_check(conn, 'ledger_merchant_categories', f'category IN ({old})', f'category IN ({new})')
+    # Your rule for a payee: its company name, what kind of money it is, and
+    # the other spellings and payment addresses that mean the same payee.
+    conn.execute("""CREATE TABLE ledger_payee_rules (
+        account_id TEXT NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
+        payee_key TEXT NOT NULL CHECK(length(payee_key) BETWEEN 1 AND 120),
+        name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 80),
+        kind TEXT NOT NULL CHECK(kind IN ('spending','investment','transfer','money_in')),
+        aliases TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(aliases) AND length(aliases)<=4000),
+        addresses TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(addresses) AND length(addresses)<=4000),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY(account_id,payee_key)
+    )""")
+    # A payee asked about once in Teach MailMind: answered or skipped, never asked again.
+    conn.execute("""CREATE TABLE ledger_teach_state (
+        account_id TEXT NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
+        payee_key TEXT NOT NULL CHECK(length(payee_key) BETWEEN 1 AND 120),
+        state TEXT NOT NULL CHECK(state IN ('answered','skipped')),
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY(account_id,payee_key)
+    )""")
+    # Values found in your mail that must never reach an AI provider.
+    conn.execute("""CREATE TABLE ledger_learned_masks (
+        account_id TEXT NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
+        value TEXT NOT NULL CHECK(length(value) BETWEEN 3 AND 120),
+        kind TEXT NOT NULL CHECK(kind IN ('reference','person','investment_payee','address')),
+        created_at TEXT NOT NULL,
+        PRIMARY KEY(account_id,value)
+    )""")
+    # Bank emails are read again by the bank-alert reader.
+    from .bank_alerts import bank_of
+    stale = [(row[0], row[1]) for row in conn.execute(
+        'SELECT s.account_id,s.email_id,e.sender FROM ledger_scans s JOIN email_logs e '
+        'ON e.account_id=s.account_id AND e.email_id=s.email_id') if bank_of(row[2])]
+    conn.executemany('DELETE FROM ledger_scans WHERE account_id=? AND email_id=?', stale)

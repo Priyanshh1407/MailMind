@@ -1,9 +1,9 @@
 """Plan-ahead reminders: due at the right time, each once, shown until
 dismissed, and sent to Telegram without any amount. Invented data."""
-from datetime import date
+from datetime import date, datetime
 import re
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from src.config import Settings
 from src.database import connection
@@ -67,7 +67,22 @@ class DueTests(unittest.TestCase):
             self.assertIn(DISCLAIMER, text)
 
 
+class _FixedClock(datetime):
+    """The route's clock on 20 Nov 2026, the day these invented events are
+    planned around (REGRESSION: with the real clock this test broke on 23 Nov,
+    when two of its events had passed)."""
+    @classmethod
+    def now(cls, tz=None):
+        return datetime(2026, 11, 20, 12, 0, tzinfo=tz)
+
+
 class StoreTests(ApiBase):
+    def setUp(self):
+        super().setUp()
+        clock = patch('api.ledger.datetime', _FixedClock)
+        clock.start()
+        self.addCleanup(clock.stop)
+
     def test_each_reminder_once_dismiss_and_purge(self):
         client = self.client_for(self.settings)
         reminders = due(plan(), date(2026, 11, 20))
@@ -90,7 +105,7 @@ class StoreTests(ApiBase):
         manager.purge(browser, Mock())
         with connection(self.settings.db_path) as conn:
             self.assertEqual(conn.execute('SELECT COUNT(*) FROM plan_reminders').fetchone()[0], 0)
-            self.assertEqual(conn.execute('PRAGMA user_version').fetchone()[0], 23)
+            self.assertEqual(conn.execute('PRAGMA user_version').fetchone()[0], 24)
 
 
 class RunTests(ApiBase):

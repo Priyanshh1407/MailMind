@@ -155,17 +155,31 @@ _NEAR = 160
 
 
 def guard_text(text):
-    """`text` with every investment-like number near an investment word masked."""
-    if not isinstance(text, str) or not _INVEST_WORD.search(text):
+    """`text` with the values learned from your mail masked (references,
+    people, payment addresses), and every investment-like number near an
+    investment word masked. A payee you or MailMind marked as an investment
+    ("Jio Platforms") counts as an investment word."""
+    if not isinstance(text, str):
         return text
-    text = _ISIN.sub('[ISIN]', text)
+    from .learned_masks import investment_payees, mask as mask_learned
+    payees = [re.compile(r'(?i)(?<!\w)' + r'\s+'.join(map(re.escape, name.split())) + r'(?!\w)')
+              for name in investment_payees()]
 
-    def mask(match):
-        if _YEAR.fullmatch(match.group(0)):
-            return match.group(0)  # a year is a date, not an amount
-        window = text[max(0, match.start() - _NEAR):match.end() + _NEAR]
-        return '[AMOUNT]' if _INVEST_WORD.search(window) else match.group(0)
-    return _BARE_NUMBER.sub(mask, text)
+    def investment_word(window):
+        return _INVEST_WORD.search(window) or any(pattern.search(window) for pattern in payees)
+    # Investment numbers first, while the payee names are still readable;
+    # then the learned references, people and payment addresses.
+    if investment_word(text):
+        text = _ISIN.sub('[ISIN]', text)
+        original = text
+
+        def mask(match):
+            if _YEAR.fullmatch(match.group(0)):
+                return match.group(0)  # a year is a date, not an amount
+            window = original[max(0, match.start() - _NEAR):match.end() + _NEAR]
+            return '[AMOUNT]' if investment_word(window) else match.group(0)
+        text = _BARE_NUMBER.sub(mask, text)
+    return mask_learned(text)
 
 
 def _walk(value):

@@ -56,6 +56,12 @@ REASONS = {
                    'so it is not spending; the Invested section counts it once, from the fund confirmations.'),
     'transfer': ('Transfer between your accounts', 'Money moved between your own accounts, or a credit-card bill '
                  'payment (the card spending is counted, not the payment of the bill).'),
+    'money_in': ('Money received', 'Money paid to you (a transfer from someone, salary, interest). It is listed under '
+                 'Money in and never changes your spending.'),
+    'also_in_receipt': ('Same payment as a receipt', 'A bank alert for a payment whose receipt is already counted: '
+                        'same amount within 2 days, same payee. The receipt is counted; this alert is its proof.'),
+    'unverified_sender': ('Sender not verified', 'This email claims to be from a bank but failed the sender checks '
+                          '(SPF or DMARC), so it may be fake. It is never counted unless you count it.'),
     'from_you': ('Needs your check: sent by you', 'This email came from your own address (a forward or a note), '
                  'so it may repeat a payment that is already counted.'),
     'unquoted': ('Needs your check: amount not in the quote', 'The quoted text does not show this amount, so it '
@@ -66,7 +72,7 @@ REASONS = {
 NEEDS_CHECK = ('from_you', 'unquoted', 'possible_duplicate')
 # Reasons a "count it" decision may overrule (the kind-based ones are fixed by
 # correcting the kind instead).
-OVERRULABLE = ('duplicate', 'card_check', 'price_notice', *NEEDS_CHECK)
+OVERRULABLE = ('duplicate', 'card_check', 'price_notice', 'also_in_receipt', 'unverified_sender', *NEEDS_CHECK)
 
 # A subscription email that states a price or a future charge, without saying
 # money was taken: "will automatically renew at ₹1,999/month".
@@ -96,6 +102,22 @@ _NOT_REFERENCE = re.compile(r'(?:19|20)\d{2}(?:[-/]\d{1,2}){0,2}')
 # Card statement prefixes: "EB *CANVA", "PAYPAL *NETFLIX", "RAZ*SWIGGY".
 _DESCRIPTOR = re.compile(r'(?i)^(?:eb|paypal|pp|raz|rzp|razorpay|payu|cashfree|sq|stripe|google|apple\.com/bill)\s*\*\s*')
 _SHORT_PREFIX = re.compile(r'(?i)^(?:eb)\s+(?=\S{3,})')
+
+
+def same_payee(left_key, right_key):
+    """A receipt's merchant and an alert's payee name the same business: a
+    whole word of at least 4 letters in common, or one key inside the other
+    ("youtube" / "youtube premium", "google india digital services" / "google")."""
+    if not left_key or not right_key:
+        return False
+    if left_key in right_key or right_key in left_key:
+        return True
+    common = set(left_key.split()) & set(right_key.split())
+    return any(len(word) >= 4 and word not in _GENERIC_WORDS for word in common)
+
+
+_GENERIC_WORDS = {'india', 'private', 'limited', 'services', 'payments', 'payment', 'online', 'digital', 'store',
+                  'stores', 'technologies', 'retail', 'bank', 'card', 'unknown', 'payee', 'merchant'}
 
 
 def canonical_merchant(name):
@@ -198,6 +220,8 @@ def _decide(entry, decision, account_address):
     """Rules that need only the row itself. Returns (status, reason)."""
     if decision == 'exclude':
         return 'not_counted', 'excluded_by_you'
+    if entry.get('sender_verified') == 0 and decision != 'count':
+        return 'not_counted', 'unverified_sender'
     kind = entry['kind']
     if not entry.get('user_corrected'):
         # Rows stored before these kinds existed (or misread by a model): the
@@ -210,6 +234,8 @@ def _decide(entry, decision, account_address):
         return 'not_counted', 'bill_due'
     if kind in ('investment', 'transfer'):
         return 'not_counted', kind
+    if kind == 'credit':
+        return 'not_counted', 'money_in'
     direction = 'refund' if kind == 'refund' else 'spent'
     if decision == 'count' or entry.get('user_corrected'):
         # You checked this row (counted it, or corrected it): no doubt remains.
@@ -224,7 +250,8 @@ def _decide(entry, decision, account_address):
     return 'counted', direction
 
 
-def build_book(rows, *, decisions=None, events=(), account_address=None, today=None, merchant_categories=None):
+def build_book(rows, *, decisions=None, events=(), account_address=None, today=None, merchant_categories=None,
+               payee_rules=()):
     """rows: ledger entries joined with their email's sender, subject and body.
     decisions: {('entry', email_id) | ('subscription', key): decision}.
     events: cancellation notices {email_id, merchant, sender_domain, occurred_at, evidence}."""
@@ -240,6 +267,14 @@ def build_book(rows, *, decisions=None, events=(), account_address=None, today=N
             if merchant_key(entry['merchant']) == merchant_key(merchant_from_sender(entry.get('sender'))):
                 entry['merchant_display'] = 'Unknown merchant'
         entry['merchant_key'] = merchant_key(entry['merchant_display'])
+        if payee_rules:
+            # Your rule for this payee: its company name and what kind of
+            # money it is, for every past and future payment from it.
+            from .payee_rules import apply_rule, rule_for
+            rule = rule_for(payee_rules, entry['merchant_key'], entry.get('payee_address'))
+            if rule:
+                apply_rule(entry, rule)
+                entry['merchant_key'] = merchant_key(entry['merchant_display'])
         entry['decision'] = decisions.get(('entry', entry['email_id']))
         entry['status'], entry['reason'] = _decide(entry, entry['decision'], account_address)
         entry['related_to'] = None
@@ -256,7 +291,10 @@ def build_book(rows, *, decisions=None, events=(), account_address=None, today=N
         if not comparable(entry) or entry['decision'] == 'count':
             continue
         for earlier in entries[:index]:
+            # A bank alert and a receipt are compared by the rule below (one
+            # payment seen twice), not as two copies of one email.
             if (comparable(earlier) and earlier['reason'] == entry['reason']
+                    and bool(earlier.get('bank')) == bool(entry.get('bank'))
                     and earlier['merchant_key'] == entry['merchant_key'] and earlier['currency'] == entry['currency']
                     and earlier['amount_minor'] == entry['amount_minor']
                     and 0 <= (_day(entry['occurred_at']) - _day(earlier['occurred_at'])).days <= DUPLICATE_DAYS):
@@ -266,6 +304,28 @@ def build_book(rows, *, decisions=None, events=(), account_address=None, today=N
                 entry['status'], entry['reason'] = ('not_counted', 'duplicate') if same else ('needs_check', 'possible_duplicate')
                 entry['related_to'] = earlier['entry_id']
                 break
+
+    # A bank alert and a receipt for the same payment: same amount and
+    # currency within the duplicate window, and the same payee by name. With
+    # exactly one such receipt, the receipt is counted and the alert becomes
+    # its proof; with more than one, you decide. Without a name match nothing
+    # is merged: a real payment merged away would be worse than one shown twice.
+    receipts = [entry for entry in entries if not entry.get('bank') and entry['status'] == 'counted']
+    paired = set()
+    for alert in entries:
+        if not (alert.get('bank') and alert['status'] == 'counted' and alert['decision'] != 'count'
+                and not alert['merchant_key'].startswith('unknown')):
+            continue
+        matches = [receipt for receipt in receipts if receipt['entry_id'] not in paired
+                   and receipt['reason'] == alert['reason'] and receipt['currency'] == alert['currency']
+                   and receipt['amount_minor'] == alert['amount_minor']
+                   and abs((_day(receipt['occurred_at']) - _day(alert['occurred_at'])).days) <= DUPLICATE_DAYS
+                   and same_payee(receipt['merchant_key'], alert['merchant_key'])]
+        if len(matches) == 1:
+            paired.add(matches[0]['entry_id'])
+            alert['status'], alert['reason'], alert['related_to'] = 'not_counted', 'also_in_receipt', matches[0]['entry_id']
+        elif len(matches) > 1:
+            alert['status'], alert['reason'], alert['related_to'] = 'needs_check', 'possible_duplicate', matches[0]['entry_id']
 
     # Card checks: a tiny charge refunded by the same merchant soon after.
     # A refund carrying the charge's own order number is paired first.

@@ -527,5 +527,5 @@ def read_alert(sender, subject, body, received, auth=None):
     reading.day_from_email = reading.day is not None
     reading.refund = reading.direction == 'in' and bool(_REVERSAL.search(f'{context} {subject or ""}'))
     reading.card_bill_payment = reading.direction == 'in' and bool(re.search(
-        r'(?i)\b(?:payment|paid)\b[^.\n]{0,80}\b(?:on|towards|for) your\b[^.\n]{0,40}\bcredit card\b', context))
+        r'(?i)\b(?:payment|paid)\b[^\n]{0,80}?\b(?:on|towards|for) your\b[^\n]{0,40}?\bcredit card\b', context))
     return reading

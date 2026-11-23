@@ -6,11 +6,14 @@ Every payment gets one category with the reason it was chosen:
    from it, and can be undone);
 2. its kind: an investment, a transfer between your own accounts or a
    credit-card bill payment is never spending, whatever the merchant;
-3. a built-in directory of common Indian merchants ("Swiggy" is food
+3. for a payment from a bank alert or a wallet load: a wallet top-up
+   (Amazon Pay balance, Paytm wallet ...), or a payment to a person (a name
+   with no company words, paid by UPI or bank transfer);
+4. a built-in directory of common Indian merchants ("Swiggy" is food
    delivery, "Indian Oil" is fuel), matched as whole words on the merchant
    name, most specific first ("Swiggy Instamart" is groceries, not food
    delivery);
-4. otherwise "Not categorised yet": shown with its total, never hidden in
+5. otherwise "Not categorised yet": shown with its total, never hidden in
    Miscellaneous. Miscellaneous holds only what you put there.
 
 No provider is asked, and no amount is involved: the category comes from
@@ -35,6 +38,7 @@ CATEGORIES = (
     ('travel', 'Travel (flights, trains, hotels)', 'Moving around'),
     ('vehicle', 'Vehicle (service, parking, tolls)', 'Moving around'),
     ('shopping', 'Shopping (clothes, electronics)', 'Lifestyle'),
+    ('wallet_topups', 'Wallet top-ups', 'Lifestyle'),
     ('entertainment', 'Entertainment and subscriptions', 'Lifestyle'),
     ('personal_care', 'Personal care', 'Lifestyle'),
     ('gifts_donations', 'Gifts and donations', 'Lifestyle'),
@@ -49,6 +53,7 @@ CATEGORIES = (
     ('self_transfer', 'Transfers to yourself', 'Not spending'),
     ('card_payment', 'Credit-card bill payments', 'Not spending'),
     ('cash_withdrawal', 'Cash withdrawals', 'Not spending'),
+    ('paid_to_person', 'Paid to people', 'Other'),
     ('miscellaneous', 'Miscellaneous', 'Other'),
     ('uncategorised', 'Not categorised yet', 'Other'),
 )
@@ -117,7 +122,7 @@ DIRECTORY = (
                    'bookstore', 'book store', 'book house', 'book depot', 'books', 'crossword', 'sapna book',
                    'scholastic', 'oswaal', 'arihant', 'stationery', 'library')),
     ('insurance', ('insurance', 'policybazaar', 'acko', 'go digit', 'hdfc ergo', 'icici lombard', 'star health',
-                   'max life', 'tata aia', 'bajaj allianz', 'sbi life', 'lic of india', 'life insurance corporation',
+                   'max life', 'tata aia', 'bajaj allianz', 'sbi life', 'lic', 'lic of india', 'life insurance corporation',
                    'care health', 'niva bupa', 'aditya birla health')),
     ('emi_loans', ('emi', 'loan', 'bajaj finserv', 'bajaj finance', 'home credit', 'kreditbee', 'moneyview', 'navi loan',
                    'lazypay', 'simpl', 'zestmoney', 'cashe', 'fibe', 'early salary')),
@@ -143,7 +148,8 @@ DIRECTORY = (
 )
 _COMPILED = tuple((category, tuple((word, re.compile(r'(?<![a-z0-9])' + re.escape(word) + r'(?![a-z0-9])'))
                                    for word in words)) for category, words in DIRECTORY)
-_CARD_BILL = re.compile(r'(?i)\b(?:credit card (?:bill|payment)|card bill|payment (?:received )?towards your (?:\w+ )?credit card)\b')
+_CARD_BILL = re.compile(r'(?i)\b(?:credit card (?:bill|payment)|card bill|payment (?:received )?towards your (?:\w+ )?credit card|'
+                        r'payment\b[^\n]{0,60}?\b(?:on|towards|for) your\b[^\n]{0,30}?\bcredit card)\b')
 
 
 def _key(text):
@@ -166,11 +172,17 @@ def categorise(entry, choices=None):
         if _CARD_BILL.search(text):
             return 'card_payment', 'Paying a credit-card bill: the card spending itself is what counts.', 'kind'
         return 'self_transfer', 'Money moved between your own accounts.', 'kind'
+    from .payee_rules import is_wallet_topup, looks_like_person
+    if is_wallet_topup(entry.get('merchant_display') or entry.get('merchant'), entry.get('payee_address')):
+        return 'wallet_topups', 'Money loaded into a wallet (counted when loaded; what you buy from it may be counted too).', 'wallet'
     name = f' {merchant_key} '
     for category, words in _COMPILED:
         for word, pattern in words:
             if pattern.search(name):
                 return category, f'The merchant name contains "{word}".', 'directory'
+    if entry.get('bank') and entry.get('method') in ('upi', 'neft', 'imps', 'rtgs') and looks_like_person(
+            entry.get('merchant_display') or entry.get('merchant')):
+        return 'paid_to_person', 'Paid to a person (a name with no company words). Change it once if it is a business.', 'person'
     return 'uncategorised', 'No rule matches this merchant yet. Choose a category to apply it to every payment from it.', 'none'
 
 

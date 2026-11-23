@@ -9,6 +9,14 @@ def redact(text):
     text=re.sub(r'(?i)(?<![\w.+-])[\w.+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+(?![\w.-])','[EMAIL]',text)
     text=re.sub(r'(?i)(?<![\w.+-])[\w.+-]+@[a-z0-9_-]+(?![\w.-])','[UPI_ID]',text)
     text=re.sub(r'\b[A-Z]{5}\d{4}[A-Z]\b','[PAN_ID]',text,flags=re.I)
+    # Bank alerts: a reference after its label (UTRs mix letters and digits),
+    # a bank branch code, an account or card ending, a masked number.
+    text=re.sub(r'(?i)\b(utr(?:\s*(?:no\.?|number))?|rrn|ref(?:erence)?\.?(?:\s*(?:no\.?|number))?|transaction\s+(?:id|number)|'
+                r'authori[sz]ation\s+code|approval\s+code|sihub\s+id)(\s*(?:is\s*)?[:#-]?\s*)'
+                r'(?=[A-Z0-9]*\d)[A-Z0-9]{5,24}\b',r'\1\2[REFERENCE]',text)
+    text=re.sub(r'\b[A-Z]{4}0[A-Z0-9]{6}\b','[IFSC]',text)
+    text=re.sub(r'(?i)\b(ending(?:\s+(?:in|with))?\s*[:-]?\s*)[xX*•]*\d{3,6}\b',r'\1[ACCOUNT_NUM]',text)
+    text=re.sub(r'(?<![\w*•])(?:[xX*•]{2,16}\d{2,6}|[xX]\d{4})\b','[ACCOUNT_NUM]',text)
     text=re.sub(r'(?<!\w)(?:\+?\d[\d ()-]{6,}\d)(?!\w)','[ACCOUNT_NUM]',text)
     return text
 

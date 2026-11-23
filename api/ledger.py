@@ -12,8 +12,9 @@ from src.ledger import KINDS, MAX_MERCHANT_CHARS, MAX_MINOR
 from fastapi.responses import Response
 
 from src.ledger_store import (ENTRY_FILTERS, DecisionRejected, EntryConflict, correct_entry, export_csv, investments,
-                              ledger_summary, list_entries, local_month, plan_ahead, review_queue, set_category,
-                              set_decision, subscriptions)
+                              ledger_summary, list_entries, list_rules, local_month, plan_ahead, remove_rule,
+                              review_queue, set_category, set_decision, subscriptions, teach_answer, teach_queue)
+from src.payee_rules import RULE_KINDS
 from src.spending_categories import CHOOSABLE, KEYS as CATEGORY_KEYS
 from src.money_book import ENTRY_DECISIONS, SUBSCRIPTION_DECISIONS
 
@@ -50,6 +51,27 @@ class Decision(BaseModel):
         allowed = ENTRY_DECISIONS if self.target == 'entry' else SUBSCRIPTION_DECISIONS
         if self.decision is not None and self.decision not in allowed:
             raise ValueError(f'For {self.target}, decision must be one of {", ".join(allowed)} or null')
+        return self
+
+
+class TeachAnswer(BaseModel):
+    """Teach MailMind about one payee, once: what the money is, the company
+    name to show and its category (a rule for every past and future payment
+    from it), or skip (remembered: never asked again)."""
+    payee_key: str = Field(min_length=1, max_length=120)
+    action: Literal['answer', 'skip']
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    kind: Literal[RULE_KINDS] | None = None
+    category: Literal[CHOOSABLE] | None = None
+
+    @model_validator(mode='after')
+    def complete(self):
+        if self.action == 'answer' and self.kind is None:
+            raise ValueError('Say what kind of money this is')
+        if self.name is not None:
+            self.name = ' '.join(self.name.split())
+            if not self.name:
+                raise ValueError('Enter a company name')
         return self
 
 
@@ -114,6 +136,46 @@ def register(application, session):
         return {**identity(context), 'merchant_key': payload.merchant_key, 'category': payload.category,
                 'message': 'Undone. Every payment from this merchant follows the rules again.' if payload.category is None
                 else 'Saved. Every payment from this merchant is in this category now.'}
+
+    @application.get('/ledger/teach')
+    def teach(context=Depends(session)):
+        # Each payee MailMind could not place, once (never one you answered or skipped).
+        enabled()
+        with application.state.accounts.guard(context, connected='read', readonly=True) as conn:
+            return {**identity(context), **teach_queue(conn, context.account_id)}
+
+    @application.put('/ledger/teach')
+    def teach_payee(payload: TeachAnswer, context=Depends(session)):
+        enabled()
+        with application.state.accounts.guard(context) as conn:
+            try:
+                found = teach_answer(conn, context.account_id, payload.payee_key, skip=payload.action == 'skip',
+                                     name=payload.name, kind=payload.kind, category=payload.category)
+            except (DecisionRejected, ValueError) as error:
+                raise HTTPException(409, str(error)) from None
+        if not found:
+            raise HTTPException(404, 'No payment to this payee belongs to the connected account.')
+        return {**identity(context), 'payee_key': payload.payee_key, 'action': payload.action,
+                'message': 'Skipped. MailMind will not ask about this payee again.' if payload.action == 'skip'
+                else 'Saved. Every past and future payment to this payee follows your answer.'}
+
+    @application.get('/ledger/rules')
+    def rules(context=Depends(session)):
+        enabled()
+        with application.state.accounts.guard(context, connected='read', readonly=True) as conn:
+            return {**identity(context), **list_rules(conn, context.account_id)}
+
+    @application.delete('/ledger/rules/{payee_key}')
+    def delete_rule(payee_key: str, context=Depends(session)):
+        enabled()
+        if not 1 <= len(payee_key) <= 120:
+            raise HTTPException(422, 'Unknown payee.')
+        with application.state.accounts.guard(context) as conn:
+            found = remove_rule(conn, context.account_id, payee_key)
+        if not found:
+            raise HTTPException(404, 'There is no rule for this payee.')
+        return {**identity(context), 'payee_key': payee_key,
+                'message': 'Undone. Payments to this payee follow the built-in rules again.'}
 
     @application.get('/ledger/plan')
     def plan(context=Depends(session)):

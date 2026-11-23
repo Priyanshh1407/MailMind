@@ -17,8 +17,9 @@ from .email_signals import domain_of
 from .ledger import (EXTRACTION_VERSION, OUTPUT_SCHEMA, SYSTEM_INSTRUCTION, cancellation_notice, extract_by_rules,
                      is_transaction, merchant_from_sender, provider_contents, resolve_cloud_answer)
 from .money_book import (ENTRY_DECISIONS, NEEDS_CHECK, OVERRULABLE, REASONS, SUBSCRIPTION_DECISIONS, build_book,
-                         insights, month_calculation)
+                         insights, merchant_key, month_calculation)
 from .spending_categories import CATEGORIES, CHOOSABLE, LABELS, by_category
+from .bank_alerts import METHOD_WORDS, bank_of, read_alert
 from .provider_policy import retry_delay
 
 SCAN_LIMIT = 20
@@ -32,23 +33,33 @@ def _received(created_at):
     return moment.astimezone(ZoneInfo(DEFAULT_TIMEZONE)).date()
 
 
+BANK_FIELDS = ('bank', 'method', 'account_hint', 'reference', 'payee_address', 'sender_verified', 'day_from_email')
+
+
 def save_entry(conn, account_id, email_id, entry, occurred_at):
-    """Insert or refresh the row for this email; a corrected row is kept."""
+    """Insert or refresh the row for this email; a corrected row is kept.
+    A bank alert also stores what it proves (bank, method, account ending,
+    reference, payment address, sender check, where the date came from)."""
     stamp = utc_timestamp()
+    bank = [entry.get(name) for name in BANK_FIELDS]
     conn.execute(
         """INSERT INTO ledger_entries(account_id,email_id,kind,amount_minor,currency,merchant,occurred_at,
-               renews_on,period,evidence,source,extraction_version,created_at,updated_at)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+               renews_on,period,evidence,source,extraction_version,created_at,updated_at,
+               bank,method,account_hint,reference,payee_address,sender_verified,day_from_email)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
            ON CONFLICT(account_id,email_id) DO UPDATE SET
                kind=excluded.kind,amount_minor=excluded.amount_minor,currency=excluded.currency,
-               merchant=excluded.merchant,renews_on=excluded.renews_on,period=excluded.period,
-               evidence=excluded.evidence,source=excluded.source,
+               merchant=excluded.merchant,occurred_at=excluded.occurred_at,renews_on=excluded.renews_on,
+               period=excluded.period,evidence=excluded.evidence,source=excluded.source,
                extraction_version=excluded.extraction_version,updated_at=excluded.updated_at,
+               bank=excluded.bank,method=excluded.method,account_hint=excluded.account_hint,
+               reference=excluded.reference,payee_address=excluded.payee_address,
+               sender_verified=excluded.sender_verified,day_from_email=excluded.day_from_email,
                revision=ledger_entries.revision+1
            WHERE ledger_entries.user_corrected=0""",
         (account_id, email_id, entry['kind'], entry['amount_minor'], entry['currency'], entry['merchant'],
          occurred_at, entry['renews_on'], entry['period'], entry['evidence'], entry['source'],
-         EXTRACTION_VERSION, stamp, stamp))
+         EXTRACTION_VERSION, stamp, stamp, *bank))
 
 
 def _forget_entry(conn, account_id, email_id):
@@ -88,8 +99,10 @@ def _mark(conn, account_id, email_id, status, *, attempts=0, retry_at=0.0, code=
 
 def due_scans(conn, account_id, limit, now):
     return conn.execute(
-        """SELECT e.email_id,e.sender,e.subject,e.body,e.created_at,s.attempt_count FROM email_logs e
+        """SELECT e.email_id,e.sender,e.subject,e.body,e.created_at,s.attempt_count,g.auth_spf,g.auth_dmarc
+           FROM email_logs e
            LEFT JOIN ledger_scans s ON s.account_id=e.account_id AND s.email_id=e.email_id
+           LEFT JOIN email_signals g ON g.account_id=e.account_id AND g.email_id=e.email_id
            WHERE e.account_id=? AND COALESCE(e.human_label,e.prediction) IN ('IMPORTANT','UPDATES')
              AND (s.email_id IS NULL OR s.extraction_version!=? OR (s.status='retry' AND s.next_retry_at<=?))
            ORDER BY e.created_at DESC,e.email_id LIMIT ?""",
@@ -110,6 +123,19 @@ def scan_ledger(manager, context, token, *, fence, guard, extract, recorder_fact
     for row in rows:
         counts['scanned'] += 1
         received = _received(row['created_at'])
+        if bank_of(row['sender']):
+            # A bank's email: the bank-alert reader decides, on this computer,
+            # with no provider. Offers and statements fall through to the
+            # receipt reader below (a statement is a bill).
+            reading = read_alert(row['sender'], row['subject'], row['body'], received,
+                                 {'spf': row['auth_spf'], 'dmarc': row['auth_dmarc']})
+            if reading is not None:
+                with manager.guard(context) as conn:
+                    fence(manager, context, token, conn)
+                    outcome = save_alert(conn, context.account_id, row, reading, received)
+                counts['entries' if outcome == 'saved' else 'not_transaction'] += 1
+                counts['bank_alerts'] = counts.get('bank_alerts', 0) + 1
+                continue
         if not is_transaction(row['subject'], row['body']):
             with manager.guard(context) as conn:
                 fence(manager, context, token, conn)
@@ -165,6 +191,70 @@ def scan_ledger(manager, context, token, *, fence, guard, extract, recorder_fact
     return counts
 
 
+def alert_entry(reading, received, created_at):
+    """(entry, occurred_at) for a bank alert whose amount and direction are
+    proved. What kind of money it is comes from the alert's own words and the
+    payee (a fund, a card bill payment); the category comes later, on every
+    read, from your rules and the built-in ones."""
+    from .ledger import _TRANSFER, quote_around
+    from .payee_rules import builtin_kind
+    if reading.direction == 'in':
+        kind = 'refund' if reading.refund else 'transfer' if reading.card_bill_payment else 'credit'
+    elif builtin_kind(reading.payee, reading.payee_address) == 'investment':
+        kind = 'investment'
+    elif _TRANSFER.search(reading.quote):
+        kind = 'transfer'
+    else:
+        kind = 'purchase'
+    if reading.method == 'atm':
+        merchant = 'ATM cash withdrawal'
+    else:
+        merchant = reading.payee or f'Unknown payee ({reading.bank})'
+    quote = reading.quote
+    start = quote.find(reading.amount_text or '')
+    evidence = quote_around(quote, start, start + len(reading.amount_text)) if start >= 0 else quote[:200]
+    occurred_at = created_at
+    if reading.day_from_email and reading.day != received:
+        occurred_at = f'{reading.day.isoformat()}T06:30:00.000000Z'  # noon in India on the day the alert names
+    entry = {'kind': kind, 'amount_minor': reading.amount_minor, 'currency': reading.currency,
+             'merchant': merchant[:80], 'renews_on': None, 'period': None, 'evidence': evidence[:200],
+             'source': 'local', 'bank': reading.bank[:60], 'method': reading.method,
+             'account_hint': (reading.account or '')[-8:] or None,
+             'reference': (reading.reference or '')[:40] or None,
+             'payee_address': (reading.payee_address or '')[:120] or None,
+             'sender_verified': int(reading.sender_verified), 'day_from_email': int(reading.day_from_email)}
+    return entry, occurred_at
+
+
+def save_alert(conn, account_id, row, reading, received):
+    """Store one bank alert. A declined payment is not a transaction; an
+    alert whose amount or direction cannot be proved waits for your check
+    (listed in Needs your check, never guessed, never sent to a provider)."""
+    from .payee_rules import builtin_kind, looks_like_person, visible_address
+    from .learned_masks import remember
+    if reading.direction == 'declined':
+        _forget_entry(conn, account_id, row['email_id'])
+        _mark(conn, account_id, row['email_id'], 'not_transaction', code='payment_declined')
+        return 'declined'
+    if reading.amount_minor is None or reading.direction is None:
+        _forget_entry(conn, account_id, row['email_id'])
+        _mark(conn, account_id, row['email_id'], 'failed', code='bank_alert_unreadable')
+        return 'unreadable'
+    entry, occurred_at = alert_entry(reading, received, row['created_at'])
+    save_entry(conn, account_id, row['email_id'], entry, occurred_at)
+    _mark(conn, account_id, row['email_id'], 'done')
+    learned = [(reading.reference, 'reference')] if reading.reference and len(reading.reference) >= 6 else []
+    if reading.payee and looks_like_person(reading.payee):
+        learned.append((reading.payee, 'person'))
+    if reading.payee and builtin_kind(reading.payee, reading.payee_address) == 'investment':
+        learned.append((reading.payee, 'investment_payee'))
+    address = reading.payee_address or ''
+    if address and not address.lstrip().startswith(('*', 'x', 'X', '•')) and len(visible_address(address).split('@')[0]) >= 4:
+        learned.append((visible_address(address), 'address'))
+    remember(conn, account_id, learned)
+    return 'saved'
+
+
 def cloud_extractor(settings):
     """The provider call used by the worker: assistant slots, own schema."""
     from .llm_api import call_structured
@@ -201,14 +291,15 @@ def _shift_month(month, delta):
 
 
 ENTRY_FIELDS = ('entry_id', 'email_id', 'kind', 'amount_minor', 'currency', 'merchant', 'occurred_at', 'renews_on',
-                'period', 'evidence', 'source', 'revision')
+                'period', 'evidence', 'source', 'revision', 'bank', 'method', 'account_hint', 'reference',
+                'payee_address', 'sender_verified', 'day_from_email')
 
 
 def public_entry(row):
     """A stored row as the API shows it (the book adds its decision)."""
     entry = {key: row[key] for key in ENTRY_FIELDS} | {'user_corrected': bool(row['user_corrected'])}
     for key in ('merchant_display', 'merchant_key', 'status', 'reason', 'reason_label', 'reason_text', 'related_to',
-                'decision', 'category', 'category_label', 'category_reason', 'category_source'):
+                'decision', 'category', 'category_label', 'category_reason', 'category_source', 'payee_rule'):
         if key in row.keys() if hasattr(row, 'keys') else key in row:
             entry[key] = row[key]
     return entry
@@ -229,8 +320,9 @@ def load_book(conn, account_id, today=None):
         (account_id,))]
     choices = {row['merchant_key']: row['category'] for row in conn.execute(
         'SELECT merchant_key,category FROM ledger_merchant_categories WHERE account_id=?', (account_id,))}
+    from .payee_rules import load_rules
     return build_book(rows, decisions=decisions, events=events, account_address=account_id, today=today,
-                      merchant_categories=choices)
+                      merchant_categories=choices, payee_rules=load_rules(conn, account_id))
 
 
 def _in(entry, start, end):
@@ -243,7 +335,9 @@ def _totals(entries):
     totals = {}
     for entry in entries:
         bucket = totals.setdefault(entry['currency'], {'spent_minor': 0, 'refunds_minor': 0, 'bills_minor': 0,
-                                                       'count': 0})
+                                                       'money_in_minor': 0, 'count': 0})
+        if entry['reason'] == 'money_in':
+            bucket['money_in_minor'] += entry['amount_minor']  # money received: shown, never part of spending
         if entry['status'] == 'counted':
             bucket['count'] += 1
             key = 'spent_minor' if entry['reason'] == 'spent' else 'refunds_minor'
@@ -362,6 +456,22 @@ def investments(conn, account_id, month, today=None):
         funds = by_fund(label)
         # A month's funds add up exactly to its invested total (proved installments only).
         view['trend'].append({'month': label, 'invested_minor': sum(funds.values()), 'funds': funds})
+    # Bank alerts for payments to funds this month: never added to Invested
+    # (only fund confirmations are), but shown, each with the confirmed
+    # installment it pays for when one matches (same amount, within 3 days).
+    start, end = month_bounds(month)
+    confirmed = [item for item in installments if item.amount_minor is not None]
+    view['bank_payments'] = []
+    for entry in load_book(conn, account_id, today).entries:
+        if not (entry.get('bank') and entry['kind'] == 'investment' and _in(entry, start, end)):
+            continue
+        day = _received(entry['occurred_at'])
+        match = next((item for item in confirmed if item.amount_minor == entry['amount_minor']
+                      and abs((item.trade_date - day).days) <= 3), None)
+        view['bank_payments'].append({'email_id': entry['email_id'], 'payee': entry['merchant_display'],
+                                      'bank': entry['bank'], 'day': day.isoformat(),
+                                      'amount_minor': entry['amount_minor'],
+                                      'confirmed_fund': match.fund if match else None})
     return view
 
 
@@ -476,12 +586,32 @@ def export_csv(conn, account_id, **filters):
     return stream.getvalue()
 
 
+NOT_SPENDING = {'investments': 'investment', 'self_transfer': 'transfer', 'card_payment': 'transfer'}
+
+
 def set_category(conn, account_id, merchant_key, category):
-    """Put every payment from this merchant in `category` (None undoes it)."""
+    """Put every payment from this merchant in `category` (None undoes it).
+    One choice is binding: a category that is not spending (Investments,
+    Transfers to yourself, Credit-card bill payments) also makes every payment
+    from this payee that kind of money, and a spending category makes a payee
+    you had marked as an investment or transfer spending again. The payee is
+    never asked about in Teach MailMind again."""
+    from .payee_rules import load_rules, mark_teach, rule_for, set_rule
     if category is not None and category not in CHOOSABLE:
         raise DecisionRejected('Choose one of the listed categories.')
-    if not any(entry['merchant_key'] == merchant_key for entry in load_book(conn, account_id).entries):
+    entries = [entry for entry in load_book(conn, account_id).entries if entry['merchant_key'] == merchant_key]
+    if not entries:
         return False
+    rule = rule_for(load_rules(conn, account_id), merchant_key, entries[0].get('payee_address'))
+    if category in NOT_SPENDING or (category is not None and rule and rule['kind'] in ('investment', 'transfer')):
+        kind = NOT_SPENDING.get(category, 'spending')
+        addresses = sorted({entry['payee_address'] for entry in entries if entry.get('payee_address')})
+        set_rule(conn, account_id, payee_key=rule['payee_key'] if rule else merchant_key,
+                 name=rule['name'] if rule else entries[0]['merchant_display'], kind=kind, category=category,
+                 addresses=addresses)
+        return True
+    if category is not None:
+        mark_teach(conn, account_id, merchant_key, 'answered')
     if category is None:
         conn.execute('DELETE FROM ledger_merchant_categories WHERE account_id=? AND merchant_key=?',
                      (account_id, merchant_key))
@@ -518,7 +648,81 @@ def review_queue(conn, account_id, today=None):
     investments += [{'kind': 'unrecognised', 'fund': None, 'trade_date': None, 'amount_minor': None, 'email_id': email_id,
                      'why': f'{description[0].upper()}{description[1:]} in a layout MailMind cannot read yet.'}
                     for email_id, _subject, description in unrecognised]
-    return {'entries': entries, 'investments': investments[:100], 'total': len(entries) + len(investments)}
+    # Bank alerts whose amount or direction could not be proved: never guessed.
+    alerts = [{'email_id': row['email_id'], 'subject': row['subject'], 'received_at': row['created_at'],
+               'why': 'A bank alert MailMind could not read fully (the amount or whether money left or arrived '
+                      'is unclear). Open it and add the payment if it matters.'}
+              for row in conn.execute(
+                  """SELECT s.email_id,e.subject,e.created_at FROM ledger_scans s JOIN email_logs e
+                     ON e.account_id=s.account_id AND e.email_id=s.email_id
+                     WHERE s.account_id=? AND s.status='failed' AND s.error_code='bank_alert_unreadable'
+                     ORDER BY e.created_at DESC LIMIT 50""", (account_id,))]
+    return {'entries': entries, 'investments': investments[:100], 'alerts': alerts,
+            'total': len(entries) + len(investments) + len(alerts)}
+
+
+def teach_queue(conn, account_id, today=None):
+    """Teach MailMind: each payee MailMind could not place, once."""
+    from .payee_rules import teach_list, teach_state
+    items = teach_list(load_book(conn, account_id, today).entries, teach_state(conn, account_id))
+    return {'items': items, 'total': len(items)}
+
+
+def teach_answer(conn, account_id, payee_key, *, skip=False, name=None, kind=None, category=None):
+    """Answer (a rule for every past and future payment from this payee) or
+    skip (remembered: the payee is not put in front of you again)."""
+    from .payee_rules import RULE_KINDS, mark_teach, set_rule
+    entries = [entry for entry in load_book(conn, account_id).entries if entry['merchant_key'] == payee_key]
+    if not entries:
+        return False
+    if skip:
+        mark_teach(conn, account_id, payee_key, 'skipped')
+        return True
+    if kind not in RULE_KINDS:
+        raise DecisionRejected('Choose what kind of money this is.')
+    if category is not None and category not in CHOOSABLE:
+        raise DecisionRejected('Choose one of the listed categories.')
+    if kind in ('investment', 'transfer'):
+        category = category if category in NOT_SPENDING else {'investment': 'investments', 'transfer': 'self_transfer'}[kind]
+    addresses = sorted({entry['payee_address'] for entry in entries if entry.get('payee_address')})
+    set_rule(conn, account_id, payee_key=payee_key, name=name or entries[0]['merchant_display'], kind=kind,
+             category=category if kind != 'money_in' else None, addresses=addresses)
+    return True
+
+
+def list_rules(conn, account_id, today=None):
+    """My rules: each payee rule with its category and how many payments it covers."""
+    from .payee_rules import KIND_WORDS, load_rules
+    book = load_book(conn, account_id, today)
+    choices = {row['merchant_key']: row['category'] for row in conn.execute(
+        'SELECT merchant_key,category FROM ledger_merchant_categories WHERE account_id=?', (account_id,))}
+    rules = []
+    for rule in load_rules(conn, account_id):
+        covered = [entry for entry in book.entries if entry.get('payee_rule') == rule['payee_key']]
+        category = choices.get(merchant_key(rule['name']))
+        rules.append({'payee_key': rule['payee_key'], 'name': rule['name'], 'kind': rule['kind'],
+                      'kind_label': KIND_WORDS[rule['kind']], 'category': category,
+                      'category_label': LABELS.get(category) if category else None,
+                      'aliases': rule['aliases'], 'addresses': rule['addresses'], 'payments': len(covered),
+                      'updated_at': rule['updated_at']})
+    named = {merchant_key(rule['name']) for rule in rules}
+    for key, category in sorted(choices.items()):
+        if key in named:
+            continue
+        covered = [entry for entry in book.entries if entry['merchant_key'] == key]
+        rules.append({'payee_key': key, 'name': covered[0]['merchant_display'] if covered else key, 'kind': None,
+                      'kind_label': None, 'category': category, 'category_label': LABELS.get(category),
+                      'aliases': [], 'addresses': [], 'payments': len(covered), 'updated_at': None})
+    return {'rules': rules, 'total': len(rules)}
+
+
+def remove_rule(conn, account_id, payee_key):
+    """Undo a rule (or a category choice made before rules existed)."""
+    from .payee_rules import delete_rule
+    found = delete_rule(conn, account_id, payee_key)
+    found = conn.execute('DELETE FROM ledger_merchant_categories WHERE account_id=? AND merchant_key=?',
+                         (account_id, payee_key)).rowcount > 0 or found
+    return found
 
 
 def get_entry(conn, account_id, entry_id, today=None):
