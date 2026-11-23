@@ -33,6 +33,84 @@ Any platform is covered through the fund houses. Whichever app or distributor pl
 
 **Investment mail never leaves the computer in readable form** (`src/investment_privacy.py`). There are two layers. First, Usual masking would still reveal which funds you hold, units, NAVs and dates, so before any provider call (sorting, its precedent examples, Ask, the daily brief, Money extraction) and before a Telegram alert, an email that records your investments is replaced by one neutral sentence such as "an investment transaction confirmation from a mutual fund registrar". It applies to mail from registrars, depositories, exchanges, distributors, investing platforms and fund houses that confirms a transaction, a statement or a debit, and to any email whose content reads like such a record (a forwarded statement). Marketing from those senders records nothing about you and is sent as usual, so it can still be sorted as promotional, and a scam promising returns is not a record, so it is still caught. The investment calculations never call a provider. Second, an exit guard (`guard_text`, `guard_payload`) runs on every request just before it goes to Gemini, Groq or Telegram, whatever path the text took: any number near an investment word (SIP, fund, folio, NAV, units, scheme...) becomes `[AMOUNT]` and any ISIN becomes `[ISIN]`. Fund names and the fact of an investment may go out; an investment amount never does. The CSV export keeps investment rows but writes their amount as `Hidden (investment)`.
 
+## Bank alerts from any bank
+
+`src/bank_alerts.py` reads transaction alerts with **one reader for every bank**, not one parser per layout. Whatever the wording, an alert states the same few facts, and each one is found by words banks share.
+
+**The facts it looks for:**
+
+| Fact | Found by |
+| --- | --- |
+| Amount | `Rs.`, `INR` or `₹` next to a number, in the sentence with the money word. A balance, limit, minimum due or offer is never the amount |
+| Direction | **Out:** debited, spent, used, paid, withdrawn. **In:** credited, received, refund, reversal. A declined payment is not a transaction |
+| Account or card | "account ending 1234", "Card XX5521", "A/c no. XX9702", a "Card No." label. Only the last digits are kept |
+| Payee | The name in brackets after a payment address, a "Merchant Name" or "Sender" label, an "Info:" narration, or "towards / at / to payee / from" |
+| Method | UPI, card, NEFT, IMPS, RTGS, auto-debit (NACH, e-mandate), ATM, cheque, net banking |
+| Date and reference | Common Indian date formats, within 60 days of the email's arrival; UPI reference, UTR, RRN, transaction ID, authorisation code |
+
+**It handles four layouts:** sentences, inline labels ("From Merchant: X Date Time: Y"), label lines ("Amount: Rs. 1,200.00"), and a label above its value (an HTML card turned into text).
+
+**Before any of that, three checks:**
+1. **The sender is a bank,** by domain only: a list of Indian banks, plus any `.bank.in` domain, since only RBI-regulated banks can register one. The display name proves nothing.
+2. **The sender passed SPF and DMARC.** If not, the payment is shown as *Sender not verified* and never counted unless you count it.
+3. **It states a money movement.** Offers and statements go to the receipt reader instead; a card statement becomes a bill.
+
+**It never guesses.**
+- Two different amounts in one sentence, an unknown status (for example "ON HOLD") or an unproved direction mean nothing is stored. The email appears in **Needs your check** as *a bank alert MailMind could not read*.
+- No bank email is ever sent to an AI provider.
+
+**What kind of money it is:**
+
+| The alert shows | It becomes |
+| --- | --- |
+| Money in | A refund (refund, reversal), a card bill payment (a transfer), or **Money received**: listed under Money in, never part of spending |
+| Money out to a fund house, broker, registrar or **Jio Platforms** | An investment |
+| Money out to a wallet load (Amazon Pay balance, Paytm wallet ...) | **Wallet top-ups**, counted. What you buy from the wallet is counted too, and the card says the two can overlap |
+| Money out to a name with no company words, by UPI or bank transfer | **Paid to people**, counted; change it once if it is a business |
+
+**One payment, counted once.** A bank alert and a receipt for the same payment are merged when they have the same amount, are within 2 days, and name the same payee.
+- With exactly one such receipt, the receipt is counted and the alert becomes its proof (*Same payment as a receipt*).
+- With two possible receipts, you decide.
+- Without a name match, nothing is merged: a real payment merged away would be worse than one shown twice.
+
+**Bank payments to funds** are listed in Investments, each with the confirmed installment it pays for, but never added to Invested; only the fund's own confirmation is.
+
+Measured on a frozen, synthetic 44-email benchmark with banks held out: on the first run on the unseen banks, 0 wrong amounts and 0 wrong directions. See the [bank-alert evaluation](BANK_ALERTS_EVALUATION.md).
+
+## You teach it once; it never asks again
+
+**Your rules come first.** The order is: your rule for the payee, then MailMind's built-in rules, then nothing. No AI provider is ever asked about a payee, so a mistake you correct cannot come back.
+
+**What a rule can say:**
+- the company name to show;
+- what the money is: spending, an investment, a transfer between your accounts, or money received;
+- its category.
+
+**What counts as the same payee:**
+- other spellings, including a name the bank cut short ("Jio Platforms Limite" is "Jio Platforms Limited");
+- the payment address, matched on the part the bank did not mask ("********lity@okpayaxis").
+
+**Where rules come from:**
+
+| Where | What happens |
+| --- | --- |
+| **Teach MailMind** (inside Needs your check) | Each payee MailMind cannot place appears once, with its number of payments and total. **Save for every payment** sets a rule; **Skip, don't ask again** is remembered. The payee is never put in front of you again. Its payments are counted meanwhile, under Not categorised yet |
+| **The category menu** on any payment | One choice applies to every payment from that payee. A not-spending category (Investments, Transfers to yourself, Credit-card bill payments) also makes every payment from it that kind of money, and a spending category undoes that |
+| **My rules** (under Transactions) | Every rule, what it covers, and **Undo** |
+
+**Values learned for masking** (`src/learned_masks.py`). The reader also remembers values that must never reach an AI provider:
+- transaction references and UTRs;
+- the names of people you paid or who paid you;
+- unmasked payment addresses;
+- investment payees.
+
+They are applied at the final check before every request to Gemini, Groq or Telegram:
+- references become `[REFERENCE]`;
+- people become `[PERSON]`;
+- numbers near an investment payee (for example Jio Platforms) become `[AMOUNT]`, as numbers near "SIP" or "fund" already do.
+
+They are stored on this computer and deleted with the account.
+
 **What the money was spent on** (`src/spending_categories.py`). Every payment gets one of 30 categories (food and dining, food delivery, groceries, fuel, rent, utilities, cabs, travel, shopping, entertainment and subscriptions, medical, EMIs, insurance, taxes and more; alcohol counts as food and dining), decided on this computer with the reason shown: your choice for that merchant first (one choice applies to every past and future payment from it and can be undone), then the payment's kind (investments, transfers to yourself and credit-card bill payments are never spending), then a directory of common Indian merchants matched as whole words, most specific first ("Swiggy Instamart" is groceries, "Swiggy" is food delivery, "Apollo Tyres" is not a pharmacy). Anything else is shown as **Not categorised yet** with its total, never hidden in Miscellaneous. The category totals add up exactly to Spent, which a 1,000-month property test checks.
 
 The Money tab has six sections, with the month picker beside them (← and → also change the month): **Overview** is a dashboard where every card and chart opens the section behind it (each card is described in the [user guide](USER_GUIDE.md#the-money-dashboard-card-by-card)): the month's figures, a donut of spending by category (top five plus Other), what was counted and what was left out as one bar (investments excluded: they have their own figure), top merchants, what is coming up in the next 30 days (a festival appears there only in the 3 weeks before its day), twelve months stacked by category, and the subscriptions' share with their renewals; the working sits underneath, folded to one line. Today's date comes from the server clock and is shown beside the month picker. **Transactions** has a calendar of the month's spending (click a day to see its payments; today is highlighted and festival days are outlined), compact rows whose category chip is itself the menu (one click changes the category for that merchant), filters by month or all months, category, kind and status, search, and export as CSV built on this computer: readable headings, words rather than internal codes, the amount as a plain number a spreadsheet adds up, each quote on one line, the totals at the end, and spreadsheet formulas neutralised. A month with no payments exports every month rather than an empty file, and says so; **Subscriptions** (renewals in the next 60 days and every subscription's charge history with price changes); **Investments** (the month's installments with proof, twelve months of invested totals, and the month by fund and folio); **Plan ahead** (above), and **Needs your check** (one queue across all months for payments and investment confirmations that are in no total until you decide).

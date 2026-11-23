@@ -38,6 +38,21 @@ The Money tab goes further for amounts: `src/ledger.py` finds every amount local
 
 Investment amounts have a second, wider net at every exit (`guard_text` and `guard_payload` in `src/investment_privacy.py`): whatever path text took, just before it goes to Gemini, Groq or Telegram, any number near an investment word (SIP, fund, folio, NAV, units, scheme and so on) becomes `[AMOUNT]` and any ISIN becomes `[ISIN]`. Fund names and the fact of an investment may go out; the amount never does. Ask sees investment amounts only as placeholder tokens filled in on this computer, and the CSV export keeps investment rows but writes their amount as `Hidden (investment)`.
 
+**Bank alerts never reach a provider.** Every email from a bank domain is read on this computer. One that cannot be read fully waits for your check instead of going to an AI.
+
+**Masking learns from what MailMind reads.** The bank-alert reader remembers the values that must never leave:
+- transaction references and UTRs;
+- the names of people you paid or who paid you;
+- unmasked payment addresses;
+- payees that are investments.
+
+They are stored on this computer (`ledger_learned_masks`, deleted with the account). The same final check that guards investment amounts applies them to every request to Gemini, Groq or Telegram, whatever path the text took.
+
+**Fixed patterns now also cover:**
+- account and card endings ("ending 1234", "XX5521");
+- references after their label (UTR, RRN, transaction ID, authorisation code);
+- bank branch codes (IFSC).
+
 **Investment mail never leaves the computer in readable form** (`src/investment_privacy.py`). Usual masking would still reveal which funds you hold, units, NAVs and dates, so before any provider call (sorting, its precedent examples, Ask, the daily brief, Money extraction) and before a Telegram alert, an email that records your investments is replaced by one neutral sentence such as "an investment transaction confirmation from a mutual fund registrar". It applies to mail from registrars, depositories, exchanges, distributors, investing platforms and fund houses that confirms a transaction, a statement or a debit, and to any email whose content reads like such a record (a forwarded statement). Marketing from those senders records nothing about you and is sent as usual, so it can still be sorted as promotional, and a scam promising returns is not a record, so it is still caught. The investment calculations never call a provider.
 
 Masking is minimization, not anonymization. Names inside subjects or bodies, addresses, short identifiers, attachments, unusual formats, and contextual clues can remain. Regex can also produce false positives. Review provider policies before using sensitive mail.

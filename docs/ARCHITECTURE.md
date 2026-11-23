@@ -221,6 +221,37 @@ Migration 17 also rebuilds two CHECK constraints in place (`rebuild_check`, from
 
 **Spending categories** (`src/spending_categories.py`): `categorise(entry, choices)` returns (category, reason, source) from, in order, your merchant choice (`ledger_merchant_categories`, migration 22, purged with the account), the payment's kind or book reason (investment, transfer or credit-card bill payment), the ordered `DIRECTORY` of merchant words matched as whole words on the canonical merchant key, else `uncategorised`. `build_book` attaches the category to every row; `by_category` sums counted rows per category for one currency (spent, refunds, net), so the categories add up to Spent exactly.
 
+**Bank alerts** (`src/bank_alerts.py`, migration 24).
+
+- **Which emails it reads:** `scan_ledger` sends every email from a bank domain to `read_alert` before the receipt reader. A bank is `bank_of`: the `BANKS` domain list, plus any `.bank.in` domain. `due_scans` joins `email_signals` for the SPF/DMARC verdicts.
+- **The gate:** `alert_gate` needs a sentence with a money word and an eligible amount (not an offer), or an amount label with a direction, payee, status or type label. Offers and statements fall through to the receipt reader.
+- **What `read_alert` returns:** an `AlertReading` holding direction, amount, currency, method, payee, payment address, account ending, reference, date (from the email when it lies within 60 days of arrival, otherwise the arrival date, flagged) and the quote. Anything unproved is listed in `missing`.
+- **How it is stored (`save_alert`):**
+  - a declined payment becomes a `not_transaction`;
+  - a missing amount or direction becomes `failed`/`bank_alert_unreadable`, listed by `review_queue` under `alerts`;
+  - anything else becomes a row with the new columns `bank`, `method`, `account_hint`, `reference`, `payee_address`, `sender_verified`, `day_from_email`, a kind from `alert_entry`, and learned masks.
+  - Migration 24 deletes the `ledger_scans` rows of bank emails, so they are read again.
+- **Kinds:** `credit` is new (money received). The book's reason for it is `money_in`, never counted; `_totals` sums it as `money_in_minor`.
+- **New reasons:** `unverified_sender` (a failed SPF/DMARC check) and `also_in_receipt`. `build_book` pairs a counted alert with exactly one counted receipt of the same amount, the same reason, within 2 days and `same_payee`. Two candidates mean `possible_duplicate`. The older duplicate rule no longer compares an alert with a receipt.
+- **Investments:** `investments()` adds `bank_payments`, with the confirmed installment matched on amount within 3 days.
+- **Evaluation:** [bank-alert evaluation](BANK_ALERTS_EVALUATION.md).
+
+**Payee rules** (`src/payee_rules.py`; tables `ledger_payee_rules`, `ledger_teach_state`, `ledger_learned_masks`, all purged with the account).
+
+- **Applying rules:** `load_book` passes `load_rules` to `build_book`. `rule_for` matches on the payee key, a cut-short prefix of at least 12 letters, an approved alias, or the unmasked tail of the payment address with the same handle. `apply_rule` sets the display name and, unless that row was corrected on its own, the kind.
+- **Built-in rules in `categorise`:** your choice, then the kind, then `is_wallet_topup` (Wallet top-ups), then the merchant directory, then `looks_like_person` for bank rows paid by UPI or bank transfer (Paid to people). The not-spending categories `wallet_topups` and `paid_to_person` were added in migration 24, which widens the `ledger_merchant_categories` CHECK.
+- **Routes:**
+  - `GET /ledger/teach` returns `teach_list`: uncategorised, not-left-out payees, minus answered or skipped ones;
+  - `PUT /ledger/teach` answers or skips;
+  - `GET /ledger/rules` lists every rule;
+  - `DELETE /ledger/rules/{payee_key}` removes one.
+- **Category choices bind the kind:** `set_category` with a not-spending category writes a rule of that kind (investment or transfer), and a spending category reverts such a rule.
+- **Learned masks** (`src/learned_masks.py`) are applied by `guard_text` and `guard_payload` at every exit:
+  - references become `[REFERENCE]`, people `[PERSON]`, addresses `[UPI_ID]`;
+  - investment payees extend the investment words, checked before people are masked;
+  - each process reloads the values from the database at most every 30 seconds.
+- **New fixed patterns in `redact`:** labelled references (UTR, RRN, transaction ID, authorisation code), IFSC codes, "ending 1234", and masked numbers such as XX5521.
+
 **Plan ahead** (`src/plan_ahead.py`, read-only, nothing stored): `festival_plan` takes upcoming occurrences from `src/festivals.py` (dates per year looked up for 2026-2030, a window per festival, windows trimmed so no day belongs to two festivals; a year the calendars disagree on by a day is in the festival's `unsure` set and reported as `moon`, "the date can move by a day"), marks a festival whose window has begun as `ongoing` (no suggestion: nothing is left to set aside), finds the same festival's previous window, requires the saved mail to start before it, sums counted INR spending in it, and subtracts a baseline (average daily counted spending over up to 90 days before, festival days excluded, at least 30 days) times the window length; the extra is divided over the whole weeks until the coming window and rounded up. `find_trips` reads booking emails from travel domains for a journey or check-in date (cancellations drop the trip; one trip per provider and day). `upcoming_plan` lists active renewals and SIP debits (a debit notice's date, or the next monthly date when the last two distributor-confirmed months had the same total) for 30 days. `GET /ledger/plan` returns all three, with the disclaimer and `festival_dates_missing`: festivals with no known day in the next 365 days (`festivals.missing`), so a gap in the table is shown, never silent; `tests/test_festivals.py` fails once `covered_until()` is less than a year ahead of the real date. The dashboard's Coming up card shows a festival only when `0 < days_away <= 21`.
 
 **Plan-ahead reminders** (`src/plan_reminders.py`, migration 23 `plan_reminders`, purged with the account): a worker step after the Money scan, at most hourly per account, computes the plan and stores the reminders `due` today under a key naming the event and the step (`festival:<key>:<day>:8w`), so `INSERT ... DO NOTHING` never repeats one. Titles state the real distance to the festival day (`_away`: today, tomorrow, in N days under two weeks, else about N weeks). With Telegram on, up to five pending reminders are sent per step through `send_telegram_alert` (which minimises the text again): sent and blocked are final, other outcomes are retried up to three times. Dates are written in words because the masking treats digit runs such as `2027-10-10` as account numbers. `GET /ledger/reminders` lists undismissed reminders for events still ahead; `POST /ledger/reminders/{key}/dismiss` hides one.

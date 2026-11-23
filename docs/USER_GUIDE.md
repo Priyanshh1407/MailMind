@@ -184,6 +184,35 @@ Investment emails never reach an AI service in readable form: sorting, Ask, the 
 
 Amounts never leave your computer: each one is hidden from AI providers as a numbered placeholder, and the provider only says which placeholder is the total. Without a provider (or in local-only mode) local rules decide. Spam is never scanned.
 
+#### Bank alerts
+
+MailMind reads the transaction alerts your bank emails you, from any Indian bank, on your computer. No bank email is sent to an AI service.
+
+- **Each payment says where it came from:** *Bank alert · HDFC Bank · ••4821 · UPI*.
+- **Money received** (a transfer from someone, salary, interest) is listed but never counted as spending. You'll find it in the Transactions filter *Money received* and in the note on the Net figure.
+- **Refunds and reversals** reduce spending. **Credit-card bill payments** are transfers, not spending.
+- **Wallet loads** (Amazon Pay balance, Paytm wallet) are counted under **Wallet top-ups**. What you then buy from the wallet is counted too, so the two can overlap.
+- **Payments to people** (a name with no company words) go under **Paid to people**. You can exclude any one.
+- **Payments to funds**, and Jio Platforms, are investments. They are listed in Investments and never added to spending or to Invested.
+- **One payment, counted once:** when a bank alert and a receipt match (same amount, same payee, within 2 days), the receipt is counted and the alert becomes its proof.
+- **When it can't be sure, it asks:**
+  - An alert whose sender failed the email security checks is shown as *Sender not verified* and is never counted unless you count it.
+  - An alert MailMind could not read fully waits in **Needs your check**.
+
+#### Teach MailMind, and My rules
+
+When MailMind cannot place a payee, the payee appears **once** under **Teach MailMind**, at the top of **Needs your check**. You'll see the payee's name, how many payments it has and the total.
+
+- **Answering:** give the company name, say what the money is (spending, investment, transfer between your accounts, or money you received) and pick a category. Then press **Save for every payment**.
+  - Your answer applies at once to every past and future payment to that payee.
+  - It also covers other spellings, names the bank cut short, and the same payment address.
+  - MailMind never asks about that payee again.
+- **Skipping:** **Skip, don't ask again** leaves the payments under *Not categorised yet*, and the payee does not come back.
+
+Changing a payment's category works the same way. One choice applies to every payment from that payee, and choosing Investments, Transfers to yourself or Credit-card bill payments also takes those payments out of spending.
+
+**My rules**, under Transactions, lists every rule with what it covers and an **Undo**. The AI is never asked about a payee you have taught MailMind.
+
 ### Ask
 
 With the Ask tab switched on (`MAILMIND_INBOX_QUESTIONS_ENABLED=true`, plus a Gemini or Groq key), type a question about your saved mail: "When is my Zoho interview?", "How much did I spend on Swiggy this month?". MailMind searches, reads the emails it needs and answers in a few seconds.

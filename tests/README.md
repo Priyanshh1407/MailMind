@@ -10,7 +10,7 @@ Run the complete suite:
 .\venv\Scripts\python.exe -m unittest discover -s tests -v
 ~~~
 
-At the 21 November 2026 verification, all 804 discovered backend tests passed; with `test_festivals.py`, added the same day, discovery finds 809. Each of the 25 earlier test modules passed on its own on 6 October; the eight new modules (`test_signals`, `test_risk`, `test_ledger`, `test_inbox_agent`, `test_follow_ups`, `test_brief`, `test_redteam`, `test_concurrency`, `test_clean_release`) each passed on their own on 20 October.
+At the 23 November 2026 verification, all 838 discovered backend tests passed. Each of the 25 earlier test modules passed on its own on 6 October; the eight new modules (`test_signals`, `test_risk`, `test_ledger`, `test_inbox_agent`, `test_follow_ups`, `test_brief`, `test_redteam`, `test_concurrency`, `test_clean_release`) each passed on their own on 20 October.
 
 One full run on 19 October 2026 reported a single error that did not recur in eight later full runs (two in place, six in an isolated copy). Its test name was not captured, so no cause is claimed. If it happens again, keep the run's output: `unittest` prints the failing test's name and traceback.
 
@@ -27,6 +27,8 @@ Regression and contract suites added after the audit:
 - `test_follow_ups.py`: names, amounts, links and addresses masked and restored locally (links without trailing punctuation), greetings that follow how the user addressed people, style learned from sent mail, every AI-tell and invented-fact rule, one revision then problems shown, a fake Gmail that fails the test if anything but a read is called, the sent list, draft job and copy marking, switched-off and local-only modes, purge, migration 19, privacy of every benchmark request, and the report replay.
 - `test_inbox_agent.py`: cited answers kept and quotes verified, unread or invented quotes removed, honest abstention vs unverified, step and read limits, other accounts unreachable, money only as local tokens (the provider never sees the number), injected text delivered as data and unable to be cited into a lie, Groq function-call salvage, the question job (trace without email text, history, rate limit), provider failure, local-only and switched-off modes, purge, migration 18 and the report replay.
 - `test_plan_reminders.py` (invented data): what is due and when (the nearer festival step first, every festival reminded with or without an amount, nothing too early), reminders kept until Telegram is set up, dates in words, no amount, merchant name or currency in any reminder and the disclaimer in each, every reminder stored once, dismiss and past events hidden, purge, Telegram sent once per reminder and off by default, at most one run an hour, and the settings checks.
+- `test_bank_alerts.py` (synthetic): every case of the frozen bank-alert benchmark, banks by domain only (display names and lookalikes prove nothing), a failed sender check marked, helpline numbers, offers, balances and statements never amounts, two amounts or an unknown status never guessed, a date far from arrival not trusted, a payment address never read as the account.
+- `test_bank_alert_money.py` (synthetic): alerts scanned with no provider call and stored with their bank facts; wallet top-ups, Jio Platforms as an investment, people, insurance; money received never spending; an unverified sender never counted; an unreadable alert in Needs your check; Teach MailMind once (past, future, cut-short names and masked addresses follow; never asked again; skip remembered); a not-spending category binding the kind both ways; the API; an alert and one receipt merged, two receipts left to you; learned masks in every outgoing request and purged with the account; a real version-23 database upgraded keeping every row.
 - `test_festivals.py`: the festival table covers at least a year ahead of the real date (it fails on purpose before the dates run out), the 2028-2030 dates as published, a day the calendars disagree on marked as able to move, windows never overlapping, and a missing date named rather than dropped.
 - `test_investment_guard.py` (invented text): the exit guard masks numbers near investment words in plain text and in JSON request bodies, keeps years and unrelated numbers, masks ISINs, and the CSV export writes investment amounts as hidden.
 - `test_plan_ahead.py` (invented data): a festival already under way is ongoing with nothing to set aside, no Muslim festivals and the checked dates, no day in two festival windows, the extra over usual spread over the weeks left and rounded up so the weeks cover it, nothing estimated without history, the whole window used and said when there is no usual, nothing to set aside when spending was usual, trip dates read from booking emails with copies merged and cancellations dropped, trip spending without the booking, renewals and SIP debits from a notice or two equal months (no guess otherwise), calendar months, and the route.
@@ -79,7 +81,7 @@ Set-Location ..
 Current verified result:
 
 - 68 Node unit tests passed;
-- 60 Playwright browser scenarios passed (21 November 2026);
+- 61 Playwright browser scenarios passed (23 November 2026);
 - lint passed;
 - production build passed.
 

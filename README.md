@@ -10,7 +10,7 @@ Every answer cites the email it came from, and no amount, name or investment det
 ![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![FastAPI](https://img.shields.io/badge/FastAPI-SQLite-009688?logo=fastapi&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-809%20backend%20%C2%B7%2068%20unit%20%C2%B7%2060%20browser-2ea44f)
+![Tests](https://img.shields.io/badge/tests-838%20backend%20%C2%B7%2068%20unit%20%C2%B7%2061%20browser-2ea44f)
 ![Local first](https://img.shields.io/badge/data-stays%20on%20your%20machine-6f42c1)
 
 [What it does](#what-it-does) · [Why it is different](#why-it-is-different) · [A quick tour](#a-quick-tour) · [The numbers](#the-numbers) · [How it works](#how-it-works) · [Quick start](#quick-start) · [Docs](#documentation)
@@ -35,7 +35,7 @@ MailMind takes a different approach. It runs on your machine, uses cloud AI only
 | --- | --- |
 | **Sorts every email** | Important, Updates or Spam, using Gemini with Groq as a fallback. If it isn't sure, the email goes to **Needs Review** instead of a guessed category. When you correct a label, similar mail follows your correction from then on. |
 | **Catches scams** | Lookalike domains, misleading links, failed sender checks and Indian payment lures (OTP, UPI, KYC). Each warning quotes the evidence it found. These checks run on your computer only. |
-| **Tracks your money** | Spending, refunds, bills, subscriptions and SIP investments, all read from the receipts already in your Gmail, with no bank login. Every total shows its working. |
+| **Tracks your money** | Spending, refunds, bills, subscriptions and SIP investments, read from the receipts and bank alerts already in your Gmail (any Indian bank), with no bank login. Every total shows its working. |
 | **Plans ahead** | Shows what's due in the next 30 days and how much to set aside each week for Diwali, Holi or your next trip, worked out from what those cost you last time. |
 | **Answers questions** | Ask "when does my car insurance renew?" and get an answer in which every sentence cites a quote MailMind has checked against the email. |
 | **Writes follow-ups** | Drafts a follow-up in your own greeting and sign-off, then checks it for AI clichés and for any fact the thread never mentioned. You copy it into Gmail yourself. |
@@ -58,7 +58,9 @@ The one that still gets through is an honest limit of quoting: a hijacked model 
 
 **4. Every number shows its working.** Each payment in the Money tab is either *counted*, *not counted* (with the reason, such as a duplicate copy, a refunded card check, a price notice or a failed payment) or *waiting for your check*. Each total is the sum of the rows listed under it, and tests check that the rows add up exactly, every time.
 
-**5. Your corrections beat the AI.** If you relabel an email, similar mail from that sender follows your label. On the owner's labelled mail, this rule agreed with the owner's own label 95% of the time.
+**5. Your corrections beat the AI.**
+- If you relabel an email, similar mail from that sender follows your label. On the owner's labelled mail, this rule agreed with the owner's own label 95% of the time.
+- In Money, you teach a payee once: what the money is and its category. Every past and future payment to it follows, and the AI is never asked about it again.
 
 **6. It recovers on its own.** Retries are stored in the database, workers hand off work through leases that expire, and failed services restart with back-off. A Gemini outage, a Groq rate limit, a dropped network or a crashed process all end the same way: the work resumes and nothing is lost. [How self-recovery works.](docs/SELF_RECOVERY.md)
 
@@ -106,6 +108,7 @@ Everything below is measured on CC0 synthetic benchmarks committed to this repo.
 | **Sorting**, 180 emails | Gemini 100% (a ceiling effect on an easy benchmark), Groq 95.6% | [Evaluation](docs/EVALUATION.md) |
 | **Scam check**, 178 cases split by template | Score ≥ 70: 100% precision, 0% false positives. Score ≥ 40: catches 100% | [Risk evaluation](docs/RISK_EVALUATION.md) |
 | **Receipts**, held out until the rules were frozen | Amount exactly right on 83.3% | [Ledger evaluation](docs/LEDGER_EVALUATION.md) |
+| **Bank alerts**, 44 emails, banks held out | First run on unseen banks: 0 wrong amounts, 0 money-in read as spending | [Bank-alert evaluation](docs/BANK_ALERTS_EVALUATION.md) |
 | **Red-team**, a hijacked model | Attacks that get through: 27/30 with checks off, 1/30 with checks on | [Red-team](docs/REDTEAM.md) |
 | **Provider faults** | All 18 fault-and-scope combinations behave as documented | [Resilience matrix](docs/RESILIENCE.md) |
 
@@ -178,11 +181,11 @@ The full setup, configuration and release checklist is in [Setup and release](do
 <summary><b>Run the tests</b></summary>
 
 ```powershell
-.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"   # 809 backend tests
+.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"   # 838 backend tests
 Set-Location frontend
 npm test            # 68 unit tests
 npm run lint
-npm run test:browser  # 60 browser scenarios against a mocked API
+npm run test:browser  # 61 browser scenarios against a mocked API
 ```
 
 The test suites use synthetic or temporary data only; no test reads real mail. [Test guide →](tests/README.md)
@@ -198,7 +201,7 @@ MailMind is used every day on a real inbox, and that's where most of its hardest
 - **Money totals were wrong on real mail.** The same email was counted twice, a small card check that was refunded turned into a "subscription", and a renewal-price notice was counted as a charge. The fix was the Money book: one rule that decides every row and records why.
 - **The red-team's first numbers looked too good.** Every follow-up attack seemed blocked, but only because the test draft was too short to pass even without an attack. Once each attack family had a clean control that must pass, two real gaps showed up, and both are now fixed.
 
-[The full engineering log: 45 bugs and their fixes →](docs/ENGINEERING_LOG.md)
+[The full engineering log: 49 bugs and their fixes →](docs/ENGINEERING_LOG.md)
 
 ## Honest limits
 

@@ -23,6 +23,7 @@ This directory contains the current operational and technical documentation for 
 | [Classifier evaluation](EVALUATION.md) | Reviewers | Recorded, replayable route comparison on the CC0 benchmark |
 | [Scam and phishing evaluation](RISK_EVALUATION.md) | Reviewers | Reproducible precision, recall and ablation of the local scam checks |
 | [Money extraction evaluation](LEDGER_EVALUATION.md) | Reviewers | Rules vs provider-assisted extraction, with the no-amounts privacy contract |
+| [Bank-alert evaluation](BANK_ALERTS_EVALUATION.md) | Reviewers | One reader for every bank, measured on banks held out before it was written |
 | [Ask your inbox evaluation](AGENT_EVALUATION.md) | Reviewers | The cited-answer agent on a synthetic mailbox (recording pending) |
 | [Follow-up evaluation](FOLLOW_UP_EVALUATION.md) | Reviewers | Draft checks, facts and privacy (recording pending) |
 | [Daily brief evaluation](BRIEF_EVALUATION.md) | Reviewers | Three agents vs one (recording pending) |
