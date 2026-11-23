@@ -157,7 +157,7 @@ function validInvestments(data) {
     && typeof data.net_of_stamp_duty === 'boolean'
     && Array.isArray(data.funds) && data.funds.every(row => record(row) && typeof row.fund === 'string' && integer(row.count) && integer(row.amount_minor))
     && Array.isArray(data.installments) && data.installments.every(row => record(row) && typeof row.fund === 'string' && typeof row.folio === 'string'
-      && day(row.trade_date) && (row.amount_minor === null || integer(row.amount_minor)) && ['distributor', 'registrar'].includes(row.source)
+      && day(row.trade_date) && (row.amount_minor === null || integer(row.amount_minor)) && ['distributor', 'registrar', 'platform'].includes(row.source)
       && typeof row.counted === 'boolean' && (row.check === null || ['printed total', 'units x NAV'].includes(row.check))
       && Array.isArray(row.proofs) && row.proofs.length > 0 && row.proofs.every(proof => record(proof) && typeof proof.email_id === 'string' && typeof proof.evidence === 'string'))
     && Array.isArray(data.unrecognised) && data.unrecognised.every(row => record(row) && typeof row.email_id === 'string' && typeof row.description === 'string')

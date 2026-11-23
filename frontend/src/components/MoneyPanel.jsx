@@ -41,7 +41,7 @@ function Calculation({ calculation, totals, bills, needsCheck, showRows }) {
       </li>)}</ul>
     </> : <p className='breakdown-empty'>Every payment found this month is counted.</p>}
     <p className='money-rules'>Amounts are read from each email on this computer and must appear in the quoted text shown with the payment.
-      {bills ? ' Bills due are listed but not added to spent until a payment is recorded.' : ''}
+      {bills ? ' Bills are added to spent when they arrive; the later payment of the same bill is its proof, not a second payment, and a credit-card statement is never added (its purchases are). Don’t count removes a bill you will not pay.' : ''}
       {needsCheck ? ` ${needsCheck} payment${needsCheck === 1 ? '' : 's'} across all months wait for your check and stay out of every total until you decide.` : ''}</p>
   </details>;
 }
@@ -128,7 +128,7 @@ function SubscriptionRow({ item, disabled, mutate, onSource }) {
   </li>;
 }
 
-const SOURCE_NAMES = { distributor: 'Distributor confirmation', registrar: 'Fund house confirmation' };
+const SOURCE_NAMES = { distributor: 'Distributor confirmation', registrar: 'Fund house confirmation', platform: 'Investing app confirmation' };
 const CHECKS = { 'printed total': "matches the table's printed total", 'units x NAV': 'units × NAV equals the amount' };
 
 // SIPs and fund purchases, counted once per installment from the
@@ -143,7 +143,7 @@ function Investments({ data, onSource }) {
     {data.count > 0 || data.unstated > 0 ? <>
       <p className='money-equation'>
         {data.funds.map(item => item.fund + ' ' + money(item.amount_minor)).join(' + ')}{data.funds.length ? ' = ' : ''}<strong>{money(data.invested_minor)}</strong>
-        <small>{data.count} installment{data.count === 1 ? '' : 's'} in {data.funds.length} fund{data.funds.length === 1 ? '' : 's'}, proved by {proofCount} confirmation email{proofCount === 1 ? '' : 's'}. Each installment is counted once however many emails confirm it, and only when its amount is proved: a distributor's table must add up to the total printed in it, and a fund house's confirmation must satisfy units × NAV = amount. Everything is read on this computer; investment emails reach AI services only as "an investment record". Investments are never added to spent.</small>
+        <small>{data.count} installment{data.count === 1 ? '' : 's'} in {data.funds.length} fund{data.funds.length === 1 ? '' : 's'}, proved by {proofCount} confirmation email{proofCount === 1 ? '' : 's'}. Each installment is counted once however many emails confirm it, and only when its amount is proved: a distributor's table must add up to the total printed in it, and a fund house's or investing app's confirmation must satisfy units × NAV = amount. Everything is read on this computer; investment emails reach AI services only as "an investment record". Investments are never added to spent.</small>
       </p>
       {/* Each fund with its installments: a fund's total is several SIPs, never one payment. */}
       <ul className='invest-funds' aria-label='Each fund and its installments'>{data.funds.map(fund => {

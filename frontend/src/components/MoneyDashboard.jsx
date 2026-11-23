@@ -140,7 +140,7 @@ export function MoneyDashboard({ summary, ledger, monthly, activeCount, reviewCo
       <Figure icon={IndianRupee} label='Spent' value={formatMoney(totals.spent_minor, currency)} note={`${summary.calculation.spent.count} counted payment${summary.calculation.spent.count === 1 ? '' : 's'}`} onClick={() => drill({ status: 'counted' })} />
       <Figure icon={Scale} label='Net' value={formatMoney(totals.net_minor, currency)} note={[totals.refunds_minor ? formatMoney(totals.refunds_minor, currency) + ' refunded' : 'No refunds',
         totals.money_in_minor ? formatMoney(totals.money_in_minor, currency) + ' received (not spending)' : ''].filter(Boolean).join(' · ')} onClick={() => drill({})} />
-      <Figure icon={Receipt} label='Bills due' value={formatMoney(totals.bills_minor, currency)} note='Not added to spent' onClick={() => drill({ kind: 'bill' })} />
+      <Figure icon={Receipt} label='Bills' value={formatMoney(totals.bills_minor, currency)} note='Included in spent' onClick={() => drill({ kind: 'bill' })} />
       <Figure icon={Repeat} label='Subscriptions' value={formatMoney(monthly, currency) + ' / month'} note={activeCount + ' active'} onClick={() => setView('subscriptions')} />
       <Figure icon={PiggyBank} label='Invested' value={formatMoney(summary.invested.amount_minor, 'INR')}
         note={summary.invested.count ? `${summary.invested.count} installment${summary.invested.count === 1 ? '' : 's'}${summary.invested.incomplete ? ' · incomplete' : ''}` : 'None this month'}
