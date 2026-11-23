@@ -119,7 +119,9 @@ With the Money tab switched on (`MAILMIND_LEDGER_ENABLED=true`), MailMind reads 
 Each transaction says whether it is **Counted**, **Not counted** (and why) or **Needs your check**. Payments that need your check (mail you sent yourself, a quote that does not show the amount, a possible second copy) stay out of every total until you decide:
 
 - **Count it** adds it; **Don't count** leaves it out; **Undo my choice** goes back to MailMind's decision. Totals recalculate immediately.
-- A bill counts once you pay it: correct its kind to Purchase when the payment is made, or wait for the payment receipt.
+- **A bill counts as soon as it arrives with an amount.** If you will not pay it, press **Don't count**.
+  - The later payment of the same bill (same amount, same payee, within 45 days) is its proof, so it is never counted twice.
+  - A credit-card statement is never added: the purchases on it are already counted one by one.
 
 Subscriptions show their monthly total as a sum of the active ones. Each says how it was found and why it has its status:
 
@@ -140,7 +142,7 @@ Cancelled and ended subscriptions stop counting from the month they ended; their
 | --- | --- | --- |
 | **Spent** | This month's counted spending: purchases, subscription charges and debits | Those payments |
 | **Net** | Spent minus refunds | Every payment |
-| **Bills due** | Bills found but not yet paid; not added to Spent until a payment is recorded | The bills |
+| **Bills** | Bills found this month, already included in Spent (Don't count removes one you will not pay) | The bills |
 | **Subscriptions** | Active subscriptions as a monthly total | Subscriptions |
 | **Invested** | This month's SIP installments; never counted as spending | Investments |
 | **Needs your check** | Payments MailMind is unsure of; in no total until you decide | The review list |
@@ -177,7 +179,8 @@ These are projections calculated from your previous spending habits in your save
 - **Incomplete** means fewer installments were found than in your latest confirmed month, and names the funds with no confirmation saved. Nothing is estimated;
 - a confirmation that does not state the amount is listed but not added;
 - the debit notice your distributor sends before the debit is shown as a schedule, never counted;
-- whatever app you invest through, the fund house's own confirmation is read; on its own it is added only when units × NAV equals its amount, otherwise it waits for your check. Platform order emails ("SIP order placed") are not counted: the fund house's confirmation is;
+- whatever app you invest through (Groww, Zerodha Coin, Kuvera, Paytm Money, ET Money, INDmoney and others), its purchase confirmation is read. It is added when its units × NAV equals its amount; if the fund house also confirms the same installment, it is still counted once;
+- the fund house's own confirmation is read too; on its own it is added only when units × NAV equals its amount, otherwise it waits for your check. Platform order emails ("SIP order placed") are not counted: the fund house's confirmation is;
 - a confirmation in a layout MailMind cannot read yet is listed as **Needs your check**, never guessed.
 
 Investment emails never reach an AI service in readable form: sorting, Ask, the daily brief and Telegram alerts see only "an investment record" with no funds, amounts, units or dates. A last check on every request to Gemini, Groq or Telegram also masks any number near an investment word, whatever path the text took. If a real confirmation was sorted into **Spam**, its card says so and asks you to check it; one that failed the sender checks is flagged as a possible scam.

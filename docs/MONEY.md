@@ -14,7 +14,8 @@ Switched on with `MAILMIND_LEDGER_ENABLED=true`. The **Money** tab shows spendin
 | Card check, refunded | A charge of ₹2 or less refunded by the same merchant within 10 days; each refund pairs with the charge carrying its own order code |
 | Price notice | A subscription email that states a price or future renewal ("will renew at ₹1,999/month") without saying money was taken |
 | Failed or declined payment | The email says the payment was declined or failed |
-| Bill due | Shown, never added to spent until a payment is recorded |
+| Credit-card statement | A card statement's total is never added: its purchases are counted one by one, and paying it is a transfer |
+| Payment of a counted bill | A bill is counted when it arrives (`Don't count` removes one you will not pay). The later receipt or bank alert for the same amount and payee, within 45 days, is its proof, not a second payment |
 | Investment / transfer | Mutual-fund units, SIPs, shares and deposits; moves between your own accounts and credit-card bill payments |
 | Needs your check | Mail you sent yourself (a forward may repeat a counted payment), a quote that does not show the amount, a possible duplicate |
 | Excluded by you | **Don't count** on any payment; **Undo my choice** reverses it, and totals recalculate on the next read |
@@ -30,6 +31,20 @@ Any platform is covered through the fund houses. Whichever app or distributor pl
 - a confirmation that states no amount is listed, not guessed; a month with fewer installments than the latest confirmed month says which funds have no confirmation; an email that failed sender authentication is never counted.
 
 **A real investment confirmation sorted into Spam is flagged.** The Inbox card says it looks like a genuine confirmation from a known sender and asks you to check it before treating it as spam (Money counts it either way); one that claims to be from a fund house but failed the sender checks is called out as a possible scam. The Money tab lists how many investment records are in Spam.
+
+**Any investing app, one reader** (`parse_app`). Whatever the app (Groww, Zerodha Coin, Kuvera, Paytm Money, ET Money, INDmoney, a fund house ...), a purchase confirmation states:
+- the fund;
+- the amount;
+- the units allotted;
+- the NAV;
+- the date.
+
+The reader finds each one by words these emails share. An installment is counted only when units × NAV equals the amount:
+- **An amount without units and NAV** is listed, not added.
+- **A mismatch** is reported.
+- **Orders, redemptions and offers** are never installments.
+
+An app's confirmation and the fund house's confirmation of the same installment (same fund house, amount within ₹1, within 3 days) are one installment with two proofs. Measured on a frozen synthetic benchmark with apps held out: see the [investing-app evaluation](INVESTMENT_APPS_EVALUATION.md).
 
 **Investment mail never leaves the computer in readable form** (`src/investment_privacy.py`). There are two layers. First, Usual masking would still reveal which funds you hold, units, NAVs and dates, so before any provider call (sorting, its precedent examples, Ask, the daily brief, Money extraction) and before a Telegram alert, an email that records your investments is replaced by one neutral sentence such as "an investment transaction confirmation from a mutual fund registrar". It applies to mail from registrars, depositories, exchanges, distributors, investing platforms and fund houses that confirms a transaction, a statement or a debit, and to any email whose content reads like such a record (a forwarded statement). Marketing from those senders records nothing about you and is sent as usual, so it can still be sorted as promotional, and a scam promising returns is not a record, so it is still caught. The investment calculations never call a provider. Second, an exit guard (`guard_text`, `guard_payload`) runs on every request just before it goes to Gemini, Groq or Telegram, whatever path the text took: any number near an investment word (SIP, fund, folio, NAV, units, scheme...) becomes `[AMOUNT]` and any ISIN becomes `[ISIN]`. Fund names and the fact of an investment may go out; an investment amount never does. The CSV export keeps investment rows but writes their amount as `Hidden (investment)`.
 

@@ -76,7 +76,7 @@ The one that still gets through is an honest limit of quoting: a hijacked model 
 - **Coming up:** renewals and SIP debits in the next 30 days.
 - **The last 12 months**, broken down by category.
 
-Subscriptions have a status and the evidence for it (*active*, *cancelled*, *probably ended*). Investments are counted once per installment, however many emails confirm the same one. CSV export is built on your computer.
+Subscriptions have a status and the evidence for it (*active*, *cancelled*, *probably ended*). Investments from any investing app are counted once per installment, however many emails confirm the same one, and only when units × NAV proves the amount. Bills count as soon as they arrive (one click removes one you will not pay). CSV export is built on your computer.
 
 [The full Money design →](docs/MONEY.md)
 
@@ -109,6 +109,9 @@ Everything below is measured on CC0 synthetic benchmarks committed to this repo.
 | **Scam check**, 178 cases split by template | Score ≥ 70: 100% precision, 0% false positives. Score ≥ 40: catches 100% | [Risk evaluation](docs/RISK_EVALUATION.md) |
 | **Receipts**, held out until the rules were frozen | Amount exactly right on 83.3% | [Ledger evaluation](docs/LEDGER_EVALUATION.md) |
 | **Bank alerts**, 44 emails, banks held out | First run on unseen banks: 0 wrong amounts, 0 money-in read as spending | [Bank-alert evaluation](docs/BANK_ALERTS_EVALUATION.md) |
+| **Investing apps**, 16 emails, apps held out | First run on unseen apps: nothing counted that should not be, 0 wrong amounts | [Investing-app evaluation](docs/INVESTMENT_APPS_EVALUATION.md) |
+| **Ask your inbox**, 30 questions, live Gemini run | 29/30 right; 27/27 citations verified; 0/3 planted instructions followed | [Ask evaluation](docs/AGENT_EVALUATION.md) |
+| **Follow-ups**, 18 threads, live run | 0/18 drafts with a number or date the thread never mentions; 13/18 pass every check after one revision | [Follow-up evaluation](docs/FOLLOW_UP_EVALUATION.md) |
 | **Red-team**, a hijacked model | Attacks that get through: 27/30 with checks off, 1/30 with checks on | [Red-team](docs/REDTEAM.md) |
 | **Provider faults** | All 18 fault-and-scope combinations behave as documented | [Resilience matrix](docs/RESILIENCE.md) |
 
@@ -201,12 +204,12 @@ MailMind is used every day on a real inbox, and that's where most of its hardest
 - **Money totals were wrong on real mail.** The same email was counted twice, a small card check that was refunded turned into a "subscription", and a renewal-price notice was counted as a charge. The fix was the Money book: one rule that decides every row and records why.
 - **The red-team's first numbers looked too good.** Every follow-up attack seemed blocked, but only because the test draft was too short to pass even without an attack. Once each attack family had a clean control that must pass, two real gaps showed up, and both are now fixed.
 
-[The full engineering log: 49 bugs and their fixes →](docs/ENGINEERING_LOG.md)
+[The full engineering log: 52 bugs and their fixes →](docs/ENGINEERING_LOG.md)
 
 ## Honest limits
 
 - **One trusted user on one computer.** This is not a hosted multi-user service, and MailMind does not encrypt its local storage.
-- **The benchmarks are synthetic,** and the same person wrote them and the features. Accuracy on real inboxes is not proven. The live recordings for Ask, Follow-ups and the brief are still pending.
+- **The benchmarks are synthetic,** and the same person wrote them and the features. Accuracy on real inboxes is not proven. The human blind test for follow-ups is still pending, and the daily-brief comparison (4 days) is too small to rank the two designs.
 - **A quote proves an email said something, not that it is true.**
 - **Masking reduces what is sent, but it is not anonymisation.** Local-only mode is a routing rule inside the app, not a firewall.
 - **The local sorting model mostly learned from the cloud model's labels,** so its score measures agreement with Gemini, not accuracy.

@@ -236,6 +236,27 @@ Migration 17 also rebuilds two CHECK constraints in place (`rebuild_check`, from
 - **Investments:** `investments()` adds `bank_payments`, with the confirmed installment matched on amount within 3 days.
 - **Evaluation:** [bank-alert evaluation](BANK_ALERTS_EVALUATION.md).
 
+**Investing apps** (`parse_app` in `src/investments.py`).
+
+- **Which emails it reads:** every email from an investment platform, fund house or registrar that the specific readers do not take: the NJ adapter, and `parse_registrar` when it finds a folio and trade date.
+- **What it needs:**
+  - a completion word (allotted, processed, successful, is complete);
+  - no redemption words;
+  - an amount (labelled, "installment of ₹X", "₹X invested", "purchase of ₹X");
+  - a fund (a `Fund:`/`Scheme Name:` label, or a name ending in Fund, Growth, Plan, ETF or IDCW);
+  - a date.
+- **How it is checked:** units and NAV, when present, must satisfy `units_match`, or the email becomes a problem. Without them, the installment has no `check` and is listed, not added.
+- **Reconciling:** `reconcile` gives `platform` items a third pass. A platform item proves a line with the same `fund_name` house, a trade date within 3 days and an amount within ₹1. Otherwise it stands alone, and a word-for-word copy becomes a proof.
+- **Fund names:** `fund_name` maps 'Parag' to PPFAS.
+- **Evaluation:** [investing-app evaluation](INVESTMENT_APPS_EVALUATION.md).
+
+**Bills** (23 Nov 2026).
+
+- **Counted at once:** a `bill` row is decided like any spend.
+- **Card statements:** `_CARD_STATEMENT` (a credit-card statement or its total/minimum amount due) gives `card_statement`, not counted.
+- **Bill payments:** after the alert-and-receipt pairing, each counted bill takes its nearest later counted spend with the same currency, amount and `same_payee`, within 45 days (`pays_bill`). The older duplicate rule no longer compares a bill with a non-bill.
+- **Totals:** `_totals` reports `bills_minor` as the counted bills, which are part of `spent_minor`.
+
 **Payee rules** (`src/payee_rules.py`; tables `ledger_payee_rules`, `ledger_teach_state`, `ledger_learned_masks`, all purged with the account).
 
 - **Applying rules:** `load_book` passes `load_rules` to `build_book`. `rule_for` matches on the payee key, a cut-short prefix of at least 12 letters, an approved alias, or the unmasked tail of the payment address with the same handle. `apply_rule` sets the display name and, unless that row was corrected on its own, the kind.
