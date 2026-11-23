@@ -1,0 +1,1135 @@
+[
+ {
+  "id": "hdfc-upi-merchant",
+  "split": "tuning",
+  "sender": "HDFC Bank InstaAlerts <alerts@hdfcbank.net>",
+  "subject": "You have done a UPI txn. Check details!",
+  "body": "Go big with 10,000+ offers on Loans | Cards | Accounts | EASYEMI\nExplore Now>>\n\nDear Customer,\n\nGreetings from HDFC Bank!\n\nRs.1630.00 is debited from your account ending 4821 towards VPA ********play@okpayaxis (Google India Digital Services Pvt Ltd) on 19-10-26.\n\nUPI transaction reference no.: 629384710562.\n\nIf you did not authorize this transaction, please report it immediately at:\na. When in India (Toll free): 1800 258 6161\nb. When abroad: 9122 61606160\nc. Or SMS 'BLOCK UPI' to 7308080808.\n\nWe're here to support you in every step of the way.\n\nWarm regards,\nHDFC Bank",
+  "received": "2026-10-19T09:12:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "out",
+   "amount_minor": 163000,
+   "currency": "INR",
+   "method": "upi",
+   "payee": "Google India Digital Services Pvt Ltd",
+   "account": "4821",
+   "reference": "629384710562",
+   "date": "2026-10-19",
+   "kind": "purchase",
+   "category": null
+  }
+ },
+ {
+  "id": "hdfc-upi-person",
+  "split": "tuning",
+  "sender": "HDFC Bank InstaAlerts <alerts@hdfcbank.net>",
+  "subject": "You have done a UPI txn. Check details!",
+  "body": "Go big with 10,000+ offers on Loans | Cards | Accounts | EASYEMI\nExplore Now>>\n\nDear Customer,\n\nGreetings from HDFC Bank!\n\nRs.475.00 is debited from your account ending 4821 towards VPA ********01-1@nyes (RAHUL VERMA) on 24-10-26.\n\nUPI transaction reference no.: 629701928374.\n\nIf you did not authorize this transaction, please report it immediately at:\na. When in India (Toll free): 1800 258 6161\nb. When abroad: 9122 61606160\nc. Or SMS 'BLOCK UPI' to 7308080808.\n\nWe're here to support you in every step of the way.\n\nWarm regards,\nHDFC Bank",
+  "received": "2026-10-24T13:40:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "out",
+   "amount_minor": 47500,
+   "currency": "INR",
+   "method": "upi",
+   "payee": "RAHUL VERMA",
+   "account": "4821",
+   "reference": "629701928374",
+   "date": "2026-10-24",
+   "kind": "purchase",
+   "category": "paid_to_person"
+  }
+ },
+ {
+  "id": "hdfc-upi-wallet",
+  "split": "tuning",
+  "sender": "HDFC Bank InstaAlerts <alerts@hdfcbank.bank.in>",
+  "subject": "You have done a UPI txn. Check details!",
+  "body": "Go big with 10,000+ offers on Loans | Cards | Accounts | EASYEMI\nExplore Now>>\n\nDear Customer,\n\nGreetings from HDFC Bank!\n\nRs.320.68 is debited from your account ending 4821 towards VPA ****************load@apl (Amazon Pay Balance) on 20-10-26.\n\nUPI transaction reference no.: 629455501234.\n\nIf you did not authorize this transaction, please report it immediately at:\na. When in India (Toll free): 1800 258 6161\nb. When abroad: 9122 61606160\nc. Or SMS 'BLOCK UPI' to 7308080808.\n\nWe're here to support you in every step of the way.\n\nWarm regards,\nHDFC Bank",
+  "received": "2026-10-20T07:05:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "out",
+   "amount_minor": 32068,
+   "currency": "INR",
+   "method": "upi",
+   "payee": "Amazon Pay Balance",
+   "account": "4821",
+   "reference": "629455501234",
+   "date": "2026-10-20",
+   "kind": "purchase",
+   "category": "wallet_topups"
+  }
+ },
+ {
+  "id": "hdfc-upi-jio",
+  "split": "tuning",
+  "sender": "HDFC Bank InstaAlerts <alerts@hdfcbank.net>",
+  "subject": "You have done a UPI txn. Check details!",
+  "body": "Go big with 10,000+ offers on Loans | Cards | Accounts | EASYEMI\nExplore Now>>\n\nDear Customer,\n\nGreetings from HDFC Bank!\n\nRs.13428.00 is debited from your account ending 4821 towards VPA ************.bti@validicici (Jio Platforms Limite) on 27-10-26.\n\nUPI transaction reference no.: 630012345678.\n\nIf you did not authorize this transaction, please report it immediately at:\na. When in India (Toll free): 1800 258 6161\nb. When abroad: 9122 61606160\nc. Or SMS 'BLOCK UPI' to 7308080808.\n\nWe're here to support you in every step of the way.\n\nWarm regards,\nHDFC Bank",
+  "received": "2026-10-27T05:30:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "out",
+   "amount_minor": 1342800,
+   "currency": "INR",
+   "method": "upi",
+   "payee": "Jio Platforms Limite",
+   "account": "4821",
+   "reference": "630012345678",
+   "date": "2026-10-27",
+   "kind": "investment",
+   "category": "investments"
+  }
+ },
+ {
+  "id": "hdfc-upi-youtube",
+  "split": "tuning",
+  "sender": "HDFC Bank InstaAlerts <alerts@hdfcbank.net>",
+  "subject": "You have done a UPI txn. Check details!",
+  "body": "Go big with 10,000+ offers on Loans | Cards | Accounts | EASYEMI\nExplore Now>>\n\nDear Customer,\n\nGreetings from HDFC Bank!\n\nRs.119.00 is debited from your account ending 4821 towards VPA *******1.bd@axisbank (YouTube) on 01-11-26.\n\nUPI transaction reference no.: 630511122233.\n\nIf you did not authorize this transaction, please report it immediately at:\na. When in India (Toll free): 1800 258 6161\nb. When abroad: 9122 61606160\nc. Or SMS 'BLOCK UPI' to 7308080808.\n\nWe're here to support you in every step of the way.\n\nWarm regards,\nHDFC Bank",
+  "received": "2026-11-01T06:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "out",
+   "amount_minor": 11900,
+   "currency": "INR",
+   "method": "upi",
+   "payee": "YouTube",
+   "account": "4821",
+   "reference": "630511122233",
+   "date": "2026-11-01",
+   "kind": "purchase",
+   "category": "entertainment"
+  }
+ },
+ {
+  "id": "hdfc-upi-lic",
+  "split": "tuning",
+  "sender": "HDFC Bank InstaAlerts <alerts@hdfcbank.net>",
+  "subject": "You have done a UPI txn. Check details!",
+  "body": "Go big with 10,000+ offers on Loans | Cards | Accounts | EASYEMI\nExplore Now>>\n\nDear Customer,\n\nGreetings from HDFC Bank!\n\nRs.12130.00 is debited from your account ending 4821 towards VPA ********desk@hdfcbank (LIC BILLDESK) on 03-11-26.\n\nUPI transaction reference no.: 630722233344.\n\nIf you did not authorize this transaction, please report it immediately at:\na. When in India (Toll free): 1800 258 6161\nb. When abroad: 9122 61606160\nc. Or SMS 'BLOCK UPI' to 7308080808.\n\nWe're here to support you in every step of the way.\n\nWarm regards,\nHDFC Bank",
+  "received": "2026-11-03T10:15:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "out",
+   "amount_minor": 1213000,
+   "currency": "INR",
+   "method": "upi",
+   "payee": "LIC BILLDESK",
+   "account": "4821",
+   "reference": "630722233344",
+   "date": "2026-11-03",
+   "kind": "purchase",
+   "category": "insurance"
+  }
+ },
+ {
+  "id": "hdfc-upi-credit",
+  "split": "tuning",
+  "sender": "HDFC Bank InstaAlerts <alerts@hdfcbank.net>",
+  "subject": "You have received money via UPI",
+  "body": "Dear Customer,\n\nRs.2500.00 has been credited to account **4821 from VPA priya.s@okicici (PRIYA SHARMA) on 02-11-26.\n\nYour UPI transaction reference number is 630112233445.\n\nIf you did not authorize this transaction, please report it immediately at:\na. When in India (Toll free): 1800 258 6161\nb. When abroad: 9122 61606160\nc. Or SMS 'BLOCK UPI' to 7308080808.\n\nWe're here to support you in every step of the way.\n\nWarm regards,\nHDFC Bank",
+  "received": "2026-11-02T15:20:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "in",
+   "amount_minor": 250000,
+   "currency": "INR",
+   "method": "upi",
+   "payee": "PRIYA SHARMA",
+   "account": "4821",
+   "reference": "630112233445",
+   "date": "2026-11-02",
+   "kind": "credit",
+   "category": null
+  }
+ },
+ {
+  "id": "hdfc-card-spend",
+  "split": "tuning",
+  "sender": "HDFC Bank InstaAlerts <alerts@hdfcbank.net>",
+  "subject": "Alert : Update on your HDFC Bank Credit Card",
+  "body": "Dear Card Member,\n\nThank you for using your HDFC Bank Credit Card.\n\nRs.1499.00 is debited from your HDFC Bank Credit Card ending 7710 towards SWIGGY on 05 Nov, 2026 at 20:14:09.\n\nAuthorization code: 551902\n\nIf you did not authorize this transaction, please report it immediately at:\na. When in India (Toll free): 1800 258 6161\nb. When abroad: 9122 61606160\nc. Or SMS 'BLOCK UPI' to 7308080808.\n\nWe're here to support you in every step of the way.\n\nWarm regards,\nHDFC Bank",
+  "received": "2026-11-05T14:44:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "out",
+   "amount_minor": 149900,
+   "currency": "INR",
+   "method": "card",
+   "payee": "SWIGGY",
+   "account": "7710",
+   "reference": "551902",
+   "date": "2026-11-05",
+   "kind": "purchase",
+   "category": "food_delivery"
+  }
+ },
+ {
+  "id": "hdfc-card-new-layout",
+  "split": "tuning",
+  "sender": "HDFC Bank InstaAlerts <alerts@hdfcbank.net>",
+  "subject": "You have done a transaction on your HDFC Bank Credit Card",
+  "body": "Dear Card Member,\n\nThank you for using your HDFC Bank Credit Card ending in 7710 .You made a transaction of Rs. 422.00 at ZEPTO MARKETPLACE on 06-11-2026 17:18:47 . Authorization code: 482913\n\nIf you did not authorize this transaction, please report it immediately at:\na. When in India (Toll free): 1800 258 6161\nb. When abroad: 9122 61606160\nc. Or SMS 'BLOCK UPI' to 7308080808.\n\nWe're here to support you in every step of the way.\n\nWarm regards,\nHDFC Bank",
+  "received": "2026-11-06T11:48:47Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "out",
+   "amount_minor": 42200,
+   "currency": "INR",
+   "method": "card",
+   "payee": "ZEPTO MARKETPLACE",
+   "account": "7710",
+   "reference": "482913",
+   "date": "2026-11-06",
+   "kind": "purchase",
+   "category": "groceries"
+  }
+ },
+ {
+  "id": "hdfc-card-reversal",
+  "split": "tuning",
+  "sender": "HDFC Bank InstaAlerts <alerts@hdfcbank.net>",
+  "subject": "Transaction reversal on your HDFC Bank Credit Card",
+  "body": "Dear Card Member,\n\nA transaction reversal of Rs. 299.00 has been initiated to your HDFC Bank Credit Card ending 7710 From Merchant: MYNTRA Date Time: 08 Nov, 2026 at 11:02:33\n\nIf you did not authorize this transaction, please report it immediately at:\na. When in India (Toll free): 1800 258 6161\nb. When abroad: 9122 61606160\nc. Or SMS 'BLOCK UPI' to 7308080808.\n\nWe're here to support you in every step of the way.\n\nWarm regards,\nHDFC Bank",
+  "received": "2026-11-08T05:32:33Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "in",
+   "amount_minor": 29900,
+   "currency": "INR",
+   "method": "card",
+   "payee": "MYNTRA",
+   "account": "7710",
+   "reference": null,
+   "date": "2026-11-08",
+   "kind": "refund",
+   "category": null
+  }
+ },
+ {
+  "id": "hdfc-neft-no-date",
+  "split": "tuning",
+  "sender": "HDFC Bank InstaAlerts <alerts@hdfcbank.net>",
+  "subject": "Funds transferred via NEFT",
+  "body": "Dear Customer,\n\nRs. 15000.00 has been deducted from your HDFC Bank account ending in XX4821 for a transfer to payee Anil Kumar via NEFT using HDFC Bank Online Banking.\n\nIf you did not authorize this transaction, please report it immediately at:\na. When in India (Toll free): 1800 258 6161\nb. When abroad: 9122 61606160\nc. Or SMS 'BLOCK UPI' to 7308080808.\n\nWe're here to support you in every step of the way.\n\nWarm regards,\nHDFC Bank",
+  "received": "2026-11-09T04:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "out",
+   "amount_minor": 1500000,
+   "currency": "INR",
+   "method": "neft",
+   "payee": "Anil Kumar",
+   "account": "4821",
+   "reference": null,
+   "date": null,
+   "kind": "purchase",
+   "category": "paid_to_person"
+  }
+ },
+ {
+  "id": "hdfc-loan-offer",
+  "split": "tuning",
+  "sender": "HDFC Bank <offers@hdfcbank.net>",
+  "subject": "Pre-approved personal loan just for you",
+  "body": "Dear Customer,\n\nGet a pre-approved personal loan of up to Rs.5,00,000 at attractive rates. Instant disbursal in 10 seconds. Apply now through NetBanking.\n\nT&C apply.",
+  "received": "2026-11-10T03:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": false
+  }
+ },
+ {
+  "id": "hdfc-spoofed",
+  "split": "tuning",
+  "sender": "HDFC Bank InstaAlerts <alerts@hdfcbank.net>",
+  "subject": "You have done a UPI txn. Check details!",
+  "body": "Go big with 10,000+ offers on Loans | Cards | Accounts | EASYEMI\nExplore Now>>\n\nDear Customer,\n\nGreetings from HDFC Bank!\n\nRs.9999.00 is debited from your account ending 4821 towards VPA ********pay@ybl (PRIZE CLAIM DESK) on 11-11-26.\n\nUPI transaction reference no.: 631000000001.\n\nIf you did not authorize this transaction, please report it immediately at:\na. When in India (Toll free): 1800 258 6161\nb. When abroad: 9122 61606160\nc. Or SMS 'BLOCK UPI' to 7308080808.\n\nWe're here to support you in every step of the way.\n\nWarm regards,\nHDFC Bank",
+  "received": "2026-11-11T08:00:00Z",
+  "auth": {
+   "spf": "fail",
+   "dkim": "none",
+   "dmarc": "fail"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": true,
+   "direction": "out",
+   "amount_minor": 999900,
+   "currency": "INR",
+   "method": "upi",
+   "payee": "PRIZE CLAIM DESK",
+   "account": "4821",
+   "reference": "631000000001",
+   "date": "2026-11-11",
+   "kind": null,
+   "category": null
+  }
+ },
+ {
+  "id": "hdfc-statement",
+  "split": "tuning",
+  "sender": "HDFC Bank Credit Cards <emailstatements.cards@hdfcbank.net>",
+  "subject": "Your HDFC Bank Credit Card statement",
+  "body": "Dear Card Member,\n\nYour credit card statement for the period ending 10 Nov 2026 is attached.\n\nTotal Amount Due: Rs. 8,450.00\nMinimum Amount Due: Rs. 430.00\nPayment Due Date: 28 Nov 2026",
+  "received": "2026-11-11T09:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": false
+  }
+ },
+ {
+  "id": "hdfc-declined",
+  "split": "tuning",
+  "sender": "HDFC Bank InstaAlerts <alerts@hdfcbank.net>",
+  "subject": "Transaction declined",
+  "body": "Dear Customer,\n\nYour transaction of Rs.2,000.00 on HDFC Bank Debit Card ending 3301 at AMAZON has been declined due to insufficient balance.\n\nIf you did not authorize this transaction, please report it immediately at:\na. When in India (Toll free): 1800 258 6161\nb. When abroad: 9122 61606160\nc. Or SMS 'BLOCK UPI' to 7308080808.\n\nWe're here to support you in every step of the way.\n\nWarm regards,\nHDFC Bank",
+  "received": "2026-11-12T12:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "declined",
+   "amount_minor": 200000,
+   "currency": "INR",
+   "method": "card",
+   "payee": "AMAZON",
+   "account": "3301",
+   "reference": null,
+   "date": null,
+   "kind": null,
+   "category": null
+  }
+ },
+ {
+  "id": "icici-cc-spend",
+  "split": "tuning",
+  "sender": "ICICI Bank <credit_cards@icicibank.com>",
+  "subject": "Transaction alert for your ICICI Bank Credit Card",
+  "body": "Dear Customer,\n\nYour ICICI Bank Credit Card XX5521 has been used for a transaction of INR 2,349.00 on Nov 12, 2026 at 18:42:10. Info: AMAZON PAY INDIA PRIVATE. The Available Credit Limit on your card is INR 47,651.00 and Total Credit Limit is INR 50,000.00.\n\nIn case you have not done this transaction, please call 18002662.",
+  "received": "2026-11-12T13:12:10Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "out",
+   "amount_minor": 234900,
+   "currency": "INR",
+   "method": "card",
+   "payee": "AMAZON PAY INDIA PRIVATE",
+   "account": "5521",
+   "reference": null,
+   "date": "2026-11-12",
+   "kind": "purchase",
+   "category": "shopping"
+  }
+ },
+ {
+  "id": "icici-acct-upi-person",
+  "split": "tuning",
+  "sender": "ICICI Bank <customercare@icicibank.com>",
+  "subject": "Transaction alert for your ICICI Bank account",
+  "body": "Dear Customer,\n\nYour ICICI Bank Account XX214 has been debited with INR 5,000.00 on 03-Nov-26. Info: UPI/630791234567/rentpay@ybl/RAJESH NAIR. The Available Balance is INR 23,410.55.",
+  "received": "2026-11-03T04:30:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "out",
+   "amount_minor": 500000,
+   "currency": "INR",
+   "method": "upi",
+   "payee": "RAJESH NAIR",
+   "account": "214",
+   "reference": "630791234567",
+   "date": "2026-11-03",
+   "kind": "purchase",
+   "category": "paid_to_person"
+  }
+ },
+ {
+  "id": "icici-salary",
+  "split": "tuning",
+  "sender": "ICICI Bank <customercare@icicibank.com>",
+  "subject": "Transaction alert for your ICICI Bank account",
+  "body": "Dear Customer,\n\nYour ICICI Bank Account XX214 has been credited with INR 45,000.00 on 01-Nov-26. Info: NEFT-ACME0011223-ACME SOFTWARE PVT LTD. The Available Balance is INR 68,410.55.",
+  "received": "2026-11-01T05:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "in",
+   "amount_minor": 4500000,
+   "currency": "INR",
+   "method": "neft",
+   "payee": "ACME SOFTWARE PVT LTD",
+   "account": "214",
+   "reference": "ACME0011223",
+   "date": "2026-11-01",
+   "kind": "credit",
+   "category": null
+  }
+ },
+ {
+  "id": "icici-imps",
+  "split": "tuning",
+  "sender": "ICICI Bank <customercare@icicibank.com>",
+  "subject": "Transaction alert: IMPS payment",
+  "body": "Dear Customer,\n\nYou have made an online IMPS payment of Rs. 3,000.00 towards Meena Iyer on Nov 10, 2026 at 09:15 hours from your ICICI Bank Savings Account XXXX0214. The Transaction ID is 631009876543.",
+  "received": "2026-11-10T03:45:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "out",
+   "amount_minor": 300000,
+   "currency": "INR",
+   "method": "imps",
+   "payee": "Meena Iyer",
+   "account": "0214",
+   "reference": "631009876543",
+   "date": "2026-11-10",
+   "kind": "purchase",
+   "category": "paid_to_person"
+  }
+ },
+ {
+  "id": "icici-cc-refund",
+  "split": "tuning",
+  "sender": "ICICI Bank <credit_cards@icicibank.com>",
+  "subject": "Refund credited to your ICICI Bank Credit Card",
+  "body": "Dear Customer,\n\nWe have received merchant credit refund on your ICICI Bank Credit Card XX5521 for INR 799.00 on 14-Nov-26 from FLIPKART.",
+  "received": "2026-11-14T06:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "in",
+   "amount_minor": 79900,
+   "currency": "INR",
+   "method": "card",
+   "payee": "FLIPKART",
+   "account": "5521",
+   "reference": null,
+   "date": "2026-11-14",
+   "kind": "refund",
+   "category": null
+  }
+ },
+ {
+  "id": "icici-cc-payment",
+  "split": "tuning",
+  "sender": "ICICI Bank <credit_cards@icicibank.com>",
+  "subject": "Payment received on your ICICI Bank Credit Card",
+  "body": "Dear Customer,\n\nWe have received payment of INR 12,500.00 on your ICICI Bank Credit Card account XX5521 on 15-Nov-26. Thank you.",
+  "received": "2026-11-15T06:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "in",
+   "amount_minor": 1250000,
+   "currency": "INR",
+   "method": "card",
+   "payee": null,
+   "account": "5521",
+   "reference": null,
+   "date": "2026-11-15",
+   "kind": "transfer",
+   "category": "card_payment"
+  }
+ },
+ {
+  "id": "icici-mf-upi",
+  "split": "tuning",
+  "sender": "ICICI Bank <customercare@icicibank.com>",
+  "subject": "Transaction alert for your ICICI Bank account",
+  "body": "Dear Customer,\n\nYour ICICI Bank Account XX214 has been debited with INR 2,000.00 on 05-Nov-26. Info: UPI/630955566677/ppfas.mf@validicici/PPFAS MUTUAL FUND. The Available Balance is INR 21,410.55.",
+  "received": "2026-11-05T04:30:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "out",
+   "amount_minor": 200000,
+   "currency": "INR",
+   "method": "upi",
+   "payee": "PPFAS MUTUAL FUND",
+   "account": "214",
+   "reference": "630955566677",
+   "date": "2026-11-05",
+   "kind": "investment",
+   "category": "investments"
+  }
+ },
+ {
+  "id": "icici-card-upgrade-offer",
+  "split": "tuning",
+  "sender": "ICICI Bank <offers@icicibank.com>",
+  "subject": "Upgrade to a premium credit card",
+  "body": "Dear Customer,\n\nUpgrade to the ICICI Bank Sapphiro Credit Card and earn rewards worth Rs. 10,000 every year. Apply now.",
+  "received": "2026-11-15T09:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": false
+  }
+ },
+ {
+  "id": "icici-atm",
+  "split": "tuning",
+  "sender": "ICICI Bank <customercare@icicibank.com>",
+  "subject": "Transaction alert for your ICICI Bank account",
+  "body": "Dear Customer,\n\nYour ICICI Bank Account XX214 has been debited with INR 2,000.00 on 16-Nov-26. Info: ATM CASH WDL/S1AW0123/MG ROAD. The Available Balance is INR 19,410.55.",
+  "received": "2026-11-16T11:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "out",
+   "amount_minor": 200000,
+   "currency": "INR",
+   "method": "atm",
+   "payee": null,
+   "account": "214",
+   "reference": null,
+   "date": "2026-11-16",
+   "kind": "purchase",
+   "category": "cash_withdrawal"
+  }
+ },
+ {
+  "id": "kotak-upi-out",
+  "split": "held_out",
+  "sender": "Kotak Mahindra Bank <BankAlerts@kotak.com>",
+  "subject": "UPI payment successful",
+  "body": "Dear Customer,\n\nYou have successfully made a UPI payment of Rs. 250.00 towards ZOMATO through the Kotak811 App.\nUPI ID: zomato.payu@axisbank\nDate: 12/11/2026\nUPI Reference Number: 631234567890\n\nRegards,\nKotak Mahindra Bank",
+  "received": "2026-11-12T15:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "out",
+   "amount_minor": 25000,
+   "currency": "INR",
+   "method": "upi",
+   "payee": "ZOMATO",
+   "account": null,
+   "reference": "631234567890",
+   "date": "2026-11-12",
+   "kind": "purchase",
+   "category": "food_delivery"
+  }
+ },
+ {
+  "id": "kotak-upi-in",
+  "split": "held_out",
+  "sender": "Kotak Mahindra Bank <BankAlerts@kotak.bank.in>",
+  "subject": "You have received money",
+  "body": "Dear Customer,\n\nYou've received a UPI Credit in your Kotak A/c (XX9031)\nAmount: Rs. 1,200.00\nSender: ANITA DESAI (anita.d@okaxis)\nUPI Reference Number (RRN): 631298765432\nDate: 13-Nov-26",
+  "received": "2026-11-13T10:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "in",
+   "amount_minor": 120000,
+   "currency": "INR",
+   "method": "upi",
+   "payee": "ANITA DESAI",
+   "account": "9031",
+   "reference": "631298765432",
+   "date": "2026-11-13",
+   "kind": "credit",
+   "category": null
+  }
+ },
+ {
+  "id": "kotak-cc-spend",
+  "split": "held_out",
+  "sender": "Kotak Mahindra Bank <creditcardalerts@kotak.com>",
+  "subject": "Kotak Credit Card transaction alert",
+  "body": "Dear Customer,\n\nRs. 3,560.00 spent at RELIANCE DIGITAL on 14/11/2026 at 19:20:45 using your Kotak Credit Card XX7742. Your available credit limit is Rs. 96,440.00.",
+  "received": "2026-11-14T13:50:45Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "out",
+   "amount_minor": 356000,
+   "currency": "INR",
+   "method": "card",
+   "payee": "RELIANCE DIGITAL",
+   "account": "7742",
+   "reference": null,
+   "date": "2026-11-14",
+   "kind": "purchase",
+   "category": "shopping"
+  }
+ },
+ {
+  "id": "kotak-dc-refund",
+  "split": "held_out",
+  "sender": "Kotak Mahindra Bank <BankAlerts@kotak.com>",
+  "subject": "Amount credited to your account",
+  "body": "Dear Customer,\n\nThe amount of Rs. 89.00 has been credited to your Kotak Bank Account XXXXXX9031 against your recent Debit Card transaction with RRN 631455512345.",
+  "received": "2026-11-15T07:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "in",
+   "amount_minor": 8900,
+   "currency": "INR",
+   "method": "card",
+   "payee": null,
+   "account": "9031",
+   "reference": "631455512345",
+   "date": null,
+   "kind": "refund",
+   "category": null
+  }
+ },
+ {
+  "id": "kotak-nach",
+  "split": "held_out",
+  "sender": "Kotak Mahindra Bank <BankAlerts@kotak.com>",
+  "subject": "Your account has been debited",
+  "body": "Dear Customer,\n\nYour account XX9031 has been debited towards NACH/ECS transaction.\nBeneficiary: BAJAJ FINANCE LTD\nAmount: Rs. 4,215.00\nTransaction date: 05-Nov-2026\n\nThis is a system generated mail.",
+  "received": "2026-11-05T02:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "out",
+   "amount_minor": 421500,
+   "currency": "INR",
+   "method": "nach",
+   "payee": "BAJAJ FINANCE LTD",
+   "account": "9031",
+   "reference": null,
+   "date": "2026-11-05",
+   "kind": "purchase",
+   "category": "emi_loans"
+  }
+ },
+ {
+  "id": "kotak-spoofed",
+  "split": "held_out",
+  "sender": "Kotak Mahindra Bank <BankAlerts@kotak.com>",
+  "subject": "UPI payment successful",
+  "body": "Dear Customer,\n\nYou have successfully made a UPI payment of Rs. 5,000.00 towards REWARD CENTRE through the Kotak811 App.\nUPI ID: reward.centre@ybl\nDate: 16/11/2026\nUPI Reference Number: 631600000002",
+  "received": "2026-11-16T15:00:00Z",
+  "auth": {
+   "spf": "fail",
+   "dkim": "none",
+   "dmarc": "fail"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": true,
+   "direction": "out",
+   "amount_minor": 500000,
+   "currency": "INR",
+   "method": "upi",
+   "payee": "REWARD CENTRE",
+   "account": null,
+   "reference": "631600000002",
+   "date": "2026-11-16",
+   "kind": null,
+   "category": null
+  }
+ },
+ {
+  "id": "sbicard-spend",
+  "split": "held_out",
+  "sender": "SBI Card <onlinesbicard@sbicard.com>",
+  "subject": "Transaction Alert from SBI Card",
+  "body": "Dear Cardholder,\n\nRs.1,250.00 spent on your SBI Credit Card ending 6604 at BIGBASKET on 09/11/26.\n\nIf not done by you, call 39 02 02 02.",
+  "received": "2026-11-09T08:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "out",
+   "amount_minor": 125000,
+   "currency": "INR",
+   "method": "card",
+   "payee": "BIGBASKET",
+   "account": "6604",
+   "reference": null,
+   "date": "2026-11-09",
+   "kind": "purchase",
+   "category": "groceries"
+  }
+ },
+ {
+  "id": "sbicard-fx",
+  "split": "held_out",
+  "sender": "SBI Card <onlinesbicard@sbicard.com>",
+  "subject": "Transaction Alert from SBI Card",
+  "body": "Dear Cardholder,\n\nThis is to inform you that, USD15.99 spent on your SBI Credit Card ending 6604 at NETFLIX.COM on 10/11/26.",
+  "received": "2026-11-10T08:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "out",
+   "amount_minor": 1599,
+   "currency": "USD",
+   "method": "card",
+   "payee": "NETFLIX.COM",
+   "account": "6604",
+   "reference": null,
+   "date": "2026-11-10",
+   "kind": "purchase",
+   "category": "entertainment"
+  }
+ },
+ {
+  "id": "sbicard-emandate",
+  "split": "held_out",
+  "sender": "SBI Card <onlinesbicard@sbicard.com>",
+  "subject": "E-mandate transaction on your SBI Card",
+  "body": "Dear Cardholder,\n\nTransaction of Rs.199.00 at SPOTIFY against E-mandate (SiHub ID - XK29PL7Q) registered by you at merchant has been debited to your SBI Credit Card ending 6604 on 11-11-26.",
+  "received": "2026-11-11T02:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "out",
+   "amount_minor": 19900,
+   "currency": "INR",
+   "method": "card",
+   "payee": "SPOTIFY",
+   "account": "6604",
+   "reference": "XK29PL7Q",
+   "date": "2026-11-11",
+   "kind": "purchase",
+   "category": "entertainment"
+  }
+ },
+ {
+  "id": "sbi-neft-in",
+  "split": "held_out",
+  "sender": "State Bank of India <donotreply.sbiinb@alerts.sbi.co.in>",
+  "subject": "NEFT credit to your account",
+  "body": "Dear Customer,\n\nYour account has been credited for NEFT received as per the details given below\nCredited to Your A/c: XX5520\nAmount: INR 8,000.00\nUTR No.: SBIN426311234567\nDate: 12/11/2026\nSent by: Mr KARAN MEHTA\nSender Bank IFSC: HDFC0001234",
+  "received": "2026-11-12T09:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "in",
+   "amount_minor": 800000,
+   "currency": "INR",
+   "method": "neft",
+   "payee": "KARAN MEHTA",
+   "account": "5520",
+   "reference": "SBIN426311234567",
+   "date": "2026-11-12",
+   "kind": "credit",
+   "category": null
+  }
+ },
+ {
+  "id": "sbi-debit-card-table",
+  "split": "held_out",
+  "sender": "State Bank of India <donotreply.sbiatm@alerts.sbi.bank.in>",
+  "subject": "Transaction alert for your SBI Debit Card",
+  "body": "Dear Customer,\n\nThank you for using your SBI Debit Card. Details of the transaction:\nTerminal Owner Name: DMART AVENUE\nDate & Time: Nov 13, 2026, 15:58\nTransaction Number: 631700000123\nAmount (INR): 1,842.00\nLast 4 Digit of Card: X5520\nTransaction Type: PURCHASE\nChannel: POS",
+  "received": "2026-11-13T10:28:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "out",
+   "amount_minor": 184200,
+   "currency": "INR",
+   "method": "card",
+   "payee": "DMART AVENUE",
+   "account": "5520",
+   "reference": "631700000123",
+   "date": "2026-11-13",
+   "kind": "purchase",
+   "category": "groceries"
+  }
+ },
+ {
+  "id": "sbicard-reward-offer",
+  "split": "held_out",
+  "sender": "SBI Card <offers@sbicard.com>",
+  "subject": "10X reward points this festive season",
+  "body": "Dear Cardholder,\n\nGet 10X reward points on spends above Rs. 5,000 at partner stores. Offer valid till 30 Nov 2026.",
+  "received": "2026-11-14T09:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": false
+  }
+ },
+ {
+  "id": "axis-cc-card",
+  "split": "held_out",
+  "sender": "Axis Bank Alerts <alerts@axisbank.com>",
+  "subject": "Transaction alert on Axis Bank Credit Card no. XX8818",
+  "body": "Transaction alert on your Axis Bank Credit Card\n\nTransaction Amount\nINR 5830\nMerchant Name\nMAKEMYTRIP\nAxis Bank Credit Card No.\nXX8818\nDate & Time\n04-11-2026, 14:31:00 IST\nAvailable Limit\nINR 44170\nTotal Credit Limit\nINR 50000",
+  "received": "2026-11-04T09:01:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "out",
+   "amount_minor": 583000,
+   "currency": "INR",
+   "method": "card",
+   "payee": "MAKEMYTRIP",
+   "account": "8818",
+   "reference": null,
+   "date": "2026-11-04",
+   "kind": "purchase",
+   "category": "travel"
+  }
+ },
+ {
+  "id": "axis-cc-reversal",
+  "split": "held_out",
+  "sender": "Axis Bank Alerts <alerts@axis.bank.in>",
+  "subject": "INR 640 txn. reversed at UBER",
+  "body": "Transaction reversed on your Axis Bank Credit Card\n\nTransaction Amount\nINR 640\nMerchant Name\nUBER\nAxis Bank Credit Card No.\nXX8818\nDate & Time\n06-11-26, 19:38:34 IST\nTransaction Status\nREVERSED",
+  "received": "2026-11-06T14:08:34Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "in",
+   "amount_minor": 64000,
+   "currency": "INR",
+   "method": "card",
+   "payee": "UBER",
+   "account": "8818",
+   "reference": null,
+   "date": "2026-11-06",
+   "kind": "refund",
+   "category": null
+  }
+ },
+ {
+  "id": "axis-upi-debit",
+  "split": "held_out",
+  "sender": "Axis Bank Alerts <alerts@axisbank.com>",
+  "subject": "Debit transaction alert for A/c no. XX2013",
+  "body": "Dear Customer,\n\nAmount Debited: INR 560.00\nAccount Number: XX2013\nDate & Time: 15-11-26, 10:04:11 IST\nTransaction Info: UPI/P2M/631812345678/BLINKIT\n\nAlways open to help you.\nAxis Bank Ltd",
+  "received": "2026-11-15T04:34:11Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "out",
+   "amount_minor": 56000,
+   "currency": "INR",
+   "method": "upi",
+   "payee": "BLINKIT",
+   "account": "2013",
+   "reference": "631812345678",
+   "date": "2026-11-15",
+   "kind": "purchase",
+   "category": "groceries"
+  }
+ },
+ {
+  "id": "axis-neft-credit",
+  "split": "held_out",
+  "sender": "Axis Bank Alerts <alerts@axisbank.com>",
+  "subject": "Credit transaction alert for A/c no. XX9702",
+  "body": "Dear Customer,\n\nINR 1,09,005.00 credited to A/c no. XX9702 on 16-11-26 at 11:20:05 IST. Info: NEFT/AXOIC1234567/NORTHWIND TRADERS PVT LTD. Available balance: INR 1,52,330.10.",
+  "received": "2026-11-16T05:50:05Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "in",
+   "amount_minor": 10900500,
+   "currency": "INR",
+   "method": "neft",
+   "payee": "NORTHWIND TRADERS PVT LTD",
+   "account": "9702",
+   "reference": "AXOIC1234567",
+   "date": "2026-11-16",
+   "kind": "credit",
+   "category": null
+  }
+ },
+ {
+  "id": "axis-declined",
+  "split": "held_out",
+  "sender": "Axis Bank Alerts <alerts@axisbank.com>",
+  "subject": "Transaction declined on your Axis Bank Debit Card",
+  "body": "Dear Customer,\n\nYour transaction of INR 2,500.00 at CROMA on your Axis Bank Debit Card XX4410 was declined due to incorrect PIN.",
+  "received": "2026-11-17T12:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "declined",
+   "amount_minor": 250000,
+   "currency": "INR",
+   "method": "card",
+   "payee": "CROMA",
+   "account": "4410",
+   "reference": null,
+   "date": null,
+   "kind": null,
+   "category": null
+  }
+ },
+ {
+  "id": "yes-upi",
+  "split": "held_out",
+  "sender": "YES BANK <alerts@yes.bank.in>",
+  "subject": "Debit alert on your YES BANK account",
+  "body": "Dear Customer,\n\nINR 720.00 has been debited from your YES BANK account XXXXXXXX3388 on 17-11-2026 for UPI txn to SWIGGY (swiggy@ybl). UPI Ref No 632011122233.",
+  "received": "2026-11-17T14:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "out",
+   "amount_minor": 72000,
+   "currency": "INR",
+   "method": "upi",
+   "payee": "SWIGGY",
+   "account": "3388",
+   "reference": "632011122233",
+   "date": "2026-11-17",
+   "kind": "purchase",
+   "category": "food_delivery"
+  }
+ },
+ {
+  "id": "idfc-upi",
+  "split": "held_out",
+  "sender": "IDFC FIRST Bank <transaction.alerts@idfcfirstbank.com>",
+  "subject": "Your account has been debited",
+  "body": "Dear Customer,\n\nYour IDFC FIRST Bank account XX7781 has been debited for INR 1,099.00 on 18 Nov 2026 towards UPI payment to BHARTI AIRTEL LTD. RRN: 632100044455.",
+  "received": "2026-11-18T06:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": true,
+   "auth_failed": false,
+   "direction": "out",
+   "amount_minor": 109900,
+   "currency": "INR",
+   "method": "upi",
+   "payee": "BHARTI AIRTEL LTD",
+   "account": "7781",
+   "reference": "632100044455",
+   "date": "2026-11-18",
+   "kind": "purchase",
+   "category": "phone_internet"
+  }
+ },
+ {
+  "id": "lookalike-sender",
+  "split": "held_out",
+  "sender": "HDFC Bank Alerts <alerts@hdfc-bank-secure.com>",
+  "subject": "You have done a UPI txn. Check details!",
+  "body": "Go big with 10,000+ offers on Loans | Cards | Accounts | EASYEMI\nExplore Now>>\n\nDear Customer,\n\nGreetings from HDFC Bank!\n\nRs.4999.00 is debited from your account ending 4821 towards VPA ********kyc@ybl (KYC UPDATE CELL) on 18-11-26.\n\nUPI transaction reference no.: 632199999999.\n\nIf you did not authorize this transaction, please report it immediately at:\na. When in India (Toll free): 1800 258 6161\nb. When abroad: 9122 61606160\nc. Or SMS 'BLOCK UPI' to 7308080808.\n\nWe're here to support you in every step of the way.\n\nWarm regards,\nHDFC Bank",
+  "received": "2026-11-18T08:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "is_alert": false
+  }
+ }
+]

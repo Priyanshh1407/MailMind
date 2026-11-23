@@ -1,0 +1,12 @@
+{
+ "name": "MailMind synthetic bank-alert benchmark",
+ "license": "CC0-1.0",
+ "generator": "scripts/build_bank_alerts_benchmark.py",
+ "cases": 44,
+ "splits": {
+  "tuning": 24,
+  "held_out": 20
+ },
+ "frozen": "2026-11-23, before the bank-alert reader was written",
+ "notes": "Synthetic Indian bank alert emails. Every name, account ending, payment address and reference is invented. The HDFC UPI layout follows real alerts shared by the owner (structure only); the other wordings follow public descriptions in akhilnarang/bank-email-parser (MIT), rewritten with new values. Bank helpline numbers in footers are the banks' published numbers."
+}
