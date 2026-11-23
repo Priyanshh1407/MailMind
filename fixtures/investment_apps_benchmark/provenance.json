@@ -1,0 +1,12 @@
+{
+ "name": "MailMind synthetic investing-app benchmark",
+ "license": "CC0-1.0",
+ "generator": "scripts/build_investment_apps_benchmark.py",
+ "cases": 16,
+ "splits": {
+  "tuning": 7,
+  "held_out": 9
+ },
+ "frozen": "2026-11-23, before the generic investing-app reader was written",
+ "notes": "Invented confirmations in the common shape of Indian investing apps and fund houses; no real email copied."
+}

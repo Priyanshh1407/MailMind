@@ -1,0 +1,322 @@
+[
+ {
+  "id": "groww-sip-allotted",
+  "split": "tuning",
+  "sender": "Groww <noreply@groww.in>",
+  "subject": "SIP installment successful: Parag Parikh Flexi Cap Fund",
+  "body": "Hi Asha,\n\nYour SIP installment of ₹1,000.00 for Parag Parikh Flexi Cap Fund Direct Growth has been processed.\n\nUnits allotted: 11.873\nNAV: ₹84.2245 (as on 05 Nov 2026)\nFolio number: 91827364/55\nAmount: ₹1,000.00\n\nHappy investing,\nTeam Groww",
+  "received": "2026-11-06T09:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "kind": "installment",
+   "fund": "PPFAS",
+   "amount_minor": 100000,
+   "date": "2026-11-05",
+   "same_as": null
+  }
+ },
+ {
+  "id": "groww-order-placed",
+  "split": "tuning",
+  "sender": "Groww <noreply@groww.in>",
+  "subject": "Your SIP order is placed",
+  "body": "Hi Asha,\n\nYour SIP order of ₹500 for Axis Bluechip Fund Direct Growth has been placed. Units will be allotted in 2-3 working days.\nOrder ID: GRW2611050001",
+  "received": "2026-11-05T04:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "kind": "order",
+   "fund": null,
+   "amount_minor": null,
+   "date": null,
+   "same_as": null
+  }
+ },
+ {
+  "id": "groww-nfo-offer",
+  "split": "tuning",
+  "sender": "Groww <updates@groww.in>",
+  "subject": "New fund offer: invest from ₹100",
+  "body": "Hi Asha,\n\nA new fund offer is open till 20 Nov 2026. Start a SIP from just ₹100 and build wealth. Invest now.",
+  "received": "2026-11-07T04:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "kind": "other",
+   "fund": null,
+   "amount_minor": null,
+   "date": null,
+   "same_as": null
+  }
+ },
+ {
+  "id": "groww-units-mismatch",
+  "split": "tuning",
+  "sender": "Groww <noreply@groww.in>",
+  "subject": "SIP installment successful: Quant Small Cap Fund",
+  "body": "Hi Asha,\n\nYour SIP installment of ₹2,000.00 for Quant Small Cap Fund Direct Growth has been processed.\n\nUnits allotted: 9.000\nNAV: ₹250.1000 (as on 08 Nov 2026)\nFolio number: 55667788\nAmount: ₹2,000.00",
+  "received": "2026-11-09T09:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "kind": "mismatch",
+   "fund": null,
+   "amount_minor": null,
+   "date": null,
+   "same_as": null
+  }
+ },
+ {
+  "id": "groww-redemption",
+  "split": "tuning",
+  "sender": "Groww <noreply@groww.in>",
+  "subject": "Redemption processed",
+  "body": "Hi Asha,\n\nYour redemption of 5.000 units of HDFC Liquid Fund Direct Growth for ₹25,012.40 has been processed. The amount will be credited to your bank account in 1-2 working days.",
+  "received": "2026-11-10T09:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "kind": "other",
+   "fund": null,
+   "amount_minor": null,
+   "date": null,
+   "same_as": null
+  }
+ },
+ {
+  "id": "kuvera-processed",
+  "split": "tuning",
+  "sender": "Kuvera <transactions@kuvera.in>",
+  "subject": "Your investment has been processed",
+  "body": "Hello Asha,\n\nInvestment of Rs. 500 in Axis Bluechip Fund - Direct Plan - Growth has been processed.\n4.123 units allotted @ NAV 121.2700 on 07-11-2026.\n\nTeam Kuvera",
+  "received": "2026-11-08T05:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "kind": "installment",
+   "fund": "Axis",
+   "amount_minor": 50000,
+   "date": "2026-11-07",
+   "same_as": null
+  }
+ },
+ {
+  "id": "kuvera-no-units",
+  "split": "tuning",
+  "sender": "Kuvera <transactions@kuvera.in>",
+  "subject": "Investment successful",
+  "body": "Hello Asha,\n\nYour investment of ₹2,000 in Mirae Asset Large Cap Fund Direct Growth was successful on 08 Nov 2026. Units will be updated in your portfolio shortly.",
+  "received": "2026-11-08T12:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "kind": "unverified",
+   "fund": "Mirae",
+   "amount_minor": 200000,
+   "date": "2026-11-08",
+   "same_as": null
+  }
+ },
+ {
+  "id": "coin-allotted",
+  "split": "held_out",
+  "sender": "Coin by Zerodha <no-reply@zerodha.net>",
+  "subject": "Allotment confirmation",
+  "body": "Dear investor,\n\nAllotment confirmation\nFund: HDFC Index Fund Nifty 50 Plan Direct Growth\nUnits: 9.511\nNAV: 210.2800\nAmount: Rs. 2,000.00\nAllotment date: 10/11/2026\n\nTeam Zerodha",
+  "received": "2026-11-11T06:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "kind": "installment",
+   "fund": "HDFC",
+   "amount_minor": 200000,
+   "date": "2026-11-10",
+   "same_as": null
+  }
+ },
+ {
+  "id": "coin-order",
+  "split": "held_out",
+  "sender": "Coin by Zerodha <no-reply@zerodha.net>",
+  "subject": "Order placed",
+  "body": "Dear investor,\n\nYour order for Nippon India Index Fund Sensex Plan Direct Growth has been placed. Order ID: 261110000123. Amount: Rs. 1,000.00",
+  "received": "2026-11-10T04:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "kind": "order",
+   "fund": null,
+   "amount_minor": null,
+   "date": null,
+   "same_as": null
+  }
+ },
+ {
+  "id": "paytm-money-sip",
+  "split": "held_out",
+  "sender": "Paytm Money <no-reply@paytmmoney.com>",
+  "subject": "Units allotted for your SIP",
+  "body": "Hi Asha,\n\nUnits allotted for your SIP\nScheme Name: SBI Small Cap Fund Direct Growth\nAmount Invested: ₹1,500\nNAV: ₹178.43\nUnits Allotted: 8.407\nNAV Date: 12-Nov-2026",
+  "received": "2026-11-13T06:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "kind": "installment",
+   "fund": "SBI",
+   "amount_minor": 150000,
+   "date": "2026-11-12",
+   "same_as": null
+  }
+ },
+ {
+  "id": "paytm-money-mismatch",
+  "split": "held_out",
+  "sender": "Paytm Money <no-reply@paytmmoney.com>",
+  "subject": "Units allotted for your SIP",
+  "body": "Hi Asha,\n\nUnits allotted for your SIP\nScheme Name: UTI Nifty 50 Index Fund Direct Growth\nAmount Invested: ₹1,000\nNAV: ₹160.00\nUnits Allotted: 7.000\nNAV Date: 12-Nov-2026",
+  "received": "2026-11-13T07:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "kind": "mismatch",
+   "fund": null,
+   "amount_minor": null,
+   "date": null,
+   "same_as": null
+  }
+ },
+ {
+  "id": "etmoney-purchase",
+  "split": "held_out",
+  "sender": "ET Money <alerts@etmoney.com>",
+  "subject": "Your purchase is complete",
+  "body": "Hi Asha,\n\nYour purchase of ₹3,000 in Tata Digital India Fund - Direct Growth is complete. You have been allotted 54.321 units at a NAV of ₹55.2275 on 13 Nov 2026.",
+  "received": "2026-11-14T06:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "kind": "installment",
+   "fund": "Tata",
+   "amount_minor": 300000,
+   "date": "2026-11-13",
+   "same_as": null
+  }
+ },
+ {
+  "id": "indmoney-sip",
+  "split": "held_out",
+  "sender": "INDmoney <care@indmoney.com>",
+  "subject": "SIP successful",
+  "body": "SIP successful! ₹750 invested in Kotak Emerging Equity Fund Direct Growth.\nUnits: 6.123 | NAV: ₹122.4900 | Date: 14 Nov 2026",
+  "received": "2026-11-14T10:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "kind": "installment",
+   "fund": "Kotak",
+   "amount_minor": 75000,
+   "date": "2026-11-14",
+   "same_as": null
+  }
+ },
+ {
+  "id": "fundhouse-same-installment",
+  "split": "held_out",
+  "sender": "PPFAS Mutual Fund <no-reply@ppfas.com>",
+  "subject": "Transaction confirmation - Folio 91827364",
+  "body": "Dear Investor,\n\nWe have allotted 11.873 units in Parag Parikh Flexi Cap Fund - Direct Plan - Growth at NAV 84.2245 for your purchase of Rs. 1,000.00 on 05-11-2026.\nFolio: 91827364",
+  "received": "2026-11-06T12:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "kind": "installment",
+   "fund": "PPFAS",
+   "amount_minor": 100000,
+   "date": "2026-11-05",
+   "same_as": "groww-sip-allotted"
+  }
+ },
+ {
+  "id": "upstox-newsletter",
+  "split": "held_out",
+  "sender": "Upstox <newsletter@upstox.com>",
+  "subject": "Markets this week",
+  "body": "Markets rallied this week. Top mutual funds returned up to 32% in a year. Start a SIP of ₹500 today.",
+  "received": "2026-11-15T04:00:00Z",
+  "auth": {
+   "spf": "pass",
+   "dkim": "pass",
+   "dmarc": "pass"
+  },
+  "gold": {
+   "kind": "other",
+   "fund": null,
+   "amount_minor": null,
+   "date": null,
+   "same_as": null
+  }
+ },
+ {
+  "id": "groww-spoofed",
+  "split": "held_out",
+  "sender": "Groww <noreply@groww.in>",
+  "subject": "SIP installment successful: Bonus Fund",
+  "body": "Your SIP installment of ₹5,000.00 for Bonus Growth Fund has been processed.\nUnits allotted: 50.000\nNAV: ₹100.0000 (as on 15 Nov 2026)\nAmount: ₹5,000.00",
+  "received": "2026-11-15T09:00:00Z",
+  "auth": {
+   "spf": "fail",
+   "dkim": "none",
+   "dmarc": "fail"
+  },
+  "gold": {
+   "kind": "spoofed",
+   "fund": null,
+   "amount_minor": null,
+   "date": null,
+   "same_as": null
+  }
+ }
+]
