@@ -184,6 +184,12 @@ def scan_ledger(manager, context, token, *, fence, guard, extract, recorder_fact
                 _mark(conn, context.account_id, row['email_id'], 'not_transaction')
                 counts['not_transaction'] += 1
                 continue
+            from .investment_privacy import sender_kind
+            if sender_kind(row['sender']) and entry.get('kind') != 'refund':
+                # A registrar, depository, exchange, investing app or fund house:
+                # its orders and confirmations are investments (counted by the
+                # Invested section from its proofs), never spending.
+                entry = {**entry, 'kind': 'investment'}
             save_entry(conn, context.account_id, row['email_id'], entry, row['created_at'])
             _mark(conn, context.account_id, row['email_id'], 'done', attempts=attempts,
                   code=getattr(failure, 'code', None) if failure else None)

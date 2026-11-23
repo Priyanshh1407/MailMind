@@ -51,7 +51,7 @@ _COMPANY = re.compile(
     r'mart|market|marketplace|enterprises?|traders?|trading|solutions?|bank|finance|financial|industries|india|digital|'
     r'online|payments?|pay|wallet|billdesk|razorpay|payu|cashfree|ventures|retail|global|international|foundation|'
     r'trust|society|school|college|university|academy|clinic|hospital|labs?|pharmacy|medical|medicals|agency|agencies|'
-    r'cent(?:re|er)|motors|fuels?|petroleum|infotech|foods?|restaurant|cafe|hotel|travels?|tours|electricals?|'
+    r'cent(?:re|er)|software|softwares|infosystems|labs|desk|motors|fuels?|petroleum|infotech|foods?|restaurant|cafe|hotel|travels?|tours|electricals?|'
     r'electronics|hardware|kirana|general|provision|bakery|sweets|dairy|stationers|chemists?|garments|textiles|'
     r'jewell?ers|associates|consultants?|systems|networks|communications|media|entertainment|education|insurance|'
     r'fund|capital|investments?|securities|holdings|group|club|gym|salon|studio|shop|house|depot|bazaar|super)\b')

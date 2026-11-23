@@ -182,8 +182,15 @@ def _address(sender):
 
 
 def amount_in_quote(amount_minor, evidence):
-    from .ledger import find_amounts
-    return any(amount.minor == amount_minor for amount in find_amounts(evidence or ''))
+    from .ledger import find_amounts, parse_minor
+    if any(amount.minor == amount_minor for amount in find_amounts(evidence or '')):
+        return True
+    # A labelled amount whose label names the currency ("Amount (INR): 1,842.00",
+    # a bank's table): the number follows the label without a symbol.
+    for match in re.finditer(r'(?i)\b(?:inr|rs)\b\)?\s*[:=-]?\s*(\d[\d,]*(?:\.\d{1,2})?)\b', evidence or ''):
+        if parse_minor(match.group(1)) == amount_minor:
+            return True
+    return False
 
 
 def payment_references(text):
@@ -240,6 +247,9 @@ def _decide(entry, decision, account_address):
             return 'not_counted', 'failed'
         if _INVESTMENT.search(_text(entry)):
             return 'not_counted', 'investment'
+        from .investment_privacy import sender_kind
+        if kind != 'refund' and sender_kind(entry.get('sender')):
+            return 'not_counted', 'investment'  # an investing app, fund house or registrar is never spending
     if kind == 'bill' and _CARD_STATEMENT.search(_text(entry)):
         return 'not_counted', 'card_statement'
     # Any other bill with an amount counts as spent when it arrives (the

@@ -180,7 +180,8 @@ def categorise(entry, choices=None):
         for word, pattern in words:
             if pattern.search(name):
                 return category, f'The merchant name contains "{word}".', 'directory'
-    if entry.get('bank') and entry.get('method') in ('upi', 'neft', 'imps', 'rtgs') and looks_like_person(
+    # Only money you paid out goes to Paid to people (money received is never spending).
+    if entry.get('bank') and entry.get('kind') not in ('credit', 'refund') and entry.get('method') in ('upi', 'neft', 'imps', 'rtgs') and looks_like_person(
             entry.get('merchant_display') or entry.get('merchant')):
         return 'paid_to_person', 'Paid to a person (a name with no company words). Change it once if it is a business.', 'person'
     return 'uncategorised', 'No rule matches this merchant yet. Choose a category to apply it to every payment from it.', 'none'

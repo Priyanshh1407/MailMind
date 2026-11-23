@@ -307,3 +307,25 @@ class MigrationTests(BankAlertBase):
                             VALUES (?,'amazon pay balance','wallet_topups','x','x')""", (A,))
             conn.execute("""UPDATE ledger_entries SET kind='credit', bank='HDFC Bank', method='upi'""")
             self.assertEqual(conn.execute('PRAGMA foreign_key_check').fetchall(), [])
+
+
+class FoundByTheSandboxTests(BankAlertBase):
+    """Found by `python -m scripts.demo_money` (23 Nov 2026)."""
+
+    def test_an_investing_app_order_is_never_spending(self):
+        case = json.loads((Path(__file__).resolve().parent.parent / 'fixtures' / 'investment_apps_benchmark'
+                           / 'emails.json').read_text(encoding='utf-8'))
+        order = next(item for item in case if item['id'] == 'coin-order')
+        self.seed('coin-order', body=order['body'], sender=order['sender'], subject=order['subject'])
+        self.scan(None)
+        entry = self.book().get('coin-order')
+        if entry is not None:
+            self.assertEqual((entry['kind'], entry['status']), ('investment', 'not_counted'))
+
+    def test_money_received_never_gets_a_spending_category_and_a_labelled_amount_is_proved(self):
+        self.alert('icici-salary')
+        self.alert('sbi-debit-card-table')
+        self.run_scan()
+        book = self.book()
+        self.assertNotEqual(book['icici-salary']['category'], 'paid_to_person')
+        self.assertEqual((book['sbi-debit-card-table']['status'], book['sbi-debit-card-table']['reason']), ('counted', 'spent'))
