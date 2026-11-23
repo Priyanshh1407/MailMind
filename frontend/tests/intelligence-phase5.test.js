@@ -132,8 +132,9 @@ test('Phase 5 starts mail, status, telemetry, actions, and usage reads in parall
   await new Promise(resolve => setImmediate(resolve));
   const reads = calls.filter(path => path !== '/session');
   // Six core reads plus the Money tab's three (a 404 just marks it switched off).
-  assert.equal(reads.length, 13);
-  assert.ok(['/ledger/summary', '/ledger/subscriptions', '/ledger/investments', '/ledger/review', '/ledger/plan', '/ledger/reminders'].every(path => reads.includes(path)));
+  // Plus Teach MailMind and My rules (Money phase 4).
+  assert.equal(reads.length, 15);
+  assert.ok(['/ledger/summary', '/ledger/subscriptions', '/ledger/investments', '/ledger/review', '/ledger/plan', '/ledger/reminders', '/ledger/teach', '/ledger/rules'].every(path => reads.includes(path)));
   assert.ok(reads.some(path => path.startsWith('/ledger/entries?limit=50&offset=0')));
   assert.ok(reads.includes('/status'));
   assert.ok(reads.includes('/telemetry'));

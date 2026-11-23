@@ -2,10 +2,10 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, IndianRupee, ListChecks, Pencil, PiggyBank, Receipt, Repeat, RotateCcw, ShieldCheck, TriangleAlert, Undo2, X } from 'lucide-react';
 import { Surface, SectionTitle } from './ui/Surface';
 import { SourceEmailDialog } from './SourceEmailDialog';
-import { CategorySelect, InvestmentTrend, PlanAhead, RenewalCalendar, ReviewQueue, SpendingCalendar, SubscriptionHistory, TransactionFilters } from './MoneyViews';
+import { CategorySelect, InvestmentTrend, MyRules, PlanAhead, RenewalCalendar, ReviewQueue, SpendingCalendar, SubscriptionHistory, TransactionFilters } from './MoneyViews';
 import { MoneyDashboard, RenewalStrip } from './MoneyDashboard';
 import { SERIES, OTHER } from '../chartPalette';
-import { daysUntil, formatDay, formatMoney, KIND_LABELS, monthLabel, monthlyWorking, OVERRULABLE, parseMoney, shiftMonth, SOURCE_LABELS, STATUS_LABELS, SUBSCRIPTION_STATUS } from '../money';
+import { bankLine, daysUntil, formatDay, formatMoney, KIND_LABELS, monthLabel, monthlyWorking, OVERRULABLE, parseMoney, shiftMonth, SOURCE_LABELS, STATUS_LABELS, SUBSCRIPTION_STATUS } from '../money';
 import { formatEmailTime } from '../dashboard';
 
 const Donut = lazy(() => import('./MoneyCharts').then(module => ({ default: module.Donut })));
@@ -72,7 +72,8 @@ function EntryRow({ entry, categories, disabled, mutate, onSource }) {
   return <li className={'money-entry ' + entry.kind + ' status-' + entry.status}>
     <div className='entry-line'>
       <span className='entry-merchant'><strong>{entry.merchant_display}</strong>
-        <small className='money-entry-meta'>{formatEmailTime(entry.occurred_at)} · {KIND_LABELS[entry.kind]}{entry.user_corrected ? ' · corrected by you' : ''}</small></span>
+        <small className='money-entry-meta'>{formatEmailTime(entry.occurred_at)} · {KIND_LABELS[entry.kind]}{entry.user_corrected ? ' · corrected by you' : ''}{entry.payee_rule ? ' · your rule' : ''}</small>
+        {entry.bank && <small className='money-entry-bank'>{bankLine(entry)}</small>}</span>
       {categories && <CategorySelect entry={entry} categories={categories} disabled={disabled} mutate={mutate} />}
       <span className={'money-status ' + entry.status}><span className='money-status-chip'>{STATUS_LABELS[entry.status]}</span></span>
       <span className='money-amount'>{sign}{formatMoney(entry.amount_minor, entry.currency)}</span>
@@ -178,6 +179,15 @@ function Investments({ data, onSource }) {
       <div><strong>Needs your check: a confirmation MailMind cannot read yet</strong><small>{item.description}. Its layout is not one MailMind knows, so it is not counted rather than guessed.</small></div>
       <button type='button' className='link-button' onClick={() => onSource({ email_id: item.email_id, evidence: '' })}>Open</button>
     </li>)}</ul>}
+    {data.bank_payments?.length > 0 && <section className='money-bank-payments' aria-label='Paid to funds from your bank'>
+      <h4>Paid to funds from your bank ({data.bank_payments.length})</h4>
+      <p className='money-rules'>Bank alerts for payments to a fund or broker. They are never added to Invested: only the fund&apos;s own confirmation is. A payment with a matching confirmation (same amount within 3 days) names its fund.</p>
+      <ul className='money-left-out'>{data.bank_payments.map(item => <li key={item.email_id}>
+        <div><strong>{item.payee}</strong><small>{item.bank} · {formatDay(item.day)} · {item.confirmed_fund ? 'confirmed: ' + item.confirmed_fund : 'no fund confirmation found yet'}</small></div>
+        <span className='money-amount'>{money(item.amount_minor)}</span>
+        <button type='button' className='link-button' onClick={() => onSource({ email_id: item.email_id, evidence: '' })}>Open</button>
+      </li>)}</ul>
+    </section>}
     {data.orders > 0 && <p className='money-rules'>{data.orders} platform order email{data.orders === 1 ? '' : 's'} (for example "SIP order placed") {data.orders === 1 ? 'is' : 'are'} not counted: an order is not an allotment, and the fund house's own confirmation is what counts.</p>}
     {data.problems.length > 0 && <ul className='money-left-out'>{data.problems.map(item => <li key={item.email_id} className='needs-check'>
       <div><strong>Not used: {item.subject}</strong><small>{item.why}</small></div>
@@ -363,6 +373,7 @@ export function MoneyPanel({ snapshot, loading = false, query, setQuery, disable
       <p className='usage-note'>Scanned {summary.scan.done + summary.scan.not_transaction} saved emails{summary.scan.waiting ? `, ${summary.scan.waiting} waiting` : ''}. Each amount is found on this computer and hidden from AI providers as a numbered placeholder; the provider only says which placeholder is the total.</p>
     </MoneyDashboard>}
     {view === 'transactions' && entryList(query.ledgerAllMonths ? 'All transactions' : 'Transactions in ' + monthLabel(month), true)}
+    {view === 'transactions' && <MyRules rules={ledger.rules} disabled={disabled} mutate={mutate} />}
     {view === 'subscriptions' && <>
       <SubscriptionShare data={subscriptionData} currency={currency} />
       <RenewalCalendar data={subscriptionData} currency={currency} />
@@ -374,7 +385,7 @@ export function MoneyPanel({ snapshot, loading = false, query, setQuery, disable
       <InvestmentTrend data={ledger.investments} />
     </>}
     {view === 'plan' && <PlanAhead plan={ledger.plan} onSource={setSource} />}
-    {view === 'review' && <ReviewQueue review={ledger.review} onSource={setSource}
+    {view === 'review' && <ReviewQueue review={ledger.review} teach={ledger.teach} categories={categories} disabled={disabled} mutate={mutate} onSource={setSource}
       renderEntry={entry => <EntryRow key={[entry.entry_id, entry.revision, entry.status, entry.decision, entry.category].join(':')} entry={entry} categories={categories} disabled={disabled} mutate={mutate} onSource={setSource} />} />}
     </div>
     {source && <SourceEmailDialog api={api} emailId={source.email_id} evidence={source.evidence} generation={snapshot.session.generation}

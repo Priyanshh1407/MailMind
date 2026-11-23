@@ -219,7 +219,7 @@ async function readDashboard(api, query, signal, jobId, clock) {
       : Promise.resolve(unavailable(emptyTodayTokens));
   const month = queries.ledgerMonth || queries.ledger.get('month');
   const ledgerRead = (path, empty) => readable ? optionalRead(() => scoped(path), empty) : Promise.resolve(unavailable(empty));
-  const [status, telemetry, page, actionSummary, actionPage, tokenUsage, tokenToday, ledgerSummary, ledgerEntries, ledgerSubscriptions, ledgerInvestments, ledgerReview, ledgerPlan, ledgerReminders] = await Promise.all([
+  const [status, telemetry, page, actionSummary, actionPage, tokenUsage, tokenToday, ledgerSummary, ledgerEntries, ledgerSubscriptions, ledgerInvestments, ledgerReview, ledgerPlan, ledgerReminders, ledgerTeach, ledgerRules] = await Promise.all([
     scoped('/status'), scoped('/telemetry'),
     readable ? scoped('/emails?' + queries.email) : Promise.resolve(null),
     readable ? optionalRead(() => scoped('/actions/summary'), emptySummary) : Promise.resolve(unavailable(emptySummary)),
@@ -233,6 +233,8 @@ async function readDashboard(api, query, signal, jobId, clock) {
     ledgerRead('/ledger/review', null),
     ledgerRead('/ledger/plan', null),
     ledgerRead('/ledger/reminders', null),
+    ledgerRead('/ledger/teach', null),
+    ledgerRead('/ledger/rules', null),
   ]);
   let job = null;
   if (jobId) { try { job = await api.request('/jobs/' + encodeURIComponent(jobId), { signal }); } catch (error) { if (error.status !== 404) throw error; } }
@@ -252,6 +254,7 @@ async function readDashboard(api, query, signal, jobId, clock) {
       state: ledgerSummary.state, error: ledgerSummary.error || ledgerEntries.error || ledgerSubscriptions.error || ledgerInvestments.error,
       summary: ledgerSummary.data, entries: ledgerEntries.data, subscriptions: ledgerSubscriptions.data,
       investments: ledgerInvestments.data, review: ledgerReview.data, plan: ledgerPlan.data, reminders: ledgerReminders.data,
+      teach: ledgerTeach.data, rules: ledgerRules.data,
     },
     refreshMs: Math.max(0, clock() - start), checkedAt: new Date().toISOString(),
   };

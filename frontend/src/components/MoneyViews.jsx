@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { CalendarClock, ChevronDown, Download, Luggage, PartyPopper, Receipt, Search, Wallet } from 'lucide-react';
-import { daysUntil, formatDay, formatMoney, monthLabel, monthlyWorking, SUBSCRIPTION_STATUS } from '../money';
+import { daysUntil, formatDay, formatMoney, monthLabel, monthlyWorking, RULE_KIND_LABELS, SUBSCRIPTION_STATUS } from '../money';
 import { OTHER, SERIES } from '../chartPalette';
 
 const Donut = lazy(() => import('./MoneyCharts').then(module => ({ default: module.Donut })));
@@ -172,11 +172,79 @@ export function InvestmentTrend({ data }) {
 const REVIEW_KINDS = { unstated: 'Amount not stated', unverified: 'Amount not cross-checked', problem: 'Could not be used', unrecognised: 'Layout not known yet' };
 
 // Everything waiting for you, across all months.
-export function ReviewQueue({ review, renderEntry, onSource }) {
+// Teach MailMind: one payee MailMind could not place, asked once. The
+// answer is a rule for every past and future payment to it; Skip is
+// remembered, so the same payee never comes back.
+function TeachPayee({ item, categories, disabled, mutate }) {
+  const [name, setName] = useState(item.name);
+  const [kind, setKind] = useState('spending');
+  const [category, setCategory] = useState('');
+  const groups = [...new Set(categories.map(row => row.group))];
+  const spendingCategories = categories.filter(row => row.group !== 'Not spending' && row.key !== 'uncategorised');
+  const answer = event => {
+    event.preventDefault();
+    const body = { payee_key: item.payee_key, action: 'answer', name: name.trim() || item.name, kind };
+    if (kind === 'spending' && category) body.category = category;
+    mutate('ledger-teach-' + item.payee_key, '/ledger/teach', { method: 'PUT', body });
+  };
+  const skip = () => mutate('ledger-teach-' + item.payee_key, '/ledger/teach', { method: 'PUT', body: { payee_key: item.payee_key, action: 'skip' } });
+  const totals = Object.entries(item.totals).map(([currency, minor]) => formatMoney(minor, currency)).join(' + ');
+  return <li className='teach-payee'>
+    <div className='teach-head'><strong>{item.name}</strong>
+      <small>{item.count} payment{item.count === 1 ? '' : 's'} · {totals}{item.banks?.length ? ' · ' + item.banks.join(', ') : ''}{item.addresses?.length ? ' · ' + item.addresses[0] : ''}</small></div>
+    <form className='teach-form' onSubmit={answer} aria-label={'What is ' + item.name}>
+      <label>Company name<input value={name} maxLength={80} onChange={event => setName(event.target.value)} disabled={disabled} /></label>
+      <label>What is it<select value={kind} onChange={event => setKind(event.target.value)} disabled={disabled}>
+        {Object.entries(RULE_KIND_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      </select></label>
+      {kind === 'spending' && <label>Category<select value={category} onChange={event => setCategory(event.target.value)} disabled={disabled}>
+        <option value=''>Choose a category</option>
+        {groups.filter(group => group !== 'Not spending').map(group => <optgroup key={group} label={group}>
+          {spendingCategories.filter(row => row.group === group).map(row => <option key={row.key} value={row.key}>{row.label}</option>)}
+        </optgroup>)}
+      </select></label>}
+      <div className='actions'>
+        <button type='submit' className='button primary compact' disabled={disabled || (kind === 'spending' && !category)}>Save for every payment</button>
+        <button type='button' className='button ghost compact' disabled={disabled} onClick={skip}>Skip, don&apos;t ask again</button>
+      </div>
+    </form>
+  </li>;
+}
+
+// My rules: every rule you set (Teach MailMind, a category you chose), what
+// it covers, and Undo.
+export function MyRules({ rules, disabled, mutate }) {
+  if (!rules?.rules?.length) return null;
+  const undo = rule => mutate('ledger-rule-' + rule.payee_key, '/ledger/rules/' + encodeURIComponent(rule.payee_key), { method: 'DELETE' });
+  return <details className='money-rules-list'>
+    <summary>My rules ({rules.total}) <small>applied to every past and future payment; the AI is never asked about these payees</small></summary>
+    <ul className='money-left-out'>{rules.rules.map(rule => <li key={rule.payee_key}>
+      <div><strong>{rule.name}</strong><small>{[rule.kind_label, rule.category_label, rule.payments + ' payment' + (rule.payments === 1 ? '' : 's'),
+        rule.aliases.length ? 'also ' + rule.aliases.join(', ') : ''].filter(Boolean).join(' · ')}</small></div>
+      <button type='button' className='link-button' disabled={disabled} onClick={() => undo(rule)} aria-label={'Undo the rule for ' + rule.name}>Undo</button>
+    </li>)}</ul>
+  </details>;
+}
+
+export function ReviewQueue({ review, teach, categories, disabled, mutate, renderEntry, onSource }) {
   if (!review) return <p className='breakdown-empty' role='status'><span className='money-spinner' aria-hidden='true' />Loading what needs your check...</p>;
-  if (!review.total) return <p className='breakdown-empty'>Nothing needs your check. Every payment and investment found is either counted or left out with its reason.</p>;
+  const teachItems = teach?.items || [];
+  const alerts = review.alerts || [];
+  if (!review.total && !teachItems.length) return <p className='breakdown-empty'>Nothing needs your check. Every payment and investment found is either counted or left out with its reason.</p>;
   return <div className='money-review'>
-    <p className='money-rules'>Nothing here is in any total until you decide. Payments: <strong>Count it</strong> or <strong>Don&apos;t count</strong>. Investment confirmations: open the email; they are never guessed.</p>
+    {teachItems.length > 0 && <section className='teach' aria-label='Teach MailMind'>
+      <h3>Teach MailMind ({teachItems.length})</h3>
+      <p className='money-rules'>Payees MailMind could not place. Answer once: your answer applies to every past and future payment to that payee, other spellings and its payment address included, and MailMind never asks about it again. Their payments are counted meanwhile, under Not categorised yet.</p>
+      <ul className='teach-list'>{teachItems.map(item => <TeachPayee key={item.payee_key} item={item} categories={categories || []} disabled={disabled} mutate={mutate} />)}</ul>
+    </section>}
+    {review.total > 0 && <p className='money-rules'>Nothing below is in any total until you decide. Payments: <strong>Count it</strong> or <strong>Don&apos;t count</strong>. Investment confirmations and bank alerts MailMind could not read: open the email; they are never guessed.</p>}
+    {alerts.length > 0 && <section aria-label='Bank alerts to check'>
+      <h3>Bank alerts MailMind could not read ({alerts.length})</h3>
+      <ul className='money-left-out'>{alerts.map(item => <li key={item.email_id} className='needs-check'>
+        <div><strong>{item.subject || 'Bank alert'}</strong><small>{item.why}</small></div>
+        <button type='button' className='link-button' onClick={() => onSource({ email_id: item.email_id, evidence: '' })}><Receipt size={13} />Open</button>
+      </li>)}</ul>
+    </section>}
     {review.entries.length > 0 && <section aria-label='Payments to check'>
       <h3>Payments ({review.entries.length})</h3>
       <ul className='money-review-list'>{review.entries.map(renderEntry)}</ul>

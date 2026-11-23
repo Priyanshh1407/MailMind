@@ -33,12 +33,21 @@ export function monthLabel(month, style = 'long') {
   return new Date(Date.UTC(year, number - 1, 15)).toLocaleDateString(undefined, { month: style, year: 'numeric', timeZone: 'UTC' });
 }
 
-export const KIND_LABELS = { purchase: 'Purchase', subscription: 'Subscription', refund: 'Refund', bill: 'Bill due', debit: 'Debit', investment: 'Investment', transfer: 'Transfer (own accounts)' };
+export const KIND_LABELS = { purchase: 'Purchase', subscription: 'Subscription', refund: 'Refund', bill: 'Bill due', debit: 'Debit', investment: 'Investment', transfer: 'Transfer (own accounts)', credit: 'Money received' };
+export const METHOD_LABELS = { atm: 'ATM', upi: 'UPI', card: 'Card', nach: 'Auto-debit', neft: 'NEFT', imps: 'IMPS', rtgs: 'RTGS', cheque: 'Cheque', netbanking: 'Net banking' };
+// What a payee rule says the money is (Teach MailMind, My rules).
+export const RULE_KIND_LABELS = { spending: 'Spending', investment: 'Investment (not spending)', transfer: 'Transfer between my accounts (not spending)', money_in: 'Money I received' };
+// "Bank alert · HDFC Bank · account ••4821 · UPI": where a payment came from.
+export function bankLine(entry) {
+  if (!entry.bank) return '';
+  return ['Bank alert', entry.bank, entry.account_hint ? '••' + entry.account_hint : '', METHOD_LABELS[entry.method] || '', entry.sender_verified === 0 ? 'sender not verified' : '']
+    .filter(Boolean).join(' · ');
+}
 export const STATUS_LABELS = { counted: 'Counted', not_counted: 'Not counted', needs_check: 'Needs your check' };
 export const SUBSCRIPTION_STATUS = { active: 'Active', ended: 'Probably ended', cancelled: 'Cancelled', removed: 'Not a subscription' };
 // Reasons a "Count it" decision may overrule (the others follow the kind:
 // correct the kind instead). Mirrors OVERRULABLE in src/money_book.py.
-export const OVERRULABLE = ['duplicate', 'card_check', 'price_notice', 'from_you', 'unquoted', 'possible_duplicate'];
+export const OVERRULABLE = ['duplicate', 'card_check', 'price_notice', 'also_in_receipt', 'unverified_sender', 'from_you', 'unquoted', 'possible_duplicate'];
 
 // "₹1,499 a year ÷ 12 = ₹124.92 a month": the exact working behind a
 // subscription's monthly share (rounded to the paisa by the backend).

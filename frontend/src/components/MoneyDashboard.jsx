@@ -27,12 +27,15 @@ function Figure({ icon: Icon, label, value, note, tone = '', onClick }) {
 // Investments are not spending and have their own figure (Invested, built
 // from the distributor's statement), so they are left out of this bar: one
 // investment number on the dashboard, never two that disagree.
+// Money received is not a payment either: it is noted on the Net figure.
+const APART = ['investment', 'money_in'];
+
 function CountedBar({ calculation, onPick, onInvested }) {
   const money = minor => formatMoney(minor, calculation.currency);
   const segments = [
     { key: 'spent', label: 'Counted as spent', amount: calculation.spent.amount_minor, tone: 'counted', status: 'counted' },
     { key: 'refunds', label: 'Refunds', amount: calculation.refunds.amount_minor, tone: 'refund', status: 'counted' },
-    ...calculation.not_counted.filter(item => item.reason !== 'investment').map(item => ({ key: item.reason, label: item.label, amount: item.amount_minor,
+    ...calculation.not_counted.filter(item => !APART.includes(item.reason)).map(item => ({ key: item.reason, label: item.label, amount: item.amount_minor,
       tone: item.needs_check ? 'check' : 'left-out', status: item.needs_check ? 'needs_check' : 'not_counted' })),
   ].filter(item => item.amount > 0);
   const total = segments.reduce((sum, item) => sum + item.amount, 0);
@@ -135,7 +138,8 @@ export function MoneyDashboard({ summary, ledger, monthly, activeCount, reviewCo
   return <div className='money-dashboard'>
     <div className='money-metrics'>
       <Figure icon={IndianRupee} label='Spent' value={formatMoney(totals.spent_minor, currency)} note={`${summary.calculation.spent.count} counted payment${summary.calculation.spent.count === 1 ? '' : 's'}`} onClick={() => drill({ status: 'counted' })} />
-      <Figure icon={Scale} label='Net' value={formatMoney(totals.net_minor, currency)} note={totals.refunds_minor ? formatMoney(totals.refunds_minor, currency) + ' refunded' : 'No refunds'} onClick={() => drill({})} />
+      <Figure icon={Scale} label='Net' value={formatMoney(totals.net_minor, currency)} note={[totals.refunds_minor ? formatMoney(totals.refunds_minor, currency) + ' refunded' : 'No refunds',
+        totals.money_in_minor ? formatMoney(totals.money_in_minor, currency) + ' received (not spending)' : ''].filter(Boolean).join(' · ')} onClick={() => drill({})} />
       <Figure icon={Receipt} label='Bills due' value={formatMoney(totals.bills_minor, currency)} note='Not added to spent' onClick={() => drill({ kind: 'bill' })} />
       <Figure icon={Repeat} label='Subscriptions' value={formatMoney(monthly, currency) + ' / month'} note={activeCount + ' active'} onClick={() => setView('subscriptions')} />
       <Figure icon={PiggyBank} label='Invested' value={formatMoney(summary.invested.amount_minor, 'INR')}
