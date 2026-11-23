@@ -249,3 +249,20 @@ At the latest automated verification (20 November 2026), all 797 backend tests, 
 - [ ] Complete the controlled live validation checklist before claiming live OAuth, Gmail, provider, or Telegram validation.
 - [ ] Keep current limitations visible in public documentation.
 - [ ] Do not claim live-provider reliability or production model accuracy without deliberate evidence.
+
+## Continuous integration
+
+`.github/workflows/tests.yml` runs on every push and pull request (and by hand from the Actions tab), on clean GitHub machines.
+
+| Job | Machine | What it runs |
+| --- | --- | --- |
+| No private files or secrets | Ubuntu | `python -m scripts.check_repository`: fails if a tracked file is `.env`, credentials, a token, a database, a log, model weights or anything under `data/`, or if any tracked file contains something that looks like a Google, Groq or OpenAI key, a Telegram bot token, an OAuth client secret or a private key. The file is named; the secret is never printed |
+| Backend tests and recorded evaluations | Windows (the validated target) | CPU torch and `requirements-dev.txt`, `pip check`, `python -m tests.run_baseline --strict`, the interview demo, then every recorded evaluation is replayed and the job fails if any committed report or fixture changes |
+| Frontend unit tests, lint and build | Ubuntu | `npm ci`, `npm test`, `npm run lint`, `npm run build` |
+| Browser tests | Ubuntu | Chromium and the Playwright scenarios against the mocked API; traces of a failed run are kept for 7 days |
+
+**What it never does:**
+- It never uses an API key, Gmail or real data: the keys are not configured, every test uses synthetic or temporary data, and every evaluation replays committed recordings.
+- It has read-only access to the repository and deploys nothing.
+
+**How long it takes:** a run takes about 20 to 30 minutes; pip and npm downloads are cached between runs.

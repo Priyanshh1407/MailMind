@@ -10,6 +10,7 @@ Every answer cites the email it came from, and no amount, name or investment det
 ![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![FastAPI](https://img.shields.io/badge/FastAPI-SQLite-009688?logo=fastapi&logoColor=white)
+[![Tests](https://github.com/Priyanshh1407/MailMind/actions/workflows/tests.yml/badge.svg)](https://github.com/Priyanshh1407/MailMind/actions/workflows/tests.yml)
 ![Tests](https://img.shields.io/badge/tests-846%20backend%20%C2%B7%2068%20unit%20%C2%B7%2061%20browser-2ea44f)
 ![Local first](https://img.shields.io/badge/data-stays%20on%20your%20machine-6f42c1)
 
@@ -191,7 +192,7 @@ npm run lint
 npm run test:browser  # 61 browser scenarios against a mocked API
 ```
 
-The test suites use synthetic or temporary data only; no test reads real mail. [Test guide →](tests/README.md)
+The test suites use synthetic or temporary data only; no test reads real mail. On every push, [GitHub Actions](.github/workflows/tests.yml) runs the same suites on clean machines, replays every recorded evaluation (a report that changes by one byte fails), and refuses a push that holds a private file or anything that looks like a key (`python -m scripts.check_repository`). [Test guide →](tests/README.md)
 </details>
 
 ## Built the hard way
@@ -213,7 +214,7 @@ MailMind is used every day on a real inbox, and that's where most of its hardest
 - **A quote proves an email said something, not that it is true.**
 - **Masking reduces what is sent, but it is not anonymisation.** Local-only mode is a routing rule inside the app, not a firewall.
 - **The local sorting model mostly learned from the cloud model's labels,** so its score measures agreement with Gemini, not accuracy.
-- **The tests run locally;** there is no CI. The Docker Compose demo does not run the semantic indexer yet.
+- **The Docker Compose demo does not run the semantic indexer yet.**
 
 ## Documentation
 

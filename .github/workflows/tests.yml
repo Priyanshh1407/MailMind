@@ -1,0 +1,123 @@
+# MailMind's checks on GitHub: on every push and pull request, a clean
+# machine installs MailMind from scratch and runs everything below.
+#
+# It never uses an API key, Gmail or any real data: every test uses synthetic
+# or temporary data, and every evaluation replays committed recordings.
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: '1'
+  HF_HUB_OFFLINE: '1'
+  HF_HUB_DISABLE_TELEMETRY: '1'
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  privacy:
+    name: No private files or secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - run: python -m scripts.check_repository
+
+  backend:
+    name: Backend tests and recorded evaluations
+    # Windows is the validated target (docs/SETUP_AND_RELEASE.md).
+    runs-on: windows-latest
+    needs: privacy
+    timeout-minutes: 60
+    env:
+      MAILMIND_LOCAL_ONLY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Install (CPU torch, then the locked requirements)
+        run: |
+          python -m pip install torch==2.14.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements-dev.txt --index-url https://pypi.org/simple
+          python -m pip check
+      - name: Backend tests
+        run: python -m tests.run_baseline --strict
+        env:
+          MAILMIND_DATA_DIR: ${{ runner.temp }}\mailmind-data
+      - name: Interview demo
+        run: python -m scripts.demo_interview
+        env:
+          MAILMIND_DATA_DIR: ${{ runner.temp }}\mailmind-demo
+      - name: Every evaluation report replays byte for byte
+        shell: bash
+        run: |
+          python -m scripts.evaluate_cloud --replay > /dev/null
+          python -m scripts.evaluate_ledger --replay > /dev/null
+          python -m scripts.evaluate_risk --report > /dev/null
+          python -m scripts.redteam > /dev/null
+          python -m scripts.render_fault_matrix > /dev/null
+          python -m scripts.evaluate_agent --replay > /dev/null
+          python -m scripts.evaluate_follow_ups --replay > /dev/null
+          python -m scripts.evaluate_brief --replay > /dev/null
+          git -c core.autocrlf=true diff --exit-code --ignore-cr-at-eol -- docs fixtures frontend/src
+
+  frontend:
+    name: Frontend unit tests, lint and build
+    runs-on: ubuntu-latest
+    needs: privacy
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run lint
+      - run: npm run build
+
+  browser:
+    name: Browser tests
+    runs-on: ubuntu-latest
+    needs: frontend
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      - name: Keep the traces of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: frontend/test-results
+          retention-days: 7
