@@ -43,8 +43,8 @@ def check(report,browser=True):
                 print(log.read_text(encoding='utf-8',errors='replace')[-12000:],flush=True)
                 raise RuntimeError('Clean release check failed: '+name)
             checks.append({'check':name,'passed':True})
-        run('torch-cpu',[str(python),'-m','pip','--isolated','install','torch==2.14.0','--index-url','https://download.pytorch.org/whl/cpu'])
-        run('install',[str(python),'-m','pip','--isolated','install','-r','requirements-dev.txt','--index-url','https://pypi.org/simple'])
+        run('torch-cpu',[str(python),'-m','pip','--isolated','install','torch==2.14.0','--index-url','https://download.pytorch.org/whl/cpu'],timeout=2400)  # downloads: slow links need longer
+        run('install',[str(python),'-m','pip','--isolated','install','-r','requirements-dev.txt','--index-url','https://pypi.org/simple'],timeout=2400)
         run('pip-check',[str(python),'-m','pip','check'])
         run('backend-strict',[str(python),'-m','tests.run_baseline','--strict'])
         run('interview-demo',[str(python),'-m','scripts.demo_interview'])
