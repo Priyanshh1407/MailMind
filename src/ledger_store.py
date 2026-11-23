@@ -342,8 +342,8 @@ def _totals(entries):
             bucket['count'] += 1
             key = 'spent_minor' if entry['reason'] == 'spent' else 'refunds_minor'
             bucket[key] += entry['amount_minor']
-        elif entry['reason'] == 'bill_due':
-            bucket['bills_minor'] += entry['amount_minor']
+        if entry['kind'] == 'bill' and entry['status'] == 'counted':
+            bucket['bills_minor'] += entry['amount_minor']  # bills are part of spent, shown on their own too
     for bucket in totals.values():
         bucket['net_minor'] = bucket['spent_minor'] - bucket['refunds_minor']
     return totals

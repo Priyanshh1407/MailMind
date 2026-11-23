@@ -76,7 +76,20 @@ class DuplicateTests(unittest.TestCase):
                  row(kind='bill', amount=1250000, subject='Invoice', body='Please pay Rs 12,500')]
         book, status = decided(bills)
         self.assertEqual(status[bills[1]['entry_id']], ('not_counted', 'duplicate'))
-        self.assertEqual(month_calculation(book.entries, 'INR')['spent']['amount_minor'], 0)
+        # A bill counts when it arrives (decided 23 Nov 2026), and only once.
+        self.assertEqual(status[bills[0]['entry_id']], ('counted', 'spent'))
+        self.assertEqual(month_calculation(book.entries, 'INR')['spent']['amount_minor'], 1250000)
+
+    def test_a_bill_counts_once_with_its_payment_and_a_card_statement_never(self):
+        rows = [row('Tata Power', 184000, kind='bill', subject='Electricity bill', body='Amount payable Rs 1,840 by 20 Nov'),
+                row('Tata Power', 184000, subject='Payment received', body='Payment of Rs 1,840 received. Thank you.'),
+                row('HDFC Bank', 845000, kind='bill', subject='Your HDFC Bank Credit Card statement',
+                    body='Your credit card statement is ready. Total Amount Due: Rs. 8,450.00')]
+        book, status = decided(rows)
+        self.assertEqual(status[rows[0]['entry_id']], ('counted', 'spent'))
+        self.assertEqual(status[rows[1]['entry_id']], ('not_counted', 'pays_bill'))
+        self.assertEqual(status[rows[2]['entry_id']], ('not_counted', 'card_statement'))
+        self.assertEqual(month_calculation(book.entries, 'INR')['spent']['amount_minor'], 184000)
 
 
 class NotSpendingTests(unittest.TestCase):

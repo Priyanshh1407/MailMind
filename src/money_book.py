@@ -52,6 +52,10 @@ REASONS = {
                      'money was taken.'),
     'failed': ('Failed or declined payment', 'The email says the payment was declined or failed, so no money moved.'),
     'bill_due': ('Bill due, not paid yet', 'A bill or payment request. It counts once a payment is recorded.'),
+    'card_statement': ('Credit-card statement', 'A card statement lists purchases that are counted one by one, so its '
+                       'total is not counted again; paying it is a transfer.'),
+    'pays_bill': ('Payment of a counted bill', 'This payment settles a bill that is already counted (same amount, same '
+                  'payee, within 45 days of the bill), so it is its proof, not a second payment.'),
     'investment': ('Investment', 'Money moved into an investment (for example a mutual fund). It is still yours, '
                    'so it is not spending; the Invested section counts it once, from the fund confirmations.'),
     'transfer': ('Transfer between your accounts', 'Money moved between your own accounts, or a credit-card bill '
@@ -72,7 +76,13 @@ REASONS = {
 NEEDS_CHECK = ('from_you', 'unquoted', 'possible_duplicate')
 # Reasons a "count it" decision may overrule (the kind-based ones are fixed by
 # correcting the kind instead).
-OVERRULABLE = ('duplicate', 'card_check', 'price_notice', 'also_in_receipt', 'unverified_sender', *NEEDS_CHECK)
+OVERRULABLE = ('duplicate', 'card_check', 'price_notice', 'also_in_receipt', 'unverified_sender', 'pays_bill',
+               'card_statement', *NEEDS_CHECK)
+BILL_PAYMENT_DAYS = 45  # a bill is usually paid within this many days of arriving
+# A credit-card statement: its purchases are counted one by one.
+_CARD_STATEMENT = re.compile(
+    r'(?i)\b(?:credit card statement|card statement|statement (?:for|of) your (?:\w+ ){0,3}credit card|'
+    r'credit card\b[^\n]{0,160}?\b(?:total|minimum) amount due|(?:total|minimum) amount due\b[^\n]{0,160}?\bcredit card)')
 
 # A subscription email that states a price or a future charge, without saying
 # money was taken: "will automatically renew at ₹1,999/month".
@@ -230,8 +240,10 @@ def _decide(entry, decision, account_address):
             return 'not_counted', 'failed'
         if _INVESTMENT.search(_text(entry)):
             return 'not_counted', 'investment'
-    if kind == 'bill':
-        return 'not_counted', 'bill_due'
+    if kind == 'bill' and _CARD_STATEMENT.search(_text(entry)):
+        return 'not_counted', 'card_statement'
+    # Any other bill with an amount counts as spent when it arrives (the
+    # owner's choice, 23 Nov 2026); "Don't count" removes one you will not pay.
     if kind in ('investment', 'transfer'):
         return 'not_counted', kind
     if kind == 'credit':
@@ -295,6 +307,7 @@ def build_book(rows, *, decisions=None, events=(), account_address=None, today=N
             # payment seen twice), not as two copies of one email.
             if (comparable(earlier) and earlier['reason'] == entry['reason']
                     and bool(earlier.get('bank')) == bool(entry.get('bank'))
+                    and (earlier['kind'] == 'bill') == (entry['kind'] == 'bill')  # a bill and its payment: rule below
                     and earlier['merchant_key'] == entry['merchant_key'] and earlier['currency'] == entry['currency']
                     and earlier['amount_minor'] == entry['amount_minor']
                     and 0 <= (_day(entry['occurred_at']) - _day(earlier['occurred_at'])).days <= DUPLICATE_DAYS):
@@ -326,6 +339,23 @@ def build_book(rows, *, decisions=None, events=(), account_address=None, today=N
             alert['status'], alert['reason'], alert['related_to'] = 'not_counted', 'also_in_receipt', matches[0]['entry_id']
         elif len(matches) > 1:
             alert['status'], alert['reason'], alert['related_to'] = 'needs_check', 'possible_duplicate', matches[0]['entry_id']
+
+    # A counted bill and the later payment that settles it (a receipt or a
+    # bank alert): same currency and amount, the same payee, paid on the
+    # bill's day or within 45 days after. The bill stays counted; the payment
+    # becomes its proof. Each bill pairs with its nearest payment, once.
+    settled = set()
+    for bill in sorted((entry for entry in entries if entry['kind'] == 'bill' and entry['status'] == 'counted'),
+                       key=lambda entry: entry['occurred_at']):
+        payments = [entry for entry in entries if entry['kind'] != 'bill' and entry['status'] == 'counted'
+                    and entry['reason'] == 'spent' and entry['entry_id'] not in settled and entry['decision'] != 'count'
+                    and entry['currency'] == bill['currency'] and entry['amount_minor'] == bill['amount_minor']
+                    and 0 <= (_day(entry['occurred_at']) - _day(bill['occurred_at'])).days <= BILL_PAYMENT_DAYS
+                    and same_payee(entry['merchant_key'], bill['merchant_key'])]
+        if payments:
+            payment = min(payments, key=lambda entry: entry['occurred_at'])
+            settled.add(payment['entry_id'])
+            payment['status'], payment['reason'], payment['related_to'] = 'not_counted', 'pays_bill', bill['entry_id']
 
     # Card checks: a tiny charge refunded by the same merchant soon after.
     # A refund carrying the charge's own order number is paired first.

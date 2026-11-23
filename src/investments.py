@@ -128,7 +128,7 @@ def _from(domain, allowed):
     return any(domain == item or domain.endswith('.' + item) for item in allowed)
 
 
-_HOUSES = {'hdfc': 'HDFC', 'icici': 'ICICI', 'sbi': 'SBI', 'uti': 'UTI', 'dsp': 'DSP', 'ppfas': 'PPFAS', 'lic': 'LIC',
+_HOUSES = {'hdfc': 'HDFC', 'icici': 'ICICI', 'sbi': 'SBI', 'uti': 'UTI', 'dsp': 'DSP', 'ppfas': 'PPFAS', 'parag': 'PPFAS', 'lic': 'LIC',
            'idfc': 'IDFC', 'whiteoak': 'WhiteOak', 'axis': 'Axis', 'tata': 'Tata', 'hsbc': 'HSBC', 'jm': 'JM'}
 
 
@@ -229,6 +229,65 @@ def parse_registrar(email_id, subject, text):
     return item, None
 
 
+# --- any investing app or fund house: one generic reader ---------------------------------
+# Every app confirms a purchase with the same facts: the fund, the amount, the
+# units allotted, the NAV and the date. Each is found by words apps share, and
+# the installment is counted only when units x NAV equals the amount.
+_APP_DONE = re.compile(r'(?i)\b(?:units? (?:have been |has been |were |are )?(?:allott?ed|allocated|credited)|'
+                       r'(?:have |has )?(?:been )?allott?ed\b|allotment (?:confirmation|date)|has been processed|'
+                       r'processed successfully|(?:was|is|were) successful|sip successful|is complete|invested in)')
+_REDEMPTION = re.compile(r'(?i)\b(?:redemption|redeemed|withdrawal|switch(?:ed)? out|sell order|sold)\b')
+_APP_AMOUNTS = (
+    re.compile(r'(?i)\b(?:amount(?: invested| paid)?|investment amount|sip amount|purchase amount)\s*(?:\(' + _RUPEE + r'\))?'
+               r'\s*[:=-]\s*' + _RUPEE + r'?\s*(' + _NUMBER + ')'),
+    re.compile(r'(?i)\b(?:instal+ment|investment|purchase|sip)\s+of\s+' + _RUPEE + r'\s*(' + _NUMBER + ')'),
+    re.compile(r'(?i)\bfor your purchase of\s+' + _RUPEE + r'\s*(' + _NUMBER + ')'),
+    re.compile(r'(?i)' + _RUPEE + r'\s*(' + _NUMBER + r')\s+invested\b'),
+)
+_APP_UNITS = (re.compile(r'(?i)\bunits?(?: allotted| allocated| credited)?\s*[:=-]\s*(\d[\d,]*\.\d{3,4})'),
+              re.compile(r'(?i)\ballott?ed\s+(\d[\d,]*\.\d{3,4})\s+units\b'),
+              *_UNITS)
+_APP_FUND = (
+    re.compile(r'(?im)^\s*(?:fund|scheme)(?: name)?\s*[:-]\s*([^\n|]{4,100}?)\s*$'),
+    re.compile(r'(?i)\b(?:in|for|units of)\s+([A-Z][^\n.|:]{3,100}?\b(?:Fund|Growth|Plan|ETF|IDCW)\b'
+               r'(?:\s*-\s*(?:Direct|Regular)(?:\s+Plan)?(?:\s*-\s*(?:Growth|IDCW))?)?)'),
+)
+_APP_DATE = re.compile(r'(?i)\b(?:allotment date|nav date|transaction date|trade date|value date|date|as on|on)\s*[:|]?\s*'
+                       + _DATE)
+
+
+def parse_app(email_id, subject, text, source):
+    """A purchase confirmation from any investing app or fund house, or
+    None. Returns (installment, problem): counted when units x NAV equals
+    the amount ('units x NAV'); with an amount but no units and NAV it is
+    listed, not added; a mismatch is a problem, never counted. Orders,
+    redemptions and newsletters are not purchases."""
+    if _REDEMPTION.search(text) or not _APP_DONE.search(text):
+        return None, None
+    amount = next((match for match in (pattern.search(text) for pattern in _APP_AMOUNTS) if match), None)
+    fund = next((match.group(1) for match in (pattern.search(text) for pattern in _APP_FUND) if match), None)
+    when = _APP_DATE.search(text)
+    if not amount or not fund or not when:
+        return None, None
+    try:
+        trade_date = _day(*when.groups())
+    except (ValueError, KeyError):
+        return None, None
+    units = next((match.group(1) for match in (pattern.search(text) for pattern in _APP_UNITS) if match), None)
+    nav = _NAV.search(text)
+    nav = nav.group(1) if nav else None
+    folio = _FOLIO.search(text)
+    item = Installment(email_id, fund_name(fund), fund.strip()[:90], folio.group(1) if folio else '', trade_date,
+                       _minor(amount.group(1)), source, _SPACE.sub(' ', amount.group(0))[:200],
+                       fingerprint=_fingerprint(text), units=units, nav=nav)
+    if units and nav:
+        if not units_match(item.amount_minor, units, nav):
+            return None, (f'The amount (Rs {item.amount_minor / 100:,.2f}) does not equal units x NAV '
+                          f'({units} x {nav}), so it is not counted.')
+        item.check = 'units x NAV'
+    return item, None
+
+
 def units_match(amount_minor, units, nav):
     """Units x NAV equals the amount, allowing for units rounded to three
     decimals (half a thousandth of a unit times the NAV), stamp duty and the
@@ -240,6 +299,13 @@ def units_match(amount_minor, units, nav):
 
 def _adapter(domain):
     return next((adapter for adapter in DISTRIBUTOR_ADAPTERS if _from(domain, adapter[1])), None)
+
+
+def _body_lines(subject, body):
+    """The subject and body with their lines kept (labels such as 'Fund:'
+    sit at the start of a line), whitespace inside lines folded."""
+    lines = [_SPACE.sub(' ', line).strip() for line in f'{subject or ""}\n{body or ""}'.split('\n')]
+    return '\n'.join(line for line in lines if line)
 
 
 def parse_mail(rows):
@@ -275,9 +341,21 @@ def parse_mail(rows):
             if item:
                 parsed.installments.append(item)
                 continue
-            if why:
+            if why and not why.startswith('The folio or the trade date'):
                 parsed.problems.append((row['email_id'], subject, why))
                 continue
+        # Any app or fund house, in any layout: the generic reader.
+        source = 'registrar' if _from(domain, REGISTRAR_DOMAINS) else 'platform'
+        item, problem = parse_app(row['email_id'], subject, _body_lines(subject, row['body']), source)
+        if item:
+            parsed.installments.append(item)
+            continue
+        if problem:
+            parsed.problems.append((row['email_id'], subject, problem))
+            continue
+        if _from(domain, REGISTRAR_DOMAINS) and why:
+            parsed.problems.append((row['email_id'], subject, why))
+            continue
         if not record or 'statement' in record or 'debit notice' in record:
             continue  # marketing, a statement or a notice: nothing to count
         if _PUBLIC_NOTICE.search(text) and not _CONFIRMED.search(text):
@@ -324,6 +402,30 @@ def reconcile(parsed):
             continue
         if target is not None:
             target.proofs.append(proof)
+            used[item.fingerprint] = target
+            continue
+        item.proofs = [proof]
+        unique.append(item)
+        used[item.fingerprint] = item
+    # An app's confirmation (no folio, often) proves a line already found for
+    # the same fund house, trade date within 3 days and amount within Rs 1;
+    # otherwise it is its own installment. A copy of a used email is a proof.
+    for item in sorted((i for i in parsed.installments if i.source == 'platform'),
+                       key=lambda line: (line.trade_date, line.email_id)):
+        proof = {'email_id': item.email_id, 'source': 'platform', 'evidence': item.evidence}
+        if item.fingerprint in used:
+            if all(existing['email_id'] != item.email_id for existing in used[item.fingerprint].proofs):
+                used[item.fingerprint].proofs.append(proof)
+            continue
+        target = next((line for line in unique if line.fund == item.fund
+                       and abs((line.trade_date - item.trade_date).days) <= MATCH_DAYS
+                       and line.amount_minor is not None and item.amount_minor is not None
+                       and abs(line.amount_minor - item.amount_minor) <= MATCH_TOLERANCE_MINOR
+                       and not any(existing['source'] == 'platform' for existing in line.proofs)), None)
+        if target is not None:
+            target.proofs.append(proof)
+            if target.check is None and item.check is not None:
+                target.check, target.units, target.nav = item.check, item.units, item.nav
             used[item.fingerprint] = target
             continue
         item.proofs = [proof]

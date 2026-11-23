@@ -27,7 +27,10 @@ from .database import utc_timestamp
 KINDS = ('reference', 'person', 'investment_payee', 'address')
 REFRESH_SECONDS = 30
 _LOCK = threading.Lock()
-_STATE = {'values': {kind: set() for kind in KINDS}, 'loaded_at': float('-inf'), 'path': None}
+# values: what is masked now; learned: what this process stored itself, kept
+# across every reload so a value learned here applies at once and stays.
+_STATE = {'values': {kind: set() for kind in KINDS}, 'learned': {kind: set() for kind in KINDS},
+          'loaded_at': float('-inf')}
 REPLACEMENT = {'reference': '[REFERENCE]', 'person': '[PERSON]', 'address': '[UPI_ID]'}
 
 
@@ -47,6 +50,7 @@ def remember(conn, account_id, items):
         with _LOCK:
             for _, value, kind, _ in rows:
                 _STATE['values'][kind].add(value)
+                _STATE['learned'][kind].add(value)
 
 
 def load(conn):
@@ -59,7 +63,7 @@ def load(conn):
     except sqlite3.Error:
         return
     with _LOCK:
-        _STATE['values'] = values
+        _STATE['values'] = {kind: values[kind] | _STATE['learned'][kind] for kind in KINDS}
         _STATE['loaded_at'] = time.monotonic()
 
 
@@ -94,6 +98,7 @@ def reset():
     """Forget everything in memory (tests; account deletion reloads)."""
     with _LOCK:
         _STATE['values'] = {kind: set() for kind in KINDS}
+        _STATE['learned'] = {kind: set() for kind in KINDS}
         _STATE['loaded_at'] = float('-inf')
 
 
