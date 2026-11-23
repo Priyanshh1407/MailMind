@@ -1195,6 +1195,7 @@ button.money-metric:hover {
 .teach-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
 .teach-form label { display: grid; gap: 4px; font-size: 0.8rem; color: var(--muted); min-width: 0; }
 .teach-form input, .teach-form select { min-width: 0; max-width: 100%; }
+.teach-form input { padding-left: 12px; }
 .teach-form .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .money-rules-list { margin-top: 14px; }
 .money-rules-list summary small { color: var(--muted); font-weight: 400; margin-left: 6px; }
