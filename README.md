@@ -11,7 +11,7 @@ Every answer cites the email it came from, and no amount, name or investment det
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![FastAPI](https://img.shields.io/badge/FastAPI-SQLite-009688?logo=fastapi&logoColor=white)
 [![Tests](https://github.com/Priyanshh1407/MailMind/actions/workflows/tests.yml/badge.svg)](https://github.com/Priyanshh1407/MailMind/actions/workflows/tests.yml)
-![Tests](https://img.shields.io/badge/tests-846%20backend%20%C2%B7%2068%20unit%20%C2%B7%2061%20browser-2ea44f)
+![Tests](https://img.shields.io/badge/tests-850%20backend%20%C2%B7%2068%20unit%20%C2%B7%2061%20browser-2ea44f)
 ![Local first](https://img.shields.io/badge/data-stays%20on%20your%20machine-6f42c1)
 
 [What it does](#what-it-does) · [Why it is different](#why-it-is-different) · [A quick tour](#a-quick-tour) · [The numbers](#the-numbers) · [How it works](#how-it-works) · [Quick start](#quick-start) · [Docs](#documentation)
@@ -185,12 +185,14 @@ The full setup, configuration and release checklist is in [Setup and release](do
 <summary><b>Run the tests</b></summary>
 
 ```powershell
-.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"   # 846 backend tests
+.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"   # 850 backend tests
 Set-Location frontend
 npm test            # 68 unit tests
 npm run lint
 npm run test:browser  # 61 browser scenarios against a mocked API
 ```
+
+`python -m scripts.demo_money` shows the Money features working in one minute, in a throwaway sandbox. The [testing guide](docs/MANUAL_TESTING.md) lists every check with its expected output.
 
 The test suites use synthetic or temporary data only; no test reads real mail. On every push, [GitHub Actions](.github/workflows/tests.yml) runs the same suites on clean machines, replays every recorded evaluation (a report that changes by one byte fails), and refuses a push that holds a private file or anything that looks like a key (`python -m scripts.check_repository`). [Test guide →](tests/README.md)
 </details>
@@ -205,7 +207,7 @@ MailMind is used every day on a real inbox, and that's where most of its hardest
 - **Money totals were wrong on real mail.** The same email was counted twice, a small card check that was refunded turned into a "subscription", and a renewal-price notice was counted as a charge. The fix was the Money book: one rule that decides every row and records why.
 - **The red-team's first numbers looked too good.** Every follow-up attack seemed blocked, but only because the test draft was too short to pass even without an attack. Once each attack family had a clean control that must pass, two real gaps showed up, and both are now fixed.
 
-[The full engineering log: 52 bugs and their fixes →](docs/ENGINEERING_LOG.md)
+[The full engineering log: 55 bugs and their fixes →](docs/ENGINEERING_LOG.md)
 
 ## Honest limits
 
@@ -224,7 +226,7 @@ MailMind is used every day on a real inbox, and that's where most of its hardest
 | [Setup and release](docs/SETUP_AND_RELEASE.md) | [Money design](docs/MONEY.md) | [Scam evaluation](docs/RISK_EVALUATION.md) |
 | [Privacy and local-only](docs/PRIVACY_AND_LOCAL_ONLY.md) | [Self-recovery](docs/SELF_RECOVERY.md) | [Money evaluation](docs/LEDGER_EVALUATION.md) |
 | [Security policy](SECURITY.md) | [Security showcase](docs/SECURITY_FEATURES_SHOWCASE.md) | [Red-team](docs/REDTEAM.md) |
-| [Manual testing on your Gmail](docs/MANUAL_TESTING.md) | [Engineering log](docs/ENGINEERING_LOG.md) | [Resilience matrix](docs/RESILIENCE.md) |
+| [Testing guide](docs/MANUAL_TESTING.md) | [Engineering log](docs/ENGINEERING_LOG.md) | [Resilience matrix](docs/RESILIENCE.md) |
 | [Frontend guide](frontend/README.md) | [Performance](docs/PERFORMANCE.md) | [Ask](docs/AGENT_EVALUATION.md) · [Follow-ups](docs/FOLLOW_UP_EVALUATION.md) · [Brief](docs/BRIEF_EVALUATION.md) |
 
 Everything else is in the [documentation index](docs/README.md).
