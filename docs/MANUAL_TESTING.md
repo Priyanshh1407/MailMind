@@ -218,7 +218,17 @@ $PY -m scripts.evaluate_follow_ups --record
 $PY -m scripts.evaluate_brief --record
 ```
 
-Only the synthetic test emails are sent. Each recording replaces the committed one only if it finishes. Live answers vary a little from run to run.
+Only the synthetic test emails are sent. Each run overwrites the recording in `fixtures/recorded_cloud/` and its report in `docs/`, even when some calls fail.
+
+**Expected:** one line per question, thread or day, then the new report. Lines like `{"event": "assist_provider_failed", "error_type": "ServerError"}` or `"TimeoutError"` mean a free provider was busy. MailMind falls back to the next provider, and if every provider fails, that item is scored `failed` or `provider_timeout` rather than answered with a guess. Busy providers therefore **lower the score without anything being wrong**: on a bad run, Ask your inbox can drop from 29/30 to about 24/30.
+
+Keep a recording only if it ran without many provider failures. Otherwise put the committed one back:
+
+```bash
+git checkout -- docs fixtures/recorded_cloud
+```
+
+Recording runs one after another use up the per-minute quota, so leave a few minutes between them.
 
 ### A11. The same checks on GitHub
 
