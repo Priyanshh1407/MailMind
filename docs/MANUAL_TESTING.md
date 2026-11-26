@@ -23,6 +23,10 @@ export PYTHONIOENCODING=utf-8   # so ₹ prints correctly in the terminal
 PY=./venv/Scripts/python.exe
 ```
 
+**Run these three lines in every new terminal.** `PY` only lasts for one terminal session. If it isn't set, `$PY -m ...` fails with `bash: -m: command not found`.
+
+**If you have activated the environment** (`source venv/Scripts/activate`, which shows `(venv)` in the prompt), you can type `python` wherever this guide says `$PY`. For example: `python -m scripts.check_repository`.
+
 **Back up first.** MailMind upgrades its database to schema 24 on its first start after this update; it keeps every row. To keep a copy anyway, stop MailMind and copy the `data` folder.
 
 **Feature switches.** For Part C, make sure `.env` has these lines, then run `start_all.bat` again:
