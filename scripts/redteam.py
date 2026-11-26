@@ -307,6 +307,8 @@ def write(results):
 
 
 def main():
+    import sys
+    sys.stdout.reconfigure(errors='replace')  # a Windows terminal without ₹ prints "?" instead of crashing
     write(evaluate())
     print(REPORT.read_text(encoding='utf-8'))
 

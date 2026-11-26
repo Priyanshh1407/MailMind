@@ -172,6 +172,12 @@ git diff --ignore-cr-at-eol --stat -- docs fixtures
 
 **Expected:** eight `ok` lines and **no files listed** by `git diff`.
 
+**You will also see these, and they are normal:**
+- **Lines like `{"event": "cloud_provider_failed", "error_type": "TimeoutError"}`** while `render_fault_matrix` runs. That step **deliberately simulates** provider timeouts and errors to prove MailMind falls back and recovers; nothing is sent to a real provider. The step still ends with `ok`.
+- **`warning: ... CRLF will be replaced by LF`** from git. Windows writes line endings differently; it is not a change. The test passes as long as `git diff` lists no files.
+
+**Afterwards,** run `git checkout -- docs` to put the reports back as committed.
+
 On Windows, `git status` may list some of these reports as modified because of line endings alone; `git diff --ignore-cr-at-eol` shows that nothing really changed. `git checkout -- docs` puts them back.
 
 **What the rebuilt reports say:**

@@ -247,6 +247,8 @@ def replay_report():
 
 
 def main():
+    import sys
+    sys.stdout.reconfigure(errors='replace')  # a Windows terminal without ₹ prints "?" instead of crashing
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--record', action='store_true')
