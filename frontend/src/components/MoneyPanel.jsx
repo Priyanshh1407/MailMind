@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState, useTransition } from 'react';
 import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, IndianRupee, ListChecks, Pencil, PiggyBank, Receipt, Repeat, RotateCcw, ShieldCheck, TriangleAlert, Undo2, X } from 'lucide-react';
 import { Surface, SectionTitle } from './ui/Surface';
 import { SourceEmailDialog } from './SourceEmailDialog';
@@ -263,6 +263,8 @@ export function MoneyPanel({ snapshot, loading = false, query, setQuery, disable
   const [exportError, setExportError] = useState('');
   const [exportNote, setExportNote] = useState('');
   const [day, setDay] = useState('');
+  // Switching sections renders a new view; the old one stays until it is ready.
+  const [switching, startSwitch] = useTransition();
   const month = ledger?.summary?.month;
   const view = query.ledgerView || 'overview';
   // Keyboard: Left and Right change the month (not while typing).
@@ -298,7 +300,8 @@ export function MoneyPanel({ snapshot, loading = false, query, setQuery, disable
       panel.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
     }
   };
-  const setView = value => { setDay(''); setQuery(previous => ({ ...previous, ledgerView: value, ledgerOffset: 0 })); top(); };
+  const setView = value => { setDay(''); startSwitch(() => setQuery(previous => ({ ...previous, ledgerView: value, ledgerOffset: 0 }))); top(); };
+  const listBusy = loading || switching;
   // Dashboard drill-down: open Transactions with exactly these filters.
   const drill = ({ status: wanted = 'all', category = '', kind = '', search = '', method = '', allMonths = false }) => {
     setDay('');
@@ -370,12 +373,17 @@ export function MoneyPanel({ snapshot, loading = false, query, setQuery, disable
     {!full && statusChips}
     {exportError && <p className='section-error' role='alert'>{exportError}</p>}
     {exportNote && <p className='usage-note' role='status'>{exportNote}</p>}
+    {/* While payments load (a filter, the month or a page changed) the rows are covered;
+        the search and filters above stay usable. */}
+    <div className={'money-list-area' + (listBusy ? ' loading' : '')} aria-busy={listBusy}>
+    {listBusy && <div className='money-list-loading' role='status'><span className='money-spinner large' aria-hidden='true' />Loading transactions…</div>}
     {entries.length ? <ul>{entries.map(entry => <EntryRow key={[entry.entry_id, entry.revision, entry.status, entry.decision, entry.category].join(':')} entry={entry} categories={categories} disabled={disabled} mutate={mutate} onSource={setSource} />)}</ul>
       : <p className='breakdown-empty'>{status === 'all' && !query.ledgerCategory && !query.ledgerSearch && !query.ledgerKind && !query.ledgerMethod && !day ? 'No transactions found in this month’s saved mail.' : 'Nothing matches these filters.'}</p>}
     {!day && ledger.entries && ledger.entries.total > ledger.entries.limit && <div className='actions'>
       <button className='button ghost compact' disabled={!query.ledgerOffset} onClick={() => setQuery(previous => ({ ...previous, ledgerOffset: Math.max(0, previous.ledgerOffset - 50) }))}><Undo2 size={13} />Newer</button>
       <button className='button ghost compact' disabled={ledger.entries.offset + ledger.entries.limit >= ledger.entries.total} onClick={() => setQuery(previous => ({ ...previous, ledgerOffset: previous.ledgerOffset + 50 }))}>Older</button>
     </div>}
+    </div>
   </section>;
   return <Surface className='money-panel'>
     <SectionTitle icon={<IndianRupee size={18} />} eyebrow='From your receipts' title='Money' aside={<span className='assurance-badge'><ShieldCheck size={12} aria-hidden='true' />Amounts never leave this computer</span>} />
@@ -393,7 +401,7 @@ export function MoneyPanel({ snapshot, loading = false, query, setQuery, disable
           {summary.today.slice(0, 7) !== month && <button type='button' className='link-button' onClick={() => setQuery(previous => ({ ...previous, ledgerMonth: summary.today.slice(0, 7), ledgerOffset: 0 }))}>This month</button>}</span>}
       </div>}
     </div>
-    <div className={'money-body' + (loading ? ' busy' : '')} aria-busy={loading}>
+    <div className={'money-body' + (loading && view !== 'transactions' ? ' busy' : '')} aria-busy={loading || switching}>
     {view === 'overview' && <MoneyDashboard summary={summary} ledger={ledger} monthly={monthly} activeCount={active.length} reviewCount={reviewCount}
       drill={drill} setView={setView} api={api} setMonth={value => setQuery(previous => ({ ...previous, ledgerMonth: value, ledgerOffset: 0 }))}>
       {others.length > 0 && <p className='usage-note'>Also this month: {others.map(([key, value]) => formatMoney(value.spent_minor, key) + ' spent').join(', ')} (other currencies are never added together).</p>}

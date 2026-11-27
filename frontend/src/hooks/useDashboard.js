@@ -44,6 +44,7 @@ export function useDashboard(api, query) {
     // to 5 s) and the page looked frozen. The section (ledgerView) needs no
     // reload: every section's data is already loaded.
     query.ledgerStatus, query.ledgerCategory, query.ledgerKind, query.ledgerSearch, query.ledgerAllMonths,
+    query.ledgerMethod,
   ]);
   useEffect(() => {
     if (!notice) return undefined;

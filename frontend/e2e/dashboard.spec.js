@@ -514,8 +514,19 @@ test('Money filters reload at once with a visible loading state, and the review 
   await panel.locator('.money-views').getByRole('button',{name:'Transactions'}).click();
   await panel.locator('.money-filter-bar').getByRole('combobox',{name:'Category'}).selectOption('groceries');
   await expect(panel.getByRole('status').filter({hasText:'Updating'})).toBeVisible({timeout:1500});
+  // The rows are covered by a loading state; the filters above stay usable.
+  const listLoading=panel.locator('.money-list-loading');
+  await expect(listLoading).toContainText('Loading transactions',{timeout:1500});
+  await expect(panel.locator('.money-filter-bar').getByRole('combobox',{name:'Paid by'})).toBeEnabled();
   await expect.poll(()=>state.ledgerQueries.slice(before).some(query=>query.includes('category=groceries')),{timeout:2500}).toBe(true);
   await expect(panel.locator('.money-body')).toHaveAttribute('aria-busy','false',{timeout:5000});
+  await expect(listLoading).toHaveCount(0);
+  // Paid by reloads at once too (it used to wait for the next poll, with no sign of loading).
+  const beforeMethod=state.ledgerQueries.length;
+  await panel.locator('.money-filter-bar').getByRole('combobox',{name:'Paid by'}).selectOption('card');
+  await expect(listLoading).toBeVisible({timeout:1500});
+  await expect.poll(()=>state.ledgerQueries.slice(beforeMethod).some(query=>query.includes('method=card')),{timeout:2500}).toBe(true);
+  await expect(listLoading).toHaveCount(0,{timeout:5000});
   // Switching sections needs no reload and lands at the top of the Money tab.
   await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
   const reads=state.ledgerQueries.length;

@@ -1961,6 +1961,51 @@ button.money-metric:focus-visible {
   .money-body, .money-updating { transition: none; }
 }
 
+/* Transactions: while payments load, the rows are covered by a clear loading
+   state (the filters above stay usable). The message sits at the top of the
+   list so it is seen without scrolling, however long the list is. */
+.money-list-area {
+  position: relative;
+  min-height: 120px;
+}
+
+.money-list-area.loading > :not(.money-list-loading) {
+  opacity: .35;
+  pointer-events: none;
+  transition: opacity .15s ease;
+}
+
+.money-list-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding-top: 40px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--card) 55%, transparent);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  animation: money-fade-in .12s ease;
+}
+
+.money-list-loading .money-spinner.large {
+  margin: 0;
+}
+
+@keyframes money-fade-in {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .money-list-area.loading > :not(.money-list-loading) { transition: none; }
+  .money-list-loading { animation: none; }
+}
+
 /* Inbox: a clear state while the source email is found or results refresh. */
 .source-lookup {
   display: grid;
