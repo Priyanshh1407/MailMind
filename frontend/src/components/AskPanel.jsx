@@ -1,47 +1,103 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BadgeCheck, CircleHelp, History, MessageSquareText, Search, Send, ShieldCheck } from 'lucide-react';
+import { ArrowUp, BadgeCheck, CircleAlert, CircleCheck, CircleHelp, Clock, FileText, History, Loader2, MessageSquareText, ShieldCheck, Sparkles, UserRound } from 'lucide-react';
 import { Surface, SectionTitle } from './ui/Surface';
 import { SourceEmailDialog } from './SourceEmailDialog';
 import { describeStep, numberCitations, questionOutcome } from '../ask';
-import { formatCount, formatTime } from '../dashboard';
+import { formatCount, formatEmailTime } from '../dashboard';
+import { formatDay } from '../money';
 
 const EXAMPLES = [
-  'Which emails still need a reply from me?',
-  'How much did I spend on Swiggy this month?',
-  'When does my next subscription renew?',
-  'Did anyone send me a suspicious link this week?',
+  ['Replies', 'Which emails still need a reply from me?'],
+  ['Spending', 'How much did I spend on Swiggy this month?'],
+  ['Renewals', 'When does my next subscription renew?'],
+  ['Safety', 'Did anyone send me a suspicious link this week?'],
 ];
 const POLL_MS = 900;
 const POLL_LIMIT_MS = 75000;
+const MAX_CHARS = 300;
+
+// One word for where a question ended, with a matching colour.
+const STATUS = {
+  running: ['Working', 'running'],
+  answered: ['Answered', 'answered'],
+  unanswerable: ['Not in your mail', 'neutral'],
+  unverified: ['Not verified', 'warning'],
+  failed: ['Failed', 'failed'],
+  cancelled: ['Stopped', 'neutral'],
+};
+const statusOf = value => STATUS[value] || [value, 'neutral'];
+
+function StatusChip({ status }) {
+  const [label, tone] = statusOf(status);
+  return <span className={'ask-status ' + tone}>{label}</span>;
+}
+
+function Sources({ sources, onSource }) {
+  if (!sources.length) return null;
+  return <section className='ask-sources' aria-label='Sources'>
+    <h4><FileText size={13} aria-hidden='true' />Sources from your mail</h4>
+    <ol>{sources.map((source, index) => <li key={index}>
+      <button type='button' className='ask-source' onClick={() => onSource(source)}>
+        <span className='ask-source-number' aria-hidden='true'>{index + 1}</span>
+        <span className='ask-source-body'>
+          <strong>{source.subject || '(No subject)'}</strong>
+          {source.date && <small>{formatDay(source.date)}</small>}
+          <q>{source.quote}</q>
+        </span>
+      </button>
+    </li>)}</ol>
+  </section>;
+}
 
 function Answer({ item, onSource }) {
   const { sentences, sources } = numberCitations(item.answer);
   const outcome = questionOutcome(item);
   return <div className={'ask-answer ' + item.status}>
-    {outcome && <p className='ask-outcome'><CircleHelp size={14} aria-hidden='true' />{outcome}</p>}
+    {outcome && <p className='ask-outcome'>{item.status === 'failed' ? <CircleAlert size={15} aria-hidden='true' /> : <CircleHelp size={15} aria-hidden='true' />}{outcome}</p>}
     {sentences.length > 0 && <p className='ask-text'>{sentences.map((sentence, index) => <span key={index}>
-      {sentence.text}{sentence.refs.map(ref => <button key={ref} className='citation' aria-label={'Source ' + ref + ': ' + sources[ref - 1].subject} onClick={() => onSource(sources[ref - 1])}>{ref}</button>)}{' '}
+      {sentence.text}{sentence.refs.map(ref => <button key={ref} type='button' className='citation' aria-label={'Source ' + ref + ': ' + sources[ref - 1].subject} onClick={() => onSource(sources[ref - 1])}>{ref}</button>)}{' '}
     </span>)}</p>}
-    {sources.length > 0 && <ol className='ask-sources' aria-label='Sources'>{sources.map((source, index) => <li key={index}>
-      <button className='link-button' onClick={() => onSource(source)}>{source.subject || '(No subject)'}</button>
-      <span>{source.date}</span>
-      <q className='signal-evidence'>{source.quote}</q>
-    </li>)}</ol>}
+    <Sources sources={sources} onSource={onSource} />
   </div>;
 }
 
 function Trace({ item }) {
   if (!item.trace.length) return null;
   const answer = item.answer;
-  return <details className='technical-details ask-trace'>
-    <summary>How this was answered ({item.trace.length} step{item.trace.length === 1 ? '' : 's'})</summary>
-    <div className='technical-content'>
-      <ol>{item.trace.map(step => <li key={step.step}>{describeStep(step)}{Number.isInteger(step.elapsed_ms) ? ` · ${(step.elapsed_ms / 1000).toFixed(1)} s` : ''}</li>)}</ol>
-      <p>{item.latency_ms != null ? `${(item.latency_ms / 1000).toFixed(1)} s total` : 'Still running'}{item.total_tokens ? ` · ${formatCount(item.total_tokens)} tokens` : ''}
-        {answer ? ` · ${answer.citations_verified}/${answer.citations_total} citations verified` : ''}
-        {answer?.dropped_sentences ? ` · ${answer.dropped_sentences} unverified sentence${answer.dropped_sentences === 1 ? '' : 's'} removed` : ''}</p>
-    </div>
+  return <details className='ask-trace'>
+    <summary><Clock size={13} aria-hidden='true' />How this was answered ({item.trace.length} step{item.trace.length === 1 ? '' : 's'})</summary>
+    <ol className='ask-steps'>{item.trace.map(step => <li key={step.step}>
+      <span>{describeStep(step)}</span>
+      {Number.isInteger(step.elapsed_ms) && <small>{(step.elapsed_ms / 1000).toFixed(1)} s</small>}
+    </li>)}</ol>
+    <p className='ask-trace-totals'>{item.latency_ms != null ? `${(item.latency_ms / 1000).toFixed(1)} s total` : 'Still running'}{item.total_tokens ? ` · ${formatCount(item.total_tokens)} tokens` : ''}
+      {answer ? ` · ${answer.citations_verified}/${answer.citations_total} citations verified` : ''}
+      {answer?.dropped_sentences ? ` · ${answer.dropped_sentences} unverified sentence${answer.dropped_sentences === 1 ? '' : 's'} removed` : ''}</p>
   </details>;
+}
+
+// One question and its answer, as a short conversation.
+function Exchange({ item, onSource }) {
+  const running = item.status === 'running';
+  const lastStep = item.trace.length ? describeStep(item.trace[item.trace.length - 1]) : 'Searching your saved mail';
+  return <section className='ask-exchange' aria-live='polite' aria-busy={running}>
+    <div className='ask-bubble question'>
+      <span className='ask-avatar you' aria-hidden='true'><UserRound size={14} /></span>
+      <h3>{item.question}</h3>
+    </div>
+    <div className='ask-bubble reply'>
+      <span className='ask-avatar mailmind' aria-hidden='true'><Sparkles size={14} /></span>
+      <div className='ask-reply-body'>
+        <header className='ask-reply-head'><strong>MailMind</strong><StatusChip status={item.status} />
+          {item.created_at && !running && <small>{formatEmailTime(item.created_at)}</small>}</header>
+        {running ? <div className='ask-thinking' role='status'>
+          <p><Loader2 size={14} className='ask-spin' aria-hidden='true' />{lastStep}...</p>
+          <span className='ask-skeleton' aria-hidden='true' /><span className='ask-skeleton short' aria-hidden='true' />
+        </div> : <Answer item={item} onSource={onSource} />}
+        <Trace item={item} />
+      </div>
+    </div>
+  </section>;
 }
 
 export function AskPanel({ snapshot, disabled, api, openSource }) {
@@ -54,6 +110,7 @@ export function AskPanel({ snapshot, disabled, api, openSource }) {
   const [source, setSource] = useState(null);
   const poll = useRef(null);
   const live = useRef(true);
+  const input = useRef(null);
 
   const loadHistory = useCallback(async () => {
     try {
@@ -99,30 +156,51 @@ export function AskPanel({ snapshot, disabled, api, openSource }) {
     }
   };
 
+  const ready = !disabled && !busy && question.trim().length >= 3;
   return <Surface className='ask-panel'>
     <SectionTitle icon={<MessageSquareText size={18} />} eyebrow='Questions about your saved mail' title='Ask your inbox' aside={<span className='assurance-badge'><BadgeCheck size={12} aria-hidden='true' />Every sentence cites your email</span>} />
-    <form className='ask-form' onSubmit={event => { event.preventDefault(); submit(); }}>
-      <label htmlFor='ask-question' className='visually-hidden'>Your question</label>
-      <Search size={16} aria-hidden='true' />
-      <input id='ask-question' value={question} maxLength={300} placeholder='Ask about your email, e.g. "When is my electricity bill due?"' disabled={disabled} onChange={event => setQuestion(event.target.value)} />
-      <button type='submit' className='button primary' disabled={disabled || busy || question.trim().length < 3}><Send size={14} />{busy ? 'Thinking...' : 'Ask'}</button>
-    </form>
-    {!current && <div className='ask-examples' aria-label='Example questions'>{EXAMPLES.map(item => <button key={item} className='filter-chip' disabled={disabled || busy} onClick={() => submit(item)}>{item}</button>)}</div>}
-    {error && <p className='card-error' role='alert'>{error}</p>}
-    {current && <section className='ask-result' aria-live='polite' aria-busy={current.status === 'running'}>
-      <h3>{current.question}</h3>
-      {current.status === 'running' && <p className='refresh-status' role='status'>{current.trace.length ? describeStep(current.trace[current.trace.length - 1]) + '...' : 'Searching your saved mail...'}</p>}
-      {current.status !== 'running' && <Answer item={current} onSource={setSource} />}
-      <Trace item={current} />
-    </section>}
-    <p className='usage-note'><ShieldCheck size={14} aria-hidden='true' />The AI reads only the emails it chooses to open, minimised the same way as for classification; senders are shown to it as domains and amounts as placeholders filled in on this computer. Claims it cannot back with a quote from your email are removed.</p>
-    {history.length > 0 && <details className='ask-history'>
-      <summary><History size={14} aria-hidden='true' />Recent questions</summary>
-      <ul>{history.map(item => <li key={item.question_id}>
-        <button className='link-button' onClick={() => { setCurrent(item); setQuestion(item.question); }}>{item.question}</button>
-        <span>{formatTime(item.created_at)} · {item.status}</span>
-      </li>)}</ul>
-    </details>}
+    <div className='ask-layout'>
+      <div className='ask-main'>
+        <form className='ask-composer' onSubmit={event => { event.preventDefault(); submit(); }}>
+          <label htmlFor='ask-question' className='visually-hidden'>Your question</label>
+          <textarea id='ask-question' ref={input} rows={2} value={question} maxLength={MAX_CHARS} disabled={disabled}
+            placeholder='Ask about your email, e.g. "When is my electricity bill due?"'
+            onChange={event => setQuestion(event.target.value)}
+            onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); submit(); } }} />
+          <div className='ask-composer-foot'>
+            <small>Enter to ask · Shift+Enter for a new line · {question.length}/{MAX_CHARS}</small>
+            <button type='submit' className='button primary compact' aria-label='Ask' disabled={!ready}>
+              {busy ? <Loader2 size={14} className='ask-spin' aria-hidden='true' /> : <ArrowUp size={14} aria-hidden='true' />}{busy ? 'Thinking...' : 'Ask'}</button>
+          </div>
+        </form>
+        {error && <p className='card-error' role='alert'>{error}</p>}
+        {current ? <Exchange item={current} onSource={setSource} /> : <div className='ask-empty'>
+          <span className='ask-empty-icon' aria-hidden='true'><Sparkles size={20} /></span>
+          <h3>What do you want to know?</h3>
+          <p>MailMind searches your saved mail, opens the emails it needs and answers only with what it can quote.</p>
+          <div className='ask-examples' aria-label='Example questions'>{EXAMPLES.map(([topic, text]) => <button key={text} type='button' className='ask-example' disabled={disabled || busy} onClick={() => submit(text)}>
+            <small>{topic}</small><span>{text}</span></button>)}</div>
+        </div>}
+      </div>
+      <aside className='ask-side' aria-label='Recent questions and privacy'>
+        <section className='ask-history'>
+          <h4><History size={14} aria-hidden='true' />Recent questions</h4>
+          {history.length ? <ul>{history.map(item => <li key={item.question_id}>
+            <button type='button' className={'ask-history-item' + (current?.question_id === item.question_id ? ' active' : '')}
+              onClick={() => { setCurrent(item); setQuestion(item.question); }}>
+              <span className='ask-history-question'>{item.question}</span>
+              <span className='ask-history-meta'><StatusChip status={item.status} /><small>{formatEmailTime(item.created_at)}</small></span>
+            </button>
+          </li>)}</ul> : <p className='ask-side-empty'>Your questions appear here.</p>}
+          {current && <button type='button' className='link-button ask-new' onClick={() => { setCurrent(null); setQuestion(''); input.current?.focus(); }}>New question</button>}
+        </section>
+        <section className='ask-privacy'>
+          <h4><ShieldCheck size={14} aria-hidden='true' />What the AI sees</h4>
+          <p>Only the emails it chooses to open, minimised as for sorting: senders as domains, amounts as placeholders filled in on this computer.</p>
+          <p><CircleCheck size={12} aria-hidden='true' />A claim it cannot back with a quote from your email is removed.</p>
+        </section>
+      </aside>
+    </div>
     {source && <SourceEmailDialog api={api} emailId={source.email_id} evidence={source.quote} generation={generation}
       onClose={() => setSource(null)} onOpenInInbox={() => { setSource(null); openSource(source.email_id); }} />}
   </Surface>;
