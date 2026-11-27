@@ -1,9 +1,16 @@
 import { useEffect, useRef } from 'react';
 import { ExternalLink, ListChecks, X } from 'lucide-react';
-import { formatDay, formatMoney, monthLabel } from '../money';
+import { formatMoney, METHOD_LABELS, monthLabel } from '../money';
 import { FIGURE_ROWS, sumOf, useMonthEntries } from '../moneyEntries';
 
 const EQUATION_MAX = 12;  // longer lists show "the sum of N payments" instead of every term
+
+// "27 Nov, 3:44 pm": the day and time the payment was made (your time zone).
+const when = value => {
+  const date = new Date(value);
+  return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ', '
+    + date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+};
 
 const byDay = (a, b) => a.occurred_at.localeCompare(b.occurred_at) || a.entry_id - b.entry_id;
 
@@ -15,9 +22,15 @@ export function PaymentLines({ rows, currency, total, sign = '' }) {
   if (!sorted.length) return <p className='breakdown-empty'>No payments.</p>;
   return <div className='payment-lines'>
     <ol>{sorted.map(entry => <li key={entry.entry_id}>
-      <time dateTime={entry.occurred_at}>{formatDay(entry.occurred_at.slice(0, 10))}</time>
-      <span className='payment-name'>{entry.merchant_display}<small>{[entry.category_label, entry.kind === 'bill' ? 'Bill' : '', entry.status === 'counted' ? '' : entry.reason_label].filter(Boolean).join(' · ')}</small></span>
-      <strong>{sign}{money(entry.amount_minor)}</strong>
+      <span className='payment-top'>
+        <span className='payment-name'>{entry.merchant_display}</span>
+        <strong>{sign}{money(entry.amount_minor)}</strong>
+      </span>
+      <span className='payment-meta'>
+        <time dateTime={entry.occurred_at}>{when(entry.occurred_at)}</time>
+        <small>{[entry.category_label, entry.kind === 'bill' ? 'Bill' : '', entry.method ? METHOD_LABELS[entry.method] : '',
+          entry.status === 'counted' ? '' : entry.reason_label].filter(Boolean).join(' · ')}</small>
+      </span>
     </li>)}</ol>
     <p className='payment-sum'>
       {sorted.length <= EQUATION_MAX ? sorted.map(entry => money(entry.amount_minor)).join(' + ') : `The sum of ${sorted.length} payments`}

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { CalendarClock, ChevronDown, Download, Luggage, PartyPopper, Receipt, Search, Wallet } from 'lucide-react';
+import { CalendarClock, ChevronDown, CreditCard, Download, Luggage, PartyPopper, Receipt, Search, Wallet } from 'lucide-react';
 import { daysUntil, formatDay, formatMoney, monthLabel, monthlyWorking, RULE_KIND_LABELS, SUBSCRIPTION_STATUS } from '../money';
 import { MORE, SERIES } from '../chartPalette';
 
@@ -58,7 +58,7 @@ export function SpendingCalendar({ summary, selected, onDay }) {
 }
 
 // Filters for the Transactions view; search waits for a pause in typing.
-export function TransactionFilters({ query, setQuery, categories, kinds, onExport, exporting, children }) {
+export function TransactionFilters({ query, setQuery, categories, kinds, methods = [], methodLabels = {}, onExport, exporting, children }) {
   const [search, setSearch] = useState(query.ledgerSearch || '');
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -78,6 +78,13 @@ export function TransactionFilters({ query, setQuery, categories, kinds, onExpor
     <label>Kind<select value={query.ledgerKind || ''} onChange={event => set('ledgerKind', event.target.value)}>
       <option value=''>All kinds</option>
       {Object.entries(kinds).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+    </select></label>
+    <label>Paid by<select value={query.ledgerMethod || ''} onChange={event => set('ledgerMethod', event.target.value)}>
+      <option value=''>Any way</option>
+      {Object.entries(methodLabels).map(([value, label]) => {
+        const row = methods.find(item => item.method === value);
+        return <option key={value} value={value}>{label}{row ? ` · ${row.count}` : ''}</option>;
+      })}
     </select></label>
     <label className='money-check'><input type='checkbox' checked={Boolean(query.ledgerAllMonths)} onChange={event => set('ledgerAllMonths', event.target.checked)} />All months</label>
     <button type='button' className='button ghost compact' onClick={onExport} disabled={exporting}><Download size={13} />{exporting ? 'Preparing...' : 'Export CSV'}</button>
@@ -315,6 +322,7 @@ export function PlanAhead({ plan, onSource }) {
         <p className='money-rules'>{upcoming.items.map(item => inr(item.amount_minor)).join(' + ')} = <strong>{inr(upcoming.total_minor)}</strong> going out in the next {upcoming.days} days.</p>
       </> : <p className='breakdown-empty'>Nothing is due in the next {upcoming.days} days.</p>}
     </section>
+    <CardBills bills={plan.card_bills || []} onSource={onSource} />
     <section className='plan-section' aria-label='Festivals'>
       <h3><PartyPopper size={15} aria-hidden='true' />Festivals in the next 12 months</h3>
       {withTip.length > 0 && <p className='money-rules'>Setting aside all of these together: {withTip.map(item => inr(item.suggestion.weekly_minor)).join(' + ')} = <strong>{inr(withTip.reduce((sum, item) => sum + item.suggestion.weekly_minor, 0))} a week</strong> for now (each one only until its own festival).</p>}
@@ -342,6 +350,38 @@ export function PlanAhead({ plan, onSource }) {
   </div>;
 }
 
+const BILL_STATUS = { paid: 'Paid', due: 'Due', overdue: 'Overdue', no_date: 'No due date stated' };
+
+function billWhen(bill) {
+  if (bill.status === 'paid') return `Paid ${inr(bill.paid_minor)} on ${shortDate(bill.paid_on)}`;
+  if (!bill.due_on) return 'The statement does not state a due date';
+  if (bill.status === 'overdue') return `Was due ${shortDate(bill.due_on)}, ${-bill.days_left} day${bill.days_left === -1 ? '' : 's'} ago`;
+  return `Due ${shortDate(bill.due_on)}, ${bill.days_left === 0 ? 'today' : bill.days_left === 1 ? 'tomorrow' : 'in ' + bill.days_left + ' days'}`;
+}
+
+// Credit-card bills: each statement's due date and amounts, and whether it is
+// paid. The statement is never spending; paying the bill is a transfer.
+export function CardBills({ bills, onSource, limit }) {
+  const shown = limit ? bills.slice(0, limit) : bills;
+  return <section className='plan-section' aria-label='Credit-card bills'>
+    <h3><CreditCard size={15} aria-hidden='true' />Credit-card bills</h3>
+    {shown.length ? <ul className='card-bills'>{shown.map(bill => <li key={bill.email_id} className={'card-bill ' + bill.status}>
+      <div className='card-bill-head'>
+        <strong>{bill.issuer}</strong>
+        <span className={'bill-status ' + bill.status}>{BILL_STATUS[bill.status]}</span>
+      </div>
+      <p className='card-bill-when'>{billWhen(bill)}</p>
+      <dl className='card-bill-amounts'>
+        <div><dt>Total due</dt><dd>{inr(bill.total_minor)}</dd></div>
+        <div><dt>Minimum due</dt><dd>{bill.minimum_minor === null ? 'Not stated' : inr(bill.minimum_minor)}</dd></div>
+        <div><dt>Statement</dt><dd>{shortDate(bill.statement_day)}</dd></div>
+      </dl>
+      <button type='button' className='link-button' onClick={() => onSource({ email_id: bill.email_id, evidence: '' })}>Open statement</button>
+    </li>)}</ul> : <p className='breakdown-empty'>No credit-card statements in your saved mail.</p>}
+    <p className='money-rules'>Read from each statement on this computer. A bill is marked paid when a credit-card bill payment of at least the minimum is found after the statement, by the due date or within a few days of it. A reminder appears 5 days and 1 day before the due date, and on the day, until the bill is paid; the Telegram reminder names neither the card nor the amount.</p>
+  </section>;
+}
+
 // The next twelve months on one line: festivals (sized by what to set aside),
 // trips, and the payments due in the next 30 days.
 function PlanTimeline({ plan }) {
@@ -358,7 +398,7 @@ function PlanTimeline({ plan }) {
     <div className='strip-track'>{marks.map(mark => <span key={mark.key} className={'strip-mark ' + mark.kind + (mark.big ? ' big' : '')} style={{ left: mark.at * 100 + '%' }} title={mark.label}>
       {mark.kind === 'festival' && <em>{mark.name}</em>}</span>)}</div>
     <div className='strip-scale' aria-hidden='true'>{months.map(month => <span key={month.toISOString()}>{month.toLocaleDateString(undefined, { month: 'short', year: '2-digit' })}</span>)}</div>
-    <p className='calendar-key'><span className='strip-mark festival' aria-hidden='true' /> festival <span className='strip-mark trip' aria-hidden='true' /> trip <span className='strip-mark renewal' aria-hidden='true' /> renewal or SIP</p>
+    <p className='calendar-key'><span className='strip-mark festival' aria-hidden='true' /> festival <span className='strip-mark trip' aria-hidden='true' /> trip <span className='strip-mark renewal' aria-hidden='true' /> renewal, SIP or card bill</p>
     <ul className='visually-hidden'>{marks.map(mark => <li key={mark.key}>{mark.label}</li>)}</ul>
   </section>;
 }

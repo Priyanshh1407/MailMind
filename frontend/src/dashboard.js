@@ -1,4 +1,7 @@
 import { ACTION_TYPES } from './api.js';
+// How a payment was made; 'none' is a receipt that does not say (METHOD_FILTERS on the server).
+export const LEDGER_METHODS = ['upi', 'card', 'netbanking', 'neft', 'imps', 'rtgs', 'nach', 'atm', 'cheque', 'none'];
+
 export const CATEGORIES = ['IMPORTANT', 'UPDATES', 'SPAM', 'NEEDS_REVIEW'];
 export const ACTION_PAGE_LIMIT = 50;
 export const EMAIL_PAGE_LIMIT = 20;
@@ -122,6 +125,10 @@ export function dashboardQueries(query = {}) {
   if (query.ledgerKind) {
     if (!/^[a-z]{3,20}$/.test(query.ledgerKind)) throw new TypeError('Unknown ledger kind filter.');
     ledger.set('kind', query.ledgerKind);
+  }
+  if (query.ledgerMethod) {
+    if (!LEDGER_METHODS.includes(query.ledgerMethod)) throw new TypeError('Unknown ledger payment method filter.');
+    ledger.set('method', query.ledgerMethod);
   }
   if (query.ledgerSearch) ledger.set('search', String(query.ledgerSearch).slice(0, 80));
   if (query.ledgerStatus && query.ledgerStatus !== 'all') {

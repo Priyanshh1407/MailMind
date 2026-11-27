@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
 import { ArrowRight, ChevronDown, CircleHelp, IndianRupee, PiggyBank, Receipt, Repeat, Scale } from 'lucide-react';
 import { allParts, categoryColor, MORE, SERIES } from '../chartPalette';
-import { daysUntil, formatDay, formatMoney, monthLabel } from '../money';
+import { daysUntil, formatDay, formatMoney, METHOD_LABELS, monthLabel } from '../money';
 import { BreakdownDialog } from './MoneyBreakdown';
 
 // Recharts loads on demand, shared with the other charts.
@@ -82,6 +82,50 @@ function MerchantBars({ merchants, onPick }) {
   {merchants.length > TOP_MERCHANTS && <button type='button' className='link-button merchants-toggle' aria-expanded={all} onClick={() => setAll(value => !value)}>
     {all ? 'Show the top ' + TOP_MERCHANTS : `Show all ${merchants.length} merchants`}<ChevronDown size={13} aria-hidden='true' className={all ? 'flip' : ''} /></button>}
   </>;
+}
+
+// How the month's spending was paid: UPI, card, net banking..., each with how
+// many payments and how much, from the bank alerts. A receipt that does not
+// say how is "not stated". Click one to see those payments.
+function PaidBy({ methods, currency, onPick }) {
+  if (!methods.length) return <p className='breakdown-empty'>No counted spending this month.</p>;
+  const largest = Math.max(...methods.map(row => row.spent_minor));
+  return <ul className='merchant-bars paid-by'>{methods.map(row => <li key={row.method}>
+    <button type='button' onClick={() => onPick(row.method)} aria-label={`${METHOD_LABELS[row.method] || row.method}: ${row.count} payments, ${formatMoney(row.spent_minor, currency)}, show these payments`}>
+      <span className='merchant-name'>{METHOD_LABELS[row.method] || row.method}<small>{row.count} payment{row.count === 1 ? '' : 's'}</small></span>
+      <span className='merchant-track' aria-hidden='true'><span style={{ width: Math.max(3, (row.spent_minor / largest) * 100) + '%' }} /></span>
+      <strong>{formatMoney(row.spent_minor, currency)}</strong>
+    </button>
+  </li>)}</ul>;
+}
+
+// Credit cards: spending by card is counted one purchase at a time (from the
+// card alerts), so the statements are listed here for their total due and
+// never added again.
+function Cards({ cards, currency, onCardPayments, onStatements, onPlan }) {
+  const statements = cards?.statements || [];
+  const next = cards?.next_due;
+  return <div className='cards-tile'>
+    {next ? <button type='button' className={'next-bill ' + next.status} onClick={onPlan}>
+      <span>{next.status === 'overdue' ? 'Bill overdue' : 'Next bill due'}</span>
+      <strong>{formatMoney(next.total_minor, next.currency)}</strong>
+      <small>{next.issuer} · {formatDay(next.due_on)} · {next.status === 'overdue' ? `${-next.days_left} day${next.days_left === -1 ? '' : 's'} late`
+        : next.days_left === 0 ? 'today' : next.days_left === 1 ? 'tomorrow' : `in ${next.days_left} days`}
+        {next.minimum_minor !== null ? ` · minimum ${formatMoney(next.minimum_minor, next.currency)}` : ''}</small>
+    </button> : <p className='next-bill none'>{(cards?.bills || []).length ? 'No card bill is waiting to be paid.' : 'No credit-card statements found yet.'}</p>}
+    <div className='cards-figure'>
+      <span>Spent by card this month</span>
+      <strong>{formatMoney(cards?.spent_minor || 0, currency)}</strong>
+      <small>{cards?.count ? <>{cards.count} card purchase{cards.count === 1 ? '' : 's'}, each counted when it was made. <button type='button' className='link-button' onClick={onCardPayments}>Show them</button></>
+        : 'No card purchases found this month. Card spending appears here from your bank’s card alerts.'}</small>
+    </div>
+    <h4 className='dash-subhead'>Statements this month</h4>
+    {statements.length ? <ul className='statement-list'>{statements.map(item => <li key={item.email_id}>
+      <span><strong>{item.issuer}</strong><small>{formatDay(item.day)} · total due</small></span>
+      <span className='not-added'>{formatMoney(item.amount_minor, item.currency)}<em>not added</em></span>
+    </li>)}</ul> : <p className='breakdown-empty'>No credit-card statement this month.</p>}
+    <p className='dash-note'>A statement's total is the same purchases again, so it is shown for its due amount and never added to Spent. {statements.length > 0 && <button type='button' className='link-button' onClick={onStatements}>Open the statements</button>}</p>
+  </div>;
 }
 
 const FESTIVAL_SOON_DAYS = 21;
@@ -190,6 +234,14 @@ export function MoneyDashboard({ summary, ledger, monthly, activeCount, reviewCo
       </Tile>
       <Tile title='Subscriptions' label='Subscriptions overview' link='Subscriptions' onLink={() => setView('subscriptions')}>
         <SubscriptionsTile data={ledger.subscriptions} currency={currency} onPick={() => setView('subscriptions')} />
+      </Tile>
+      <Tile title='How you paid' label='How you paid' className='wide' link='Transactions' onLink={() => drill({ status: 'counted' })}>
+        <PaidBy methods={summary.by_method || []} currency={currency} onPick={method => drill({ status: 'counted', method })} />
+        <p className='dash-note'>From your bank alerts. Receipts that do not say how you paid are “Not stated”.</p>
+      </Tile>
+      <Tile title='Credit cards' label='Credit cards' link='Card payments' onLink={() => drill({ status: 'counted', method: 'card' })}>
+        <Cards cards={summary.cards} currency={currency} onPlan={() => setView('plan')} onCardPayments={() => drill({ status: 'counted', method: 'card' })}
+          onStatements={() => drill({ status: 'not_counted', kind: 'bill', search: 'statement' })} />
       </Tile>
     </div>
     {children}

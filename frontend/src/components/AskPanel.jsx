@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowUp, BadgeCheck, CircleAlert, CircleCheck, CircleHelp, Clock, FileText, History, Loader2, MessageSquareText, ShieldCheck, Sparkles, UserRound } from 'lucide-react';
+import { ArrowUp, BadgeCheck, CircleAlert, CircleHelp, Clock, FileText, History, Lightbulb, ListChecks, Loader2, Mail, MessageSquareText, ShieldCheck, UserRound } from 'lucide-react';
 import { Surface, SectionTitle } from './ui/Surface';
 import { SourceEmailDialog } from './SourceEmailDialog';
 import { describeStep, numberCitations, questionOutcome } from '../ask';
@@ -76,6 +76,24 @@ function Trace({ item }) {
   </details>;
 }
 
+// The facts of one answer, beside it: how it was found and how much of it was proved.
+function AnswerDetails({ item }) {
+  const { sources } = numberCitations(item.answer);
+  const answer = item.answer;
+  const rows = [
+    ['Status', <StatusChip key='status' status={item.status} />],
+    ['Sources', sources.length],
+    answer && ['Citations verified', `${answer.citations_verified} of ${answer.citations_total}`],
+    answer?.dropped_sentences ? ['Unproved sentences removed', answer.dropped_sentences] : null,
+    ['Steps', item.trace.length],
+    item.latency_ms != null && ['Time', `${(item.latency_ms / 1000).toFixed(1)} s`],
+  ].filter(Boolean);
+  return <section className='ask-details' aria-label='About this answer'>
+    <h4><ListChecks size={14} aria-hidden='true' />About this answer</h4>
+    <dl>{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+  </section>;
+}
+
 // One question and its answer, as a short conversation.
 function Exchange({ item, onSource }) {
   const running = item.status === 'running';
@@ -86,7 +104,7 @@ function Exchange({ item, onSource }) {
       <h3>{item.question}</h3>
     </div>
     <div className='ask-bubble reply'>
-      <span className='ask-avatar mailmind' aria-hidden='true'><Sparkles size={14} /></span>
+      <span className='ask-avatar mailmind' aria-hidden='true'><Mail size={14} /></span>
       <div className='ask-reply-body'>
         <header className='ask-reply-head'><strong>MailMind</strong><StatusChip status={item.status} />
           {item.created_at && !running && <small>{formatEmailTime(item.created_at)}</small>}</header>
@@ -157,6 +175,15 @@ export function AskPanel({ snapshot, disabled, api, openSource }) {
   };
 
   const ready = !disabled && !busy && question.trim().length >= 3;
+  // Ready questions: beside the conversation before the first one, then under
+  // the answer, where the space is free.
+  const suggestions = (title, className = 'ask-suggestions') => <section className={className}>
+    <h4><Lightbulb size={14} aria-hidden='true' />{title}</h4>
+    <ul className='ask-examples' aria-label='Example questions'>{EXAMPLES.map(([topic, text]) => <li key={text}>
+      <button type='button' className='ask-example' disabled={disabled || busy} onClick={() => submit(text)}>
+        <small>{topic}</small><span>{text}</span></button>
+    </li>)}</ul>
+  </section>;
   return <Surface className='ask-panel'>
     <SectionTitle icon={<MessageSquareText size={18} />} eyebrow='Questions about your saved mail' title='Ask your inbox' aside={<span className='assurance-badge'><BadgeCheck size={12} aria-hidden='true' />Every sentence cites your email</span>} />
     <div className='ask-layout'>
@@ -174,15 +201,16 @@ export function AskPanel({ snapshot, disabled, api, openSource }) {
           </div>
         </form>
         {error && <p className='card-error' role='alert'>{error}</p>}
-        {current ? <Exchange item={current} onSource={setSource} /> : <div className='ask-empty'>
-          <span className='ask-empty-icon' aria-hidden='true'><Sparkles size={20} /></span>
-          <h3>What do you want to know?</h3>
-          <p>MailMind searches your saved mail, opens the emails it needs and answers only with what it can quote.</p>
-          <div className='ask-examples' aria-label='Example questions'>{EXAMPLES.map(([topic, text]) => <button key={text} type='button' className='ask-example' disabled={disabled || busy} onClick={() => submit(text)}>
-            <small>{topic}</small><span>{text}</span></button>)}</div>
+        {current && <Exchange item={current} onSource={setSource} />}
+        {current && current.status !== 'running' && suggestions('Ask something else', 'ask-suggestions inline')}
+        {!current && <div className='ask-placeholder'>
+          <MessageSquareText size={18} aria-hidden='true' />
+          <p><strong>Your answer appears here.</strong> Every sentence links to the email it came from; anything that cannot be quoted is left out.</p>
         </div>}
       </div>
-      <aside className='ask-side' aria-label='Recent questions and privacy'>
+      <aside className='ask-side' aria-label='Suggestions, recent questions and privacy'>
+        {current && current.status !== 'running' && <AnswerDetails item={current} />}
+        {!current && suggestions('Suggested questions')}
         <section className='ask-history'>
           <h4><History size={14} aria-hidden='true' />Recent questions</h4>
           {history.length ? <ul>{history.map(item => <li key={item.question_id}>
@@ -195,9 +223,8 @@ export function AskPanel({ snapshot, disabled, api, openSource }) {
           {current && <button type='button' className='link-button ask-new' onClick={() => { setCurrent(null); setQuestion(''); input.current?.focus(); }}>New question</button>}
         </section>
         <section className='ask-privacy'>
-          <h4><ShieldCheck size={14} aria-hidden='true' />What the AI sees</h4>
-          <p>Only the emails it chooses to open, minimised as for sorting: senders as domains, amounts as placeholders filled in on this computer.</p>
-          <p><CircleCheck size={12} aria-hidden='true' />A claim it cannot back with a quote from your email is removed.</p>
+          <h4><ShieldCheck size={14} aria-hidden='true' />Privacy</h4>
+          <p>The AI provider reads only the emails opened for this question, with senders shown as domains and amounts replaced by placeholders. Investment records are never shared.</p>
         </section>
       </aside>
     </div>

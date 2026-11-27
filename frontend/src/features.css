@@ -798,65 +798,59 @@ button.money-metric:focus-visible {
   to { transform: rotate(360deg); }
 }
 
-/* Nothing asked yet: a short welcome and four ready questions. */
-.ask-empty {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  padding: 28px 18px 22px;
+/* Before a question: one quiet line where the answer will appear. */
+.ask-placeholder {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 16px;
   border: 1px dashed var(--line-strong);
   border-radius: 14px;
-  background: color-mix(in srgb, var(--primary-soft) 35%, transparent);
-  text-align: center;
-}
-
-.ask-empty-icon {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  background: var(--primary-soft);
-  color: var(--primary);
-}
-
-.ask-empty h3 {
-  margin: 4px 0 0;
-  font-size: 16px;
-}
-
-.ask-empty > p {
-  max-width: 460px;
-  margin: 0;
   color: var(--muted);
   font-size: 13px;
 }
 
+.ask-placeholder svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.ask-placeholder p {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.ask-placeholder strong {
+  color: var(--ink);
+}
+
+/* Suggested questions, always in the side column. */
 .ask-examples {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  width: 100%;
-  margin-top: 10px;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .ask-example {
   display: grid;
-  gap: 3px;
-  padding: 11px 13px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--card);
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: none;
   color: var(--ink);
   font: inherit;
   font-size: 13px;
   text-align: left;
   cursor: pointer;
-  transition: border-color 160ms ease, transform 160ms ease, background 160ms ease;
+  transition: background 160ms ease, border-color 160ms ease;
 }
 
 .ask-example small {
-  color: var(--primary);
+  color: var(--muted);
   font-size: 10.5px;
   font-weight: 700;
   letter-spacing: .05em;
@@ -865,14 +859,44 @@ button.money-metric:focus-visible {
 
 .ask-example:hover:not(:disabled),
 .ask-example:focus-visible {
-  border-color: var(--primary);
-  background: var(--surface-subtle);
-  transform: translateY(-1px);
+  border-color: var(--line);
+  background: var(--card);
 }
 
 .ask-example:disabled {
   cursor: default;
   opacity: .55;
+}
+
+/* The facts of the answer on screen. */
+.ask-details dl {
+  display: grid;
+  gap: 0;
+  margin: 0;
+}
+
+.ask-details dl div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px;
+}
+
+.ask-details dl div:last-child {
+  border-bottom: 0;
+}
+
+.ask-details dt {
+  color: var(--muted);
+}
+
+.ask-details dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 /* The question and its reply, as a short conversation. */
@@ -1199,7 +1223,9 @@ button.money-metric:focus-visible {
 }
 
 .ask-history,
-.ask-privacy {
+.ask-privacy,
+.ask-suggestions,
+.ask-details {
   padding: 14px;
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -1295,8 +1321,7 @@ button.money-metric:focus-visible {
 }
 
 @media (max-width: 640px) {
-  .ask-side,
-  .ask-examples { grid-template-columns: minmax(0, 1fr); }
+  .ask-side { grid-template-columns: minmax(0, 1fr); }
   .ask-bubble { grid-template-columns: minmax(0, 1fr); }
   .ask-avatar { display: none; }
   .ask-reply-body { padding: 12px; }
@@ -2131,4 +2156,28 @@ button.money-metric:focus-visible {
   padding: 8px 10px;
   border: 1px dashed var(--line-strong);
   border-radius: 8px;
+}
+
+/* After an answer: the ready questions sit under it, two to a row. */
+.ask-suggestions.inline {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-subtle);
+}
+
+.ask-suggestions.inline .ask-examples {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+
+.ask-suggestions h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
 }

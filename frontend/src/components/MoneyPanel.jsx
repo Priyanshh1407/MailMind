@@ -7,7 +7,7 @@ import { MoneyDashboard, RenewalStrip } from './MoneyDashboard';
 import { PaymentLines } from './MoneyBreakdown';
 import { FIGURE_ROWS, useMonthEntries } from '../moneyEntries';
 import { MORE, SERIES } from '../chartPalette';
-import { bankLine, daysUntil, formatDay, formatMoney, KIND_LABELS, monthLabel, monthlyWorking, OVERRULABLE, parseMoney, shiftMonth, SOURCE_LABELS, STATUS_LABELS, SUBSCRIPTION_STATUS } from '../money';
+import { bankLine, daysUntil, formatDay, formatMoney, KIND_LABELS, METHOD_LABELS, monthLabel, monthlyWorking, OVERRULABLE, parseMoney, shiftMonth, SOURCE_LABELS, STATUS_LABELS, SUBSCRIPTION_STATUS } from '../money';
 import { formatEmailTime } from '../dashboard';
 
 const Donut = lazy(() => import('./MoneyCharts').then(module => ({ default: module.Donut })));
@@ -300,10 +300,10 @@ export function MoneyPanel({ snapshot, loading = false, query, setQuery, disable
   };
   const setView = value => { setDay(''); setQuery(previous => ({ ...previous, ledgerView: value, ledgerOffset: 0 })); top(); };
   // Dashboard drill-down: open Transactions with exactly these filters.
-  const drill = ({ status: wanted = 'all', category = '', kind = '', search = '', allMonths = false }) => {
+  const drill = ({ status: wanted = 'all', category = '', kind = '', search = '', method = '', allMonths = false }) => {
     setDay('');
     setQuery(previous => ({ ...previous, ledgerView: 'transactions', ledgerStatus: wanted, ledgerCategory: category, ledgerKind: kind,
-      ledgerSearch: search, ledgerAllMonths: allMonths, ledgerOffset: 0 }));
+      ledgerSearch: search, ledgerMethod: method, ledgerAllMonths: allMonths, ledgerOffset: 0 }));
     top();
   };
   const goMonth = delta => setQuery(previous => ({ ...previous, ledgerMonth: shiftMonth(month, delta), ledgerOffset: 0 }));
@@ -317,6 +317,7 @@ export function MoneyPanel({ snapshot, loading = false, query, setQuery, disable
     if (status !== 'all') params.set('status', status);
     if (query.ledgerCategory) params.set('category', query.ledgerCategory);
     if (query.ledgerKind) params.set('kind', query.ledgerKind);
+    if (query.ledgerMethod) params.set('method', query.ledgerMethod);
     if (query.ledgerSearch) params.set('search', query.ledgerSearch);
     try {
       const { blob, name } = await api.download('/ledger/export.csv?' + params);
@@ -334,6 +335,7 @@ export function MoneyPanel({ snapshot, loading = false, query, setQuery, disable
     status !== 'all' && { key: 'status', label: STATUS_LABELS[status], clear: { ledgerStatus: 'all' } },
     query.ledgerCategory && { key: 'category', label: labelOf(query.ledgerCategory), clear: { ledgerCategory: '' } },
     query.ledgerKind && { key: 'kind', label: KIND_LABELS[query.ledgerKind], clear: { ledgerKind: '' } },
+    query.ledgerMethod && { key: 'method', label: 'Paid by ' + (METHOD_LABELS[query.ledgerMethod] || query.ledgerMethod), clear: { ledgerMethod: '' } },
     query.ledgerSearch && { key: 'search', label: '"' + query.ledgerSearch + '"', clear: { ledgerSearch: '' } },
     query.ledgerAllMonths && { key: 'months', label: 'All months', clear: { ledgerAllMonths: false } },
     day && { key: 'day', label: formatDay(day), clear: null },
@@ -349,21 +351,27 @@ export function MoneyPanel({ snapshot, loading = false, query, setQuery, disable
   const entryList = (title, full) => <section className='money-entries' id='money-transactions' aria-label='Transactions'>
     {full && <div className='money-back'>
       <button type='button' className='link-button' onClick={() => setView('overview')}><ArrowLeft size={13} aria-hidden='true' />Overview</button>
-      {chips.length > 0 && <ul className='filter-chips' aria-label='Filters in use'>{chips.map(chip => <li key={chip.key}>
-        <button type='button' onClick={() => chip.clear ? setQuery(previous => ({ ...previous, ...chip.clear, ledgerOffset: 0 })) : setDay('')} aria-label={'Remove filter: ' + chip.label}>{chip.label}<X size={12} aria-hidden='true' /></button>
-      </li>)}</ul>}
     </div>}
     {full && !query.ledgerAllMonths && <SpendingCalendar summary={summary} selected={day} onDay={value => setDay(previous => previous === value ? '' : value)} />}
     <h3>{title} <small>({day ? entries.length : ledger.entries?.total ?? 0}{status === 'all' ? '' : ' ' + STATUS_LABELS[status].toLowerCase()})</small></h3>
     {/* One row: which payments (All, Counted, Not counted), then search and the filters beside them. */}
-    {full && <TransactionFilters query={query} setQuery={setQuery} categories={categories} kinds={KIND_LABELS} onExport={exportCsv} exporting={exporting}>
+    {full && <TransactionFilters query={query} setQuery={setQuery} categories={categories} kinds={KIND_LABELS}
+      methods={summary.by_method || []} methodLabels={METHOD_LABELS} onExport={exportCsv} exporting={exporting}>
       {statusChips}
     </TransactionFilters>}
+    {/* The filters in force sit with the filters, each removable with one click. */}
+    {full && chips.length > 0 && <div className='filters-in-use'>
+      <span>Showing:</span>
+      <ul className='filter-chips' aria-label='Filters in use'>{chips.map(chip => <li key={chip.key}>
+        <button type='button' onClick={() => chip.clear ? setQuery(previous => ({ ...previous, ...chip.clear, ledgerOffset: 0 })) : setDay('')} aria-label={'Remove filter: ' + chip.label}>{chip.label}<X size={12} aria-hidden='true' /></button>
+      </li>)}</ul>
+      <button type='button' className='link-button' onClick={() => { setDay(''); setQuery(previous => ({ ...previous, ledgerStatus: 'all', ledgerCategory: '', ledgerKind: '', ledgerMethod: '', ledgerSearch: '', ledgerAllMonths: false, ledgerOffset: 0 })); }}>Clear all</button>
+    </div>}
     {!full && statusChips}
     {exportError && <p className='section-error' role='alert'>{exportError}</p>}
     {exportNote && <p className='usage-note' role='status'>{exportNote}</p>}
     {entries.length ? <ul>{entries.map(entry => <EntryRow key={[entry.entry_id, entry.revision, entry.status, entry.decision, entry.category].join(':')} entry={entry} categories={categories} disabled={disabled} mutate={mutate} onSource={setSource} />)}</ul>
-      : <p className='breakdown-empty'>{status === 'all' && !query.ledgerCategory && !query.ledgerSearch && !query.ledgerKind && !day ? 'No transactions found in this month’s saved mail.' : 'Nothing matches these filters.'}</p>}
+      : <p className='breakdown-empty'>{status === 'all' && !query.ledgerCategory && !query.ledgerSearch && !query.ledgerKind && !query.ledgerMethod && !day ? 'No transactions found in this month’s saved mail.' : 'Nothing matches these filters.'}</p>}
     {!day && ledger.entries && ledger.entries.total > ledger.entries.limit && <div className='actions'>
       <button className='button ghost compact' disabled={!query.ledgerOffset} onClick={() => setQuery(previous => ({ ...previous, ledgerOffset: Math.max(0, previous.ledgerOffset - 50) }))}><Undo2 size={13} />Newer</button>
       <button className='button ghost compact' disabled={ledger.entries.offset + ledger.entries.limit >= ledger.entries.total} onClick={() => setQuery(previous => ({ ...previous, ledgerOffset: previous.ledgerOffset + 50 }))}>Older</button>

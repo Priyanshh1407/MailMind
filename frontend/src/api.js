@@ -168,6 +168,13 @@ function validInvestments(data) {
     && Array.isArray(data.in_spam) && data.in_spam.every(row => record(row) && typeof row.email_id === 'string' && typeof row.description === 'string')
     && Array.isArray(data.by_folio) && data.by_folio.every(row => record(row) && typeof row.fund === 'string' && typeof row.folio === 'string' && integer(row.count) && integer(row.amount_minor));
 }
+// A credit-card bill: its statement, due date (or none stated), amounts and whether it is paid.
+export function validCardBill(bill) {
+  const day = value => /^\d{4}-\d{2}-\d{2}$/.test(value);
+  return record(bill) && typeof bill.email_id === 'string' && typeof bill.issuer === 'string' && day(bill.statement_day)
+    && (bill.due_on === null || day(bill.due_on)) && integer(bill.total_minor) && (bill.minimum_minor === null || integer(bill.minimum_minor))
+    && ['paid', 'due', 'overdue', 'no_date'].includes(bill.status) && (bill.paid_minor === null || integer(bill.paid_minor));
+}
 function validPlan(data) {
   const day = value => /^\d{4}-\d{2}-\d{2}$/.test(value);
   const tip = value => value === null || (record(value) && ['amount_minor', 'weekly_minor', 'covers_minor', 'weeks'].every(key => integer(value[key])) && value.covers_minor >= value.amount_minor);
@@ -179,8 +186,9 @@ function validPlan(data) {
       && (item.last === null || (record(item.last) && day(item.last.day) && day(item.last.from) && day(item.last.to))))
     && record(data.trips) && Array.isArray(data.trips.upcoming) && data.trips.upcoming.every(trip => record(trip) && day(trip.day) && typeof trip.email_id === 'string' && tip(trip.suggestion))
     && Array.isArray(data.trips.past) && record(data.upcoming) && Array.isArray(data.upcoming.items)
-    && data.upcoming.items.every(item => record(item) && ['renewal', 'sip'].includes(item.kind) && day(item.day) && integer(item.amount_minor))
-    && integer(data.upcoming.total_minor) && data.upcoming.total_minor === data.upcoming.items.reduce((sum, item) => sum + item.amount_minor, 0);
+    && data.upcoming.items.every(item => record(item) && ['renewal', 'sip', 'card_bill'].includes(item.kind) && day(item.day) && integer(item.amount_minor))
+    && integer(data.upcoming.total_minor) && data.upcoming.total_minor === data.upcoming.items.reduce((sum, item) => sum + item.amount_minor, 0)
+    && (data.card_bills === undefined || (Array.isArray(data.card_bills) && data.card_bills.every(validCardBill)));
 }
 function validLedgerEntry(entry) {
   return record(entry) && positiveInteger(entry.entry_id) && typeof entry.email_id === 'string' && validBookDecision(entry)
@@ -284,7 +292,7 @@ export function validateResponse(path, method, data) {
   if (valid && method === 'PUT' && route === '/ledger/categories') valid = identity(data) && typeof data.merchant_key === 'string' && (data.category === null || typeof data.category === 'string') && typeof data.message === 'string';
   if (valid && method === 'GET' && route === '/ledger/plan') valid = validPlan(data);
   if (valid && method === 'GET' && route === '/ledger/reminders') valid = identity(data) && typeof data.disclaimer === 'string' && Array.isArray(data.reminders)
-    && data.reminders.every(item => record(item) && typeof item.reminder_key === 'string' && ['festival', 'renewal', 'sip', 'trip'].includes(item.kind)
+    && data.reminders.every(item => record(item) && typeof item.reminder_key === 'string' && ['festival', 'renewal', 'sip', 'trip', 'card_bill'].includes(item.kind)
       && typeof item.title === 'string' && typeof item.body === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.event_day));
   if (valid && method === 'POST' && /^\/ledger\/reminders\/.+\/dismiss$/.test(route)) valid = identity(data) && typeof data.message === 'string';
   if (valid && method === 'GET' && route === '/ledger/review') valid = identity(data) && Array.isArray(data.entries) && data.entries.every(validLedgerEntry) && Array.isArray(data.investments)

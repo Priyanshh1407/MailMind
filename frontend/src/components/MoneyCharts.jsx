@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, RotateCcw } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { GRID, INK_MUTED, SURFACE } from '../chartPalette';
 import { formatMoney, monthLabel } from '../money';
@@ -30,6 +30,7 @@ export function Donut({ parts, total, currency = 'INR', centre, label, onPick, p
           <Tooltip contentStyle={tooltipStyle} itemStyle={{ color: '#f4f6fb' }} formatter={(value, name) => [formatMoney(Math.round(value * 100), currency), name]} />
         </PieChart>
       </ResponsiveContainer>
+      {shown && <button type='button' className='donut-centre-reset' aria-label='Show all categories' onClick={() => setActive(null)} />}
       <div className='donut-centre' aria-hidden='true'>
         <strong>{formatMoney(shown ? shown.value : total, currency)}</strong>
         <small>{shown ? shown.label : centre}</small>
@@ -44,8 +45,11 @@ export function Donut({ parts, total, currency = 'INR', centre, label, onPick, p
           <small>{total ? Math.round((part.value / total) * 100) : 0}%</small>
         </button>
       </li>)}</ul>
-      {shown && onPick && shown.key !== 'other' && <button type='button' className='link-button chart-pick' onClick={() => onPick(shown.key)}>
-        {pickLabel}: {shown.label}<ArrowRight size={13} aria-hidden='true' /></button>}
+      {shown && <div className='chart-pick-row'>
+        {onPick && shown.key !== 'other' && <button type='button' className='link-button chart-pick' onClick={() => onPick(shown.key)}>
+          {pickLabel}: {shown.label}<ArrowRight size={13} aria-hidden='true' /></button>}
+        <button type='button' className='button ghost compact chart-reset' onClick={() => setActive(null)}><RotateCcw size={13} aria-hidden='true' />Show all</button>
+      </div>}
     </div>
   </div>;
 }
@@ -82,7 +86,8 @@ export function StackedMonths({ rows, series, currency = 'INR', label, onMonth, 
     <ul className='chart-legend inline'>{series.map(part => <li key={part.key} className={active && active !== part.key ? 'dim' : ''}>
       <button type='button' aria-pressed={active === part.key} onClick={() => toggle(part.key)}>
         <span className='swatch' style={{ background: part.color }} aria-hidden='true' />{part.label}</button>
-    </li>)}</ul>
+    </li>)}
+    {active && <li><button type='button' className='button ghost compact chart-reset' onClick={() => setActive(null)}><RotateCcw size={13} aria-hidden='true' />Show all</button></li>}</ul>
     <details className='chart-table'>
       <summary>View values</summary>
       <div className='table-scroll'>
