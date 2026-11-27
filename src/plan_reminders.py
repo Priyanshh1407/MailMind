@@ -27,6 +27,7 @@ FESTIVAL_STEPS = ((14, '2w', 'about 2 weeks'), (56, '8w', 'about 8 weeks'))
 RENEWAL_DAYS = 3
 SIP_DAYS = 2
 TRIP_DAYS = 14
+CARD_BILL_STEPS = (5, 1, 0)  # days before a credit-card bill's due date
 RUN_EVERY_SECONDS = 3600
 MAX_TELEGRAM_ATTEMPTS = 3
 _LAST_RUN = {}
@@ -84,6 +85,18 @@ def due(plan, today):
             found.append((f"sip:{item['day']}", 'An SIP debit is coming',
                           f"An SIP debit is due on {_nice(item['day'])}{' (expected)' if 'expected' in item['name'] else ''}. "
                           'Keep the money in the account. Open Money, Plan ahead, for the amount.', 'sip', item['day']))
+    for bill in plan.get('card_bills', []):
+        if bill['status'] != 'due' or not bill['due_on']:
+            continue  # paid, overdue (already past every step) or no readable date
+        until = _days(bill['due_on'], today)
+        step = next((days for days in CARD_BILL_STEPS if until <= days), None)
+        if step is not None and until >= 0:
+            # No card name and no amount: the same text goes to Telegram.
+            title = 'A credit-card bill is due today' if until == 0 else (
+                'A credit-card bill is due tomorrow' if until == 1 else f'A credit-card bill is due in {until} days')
+            found.append((f"card_bill:{bill['email_id']}:{step}", title,
+                          f"A credit-card bill is due on {_nice(bill['due_on'])}. Pay at least the minimum to avoid a late "
+                          'fee. Open Money, Plan ahead, for the amount.', 'card_bill', bill['due_on']))
     for trip in plan['trips']['upcoming']:
         until = _days(trip['day'], today)
         if 0 <= until <= TRIP_DAYS:

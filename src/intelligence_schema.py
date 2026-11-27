@@ -491,3 +491,9 @@ def migration_26(conn):
         "ON e.account_id=s.account_id AND e.email_id=s.email_id WHERE s.status='not_transaction'")
         if is_card_statement(row[2], row[3])]
     conn.executemany('DELETE FROM ledger_scans WHERE account_id=? AND email_id=?', stale)
+
+
+def migration_27(conn):
+    # Credit-card bill reminders: a new kind of plan reminder.
+    rebuild_check(conn, 'plan_reminders', "kind IN ('festival','renewal','sip','trip')",
+                  "kind IN ('festival','renewal','sip','trip','card_bill')")

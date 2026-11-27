@@ -132,3 +132,94 @@ class ScamCheckTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class CardBillTests(unittest.TestCase):
+    """A credit-card bill: when it is due, how much, and whether it is paid."""
+
+    STATEMENT = ('Your credit card statement is ready. Total Amount Due: Rs. 8,450.00. Minimum Amount Due: Rs. 430.00. '
+                 'Payment Due Date: 28 December 2026.')
+
+    def entries(self, payment=None):
+        from datetime import datetime
+        rows = [{'entry_id': 1, 'email_id': 'statement', 'reason': 'card_statement', 'category': 'card_payment',
+                 'status': 'not_counted', 'currency': 'INR', 'amount_minor': 845000, 'merchant_display': 'HDFC Bank',
+                 'occurred_at': '2026-12-10T06:00:00.000000Z', 'subject': 'Your HDFC Bank credit card statement',
+                 'body': self.STATEMENT}]
+        if payment:
+            rows.append({'entry_id': 2, 'email_id': 'payment', 'reason': 'transfer', 'category': 'card_payment',
+                         'status': 'not_counted', 'currency': 'INR', 'merchant_display': 'HDFC Bank Credit Card',
+                         'subject': '', 'body': '', **payment})
+        return rows
+
+    @staticmethod
+    def day(value):
+        from datetime import date
+        return date.fromisoformat(value[:10])
+
+    def test_due_date_total_and_minimum_are_read_from_the_statement(self):
+        from datetime import date
+        from src.card_bills import card_bills, next_due
+        bills = card_bills(self.entries(), date(2026, 12, 20), self.day)
+        self.assertEqual({key: bills[0][key] for key in ('due_on', 'total_minor', 'minimum_minor', 'status', 'days_left')},
+                         {'due_on': '2026-12-28', 'total_minor': 845000, 'minimum_minor': 43000, 'status': 'due',
+                          'days_left': 8})
+        self.assertEqual(next_due(bills)['email_id'], 'statement')
+        self.assertEqual(card_bills(self.entries(), date(2026, 12, 30), self.day)[0]['status'], 'overdue')
+
+    def test_a_card_bill_payment_after_the_statement_marks_it_paid(self):
+        from datetime import date
+        from src.card_bills import card_bills, next_due
+        paid = card_bills(self.entries({'amount_minor': 845000, 'occurred_at': '2026-12-22T06:00:00.000000Z'}),
+                          date(2026, 12, 23), self.day)
+        self.assertEqual((paid[0]['status'], paid[0]['paid_minor'], paid[0]['paid_on']), ('paid', 845000, '2026-12-22'))
+        self.assertIsNone(next_due(paid))
+        # Less than the minimum, or before the statement, does not settle it.
+        for payment in ({'amount_minor': 10000, 'occurred_at': '2026-12-22T06:00:00.000000Z'},
+                        {'amount_minor': 845000, 'occurred_at': '2026-12-01T06:00:00.000000Z'}):
+            with self.subTest(payment=payment):
+                self.assertEqual(card_bills(self.entries(payment), date(2026, 12, 23), self.day)[0]['status'], 'due')
+
+    def test_no_due_date_is_never_guessed(self):
+        from datetime import date
+        from src.card_bills import card_bills
+        rows = self.entries()
+        rows[0]['body'] = 'Your credit card statement is ready. Total Amount Due: Rs. 12,300.00.'
+        bill = card_bills(rows, date(2026, 12, 20), self.day)[0]
+        self.assertEqual((bill['status'], bill['due_on'], bill['minimum_minor']), ('no_date', None, None))
+
+    def test_reminders_5_days_1_day_and_on_the_day_until_paid_without_card_or_amount(self):
+        from datetime import date
+        from src.card_bills import card_bills
+        from src.plan_reminders import due
+        def reminders(today, payment=None):
+            plan = {'festivals': [], 'upcoming': {'items': []}, 'trips': {'upcoming': []},
+                    'card_bills': card_bills(self.entries(payment), today, self.day)}
+            return [item for item in due(plan, today) if item[3] == 'card_bill']
+        self.assertEqual(reminders(date(2026, 12, 20)), [])           # 8 days away: not yet
+        self.assertEqual([item[1] for item in reminders(date(2026, 12, 23))], ['A credit-card bill is due in 5 days'])
+        self.assertEqual([item[1] for item in reminders(date(2026, 12, 27))], ['A credit-card bill is due tomorrow'])
+        today = reminders(date(2026, 12, 28))
+        self.assertEqual([item[1] for item in today], ['A credit-card bill is due today'])
+        self.assertNotIn('HDFC', today[0][2])
+        self.assertNotIn('8,450', today[0][2])
+        self.assertEqual(reminders(date(2026, 12, 27), {'amount_minor': 845000, 'occurred_at': '2026-12-26T06:00:00.000000Z'}), [])
+
+
+class PaidByTests(LedgerBase):
+    def test_spending_is_split_by_how_it_was_paid_and_filtered_by_it(self):
+        from src.ledger_store import ledger_summary, list_entries
+        self.seed('receipt', created_at='2026-09-01T08:00:00.000000Z')
+        self.scan(None)
+        with connection(self.settings.db_path) as conn:
+            summary = ledger_summary(conn, A, '2026-09')
+            self.assertEqual([(row['method'], row['count']) for row in summary['by_method']], [('none', 1)])
+            self.assertEqual(summary['cards']['spent_minor'], 0)
+            self.assertEqual(list_entries(conn, A, method='card')[1], 0)
+            self.assertEqual(list_entries(conn, A, method='none')[1], 1)
+
+    def test_migration_27_accepts_card_bill_reminders(self):
+        with connection(self.settings.db_path) as conn:
+            conn.execute('INSERT INTO accounts(account_id) VALUES (?) ON CONFLICT DO NOTHING', (A,))
+            conn.execute("""INSERT INTO plan_reminders(account_id,reminder_key,kind,title,body,event_day,created_at)
+                            VALUES (?,'card_bill:x:5','card_bill','t','b','2026-12-28','x')""", (A,))

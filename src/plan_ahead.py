@@ -248,7 +248,7 @@ def next_month_day(day):
     return date(year, month, min(day.day, last))
 
 
-def upcoming_plan(context, subscriptions, installments, schedules):
+def upcoming_plan(context, subscriptions, installments, schedules, card_bills=()):
     end = context.today + timedelta(days=UPCOMING_DAYS)
     items = []
     for item in subscriptions:
@@ -279,14 +279,21 @@ def upcoming_plan(context, subscriptions, installments, schedules):
                               'amount_minor': recent[1][0],
                               'certainty': 'expected: your last two months were each this amount on about this day',
                               'email_id': None})
+    for bill in card_bills:
+        if bill['status'] == 'due' and bill['currency'] == 'INR' and context.today.isoformat() <= bill['due_on'] <= end.isoformat():
+            items.append({'kind': 'card_bill', 'name': f"Credit-card bill ({bill['issuer']})", 'day': bill['due_on'],
+                          'amount_minor': bill['total_minor'], 'certainty': 'the total due on the statement',
+                          'email_id': bill['email_id']})
     items.sort(key=lambda item: item['day'])
     return {'items': items, 'total_minor': sum(item['amount_minor'] for item in items), 'days': UPCOMING_DAYS}
 
 
-def plan(context, subscriptions, installments, schedules, trips):
+def plan(context, subscriptions, installments, schedules, trips, card_bills=()):
     from .plan_reminders import DISCLAIMER
     return {'today': context.today.isoformat(), 'first_mail': context.first_mail.isoformat(), 'disclaimer': DISCLAIMER,
             'festival_dates_checked_on': CHECKED_ON, 'festivals': festival_plan(context),
             # Festivals whose next date is not in the table yet: named, never dropped silently.
             'festival_dates_missing': missing(context.today, context.today + timedelta(days=HORIZON_DAYS)),
-            'trips': trip_plan(context, trips), 'upcoming': upcoming_plan(context, subscriptions, installments, schedules)}
+            'trips': trip_plan(context, trips),
+            'upcoming': upcoming_plan(context, subscriptions, installments, schedules, card_bills),
+            'card_bills': list(card_bills)}

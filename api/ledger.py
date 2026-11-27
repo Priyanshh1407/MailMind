@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field, model_validator
 from src.ledger import KINDS, MAX_MERCHANT_CHARS, MAX_MINOR
 from fastapi.responses import Response
 
-from src.ledger_store import (ENTRY_FILTERS, DecisionRejected, EntryConflict, correct_entry, export_csv, investments,
+from src.ledger_store import (ENTRY_FILTERS, METHOD_FILTERS, DecisionRejected, EntryConflict, correct_entry, export_csv, investments,
                               ledger_summary, list_entries, list_rules, local_month, plan_ahead, remove_rule,
                               review_queue, set_category, set_decision, subscriptions, teach_answer, teach_queue)
 from src.payee_rules import RULE_KINDS
@@ -100,25 +100,27 @@ def register(application, session):
     def entries(month: str | None = Query(None, pattern=MONTH), merchant: str | None = Query(None, max_length=80),
                 status: Literal[ENTRY_FILTERS] = Query('all'),
                 category: Literal[CATEGORY_KEYS] | None = Query(None), kind: Literal[KINDS] | None = Query(None),
-                search: str | None = Query(None, max_length=80),
+                search: str | None = Query(None, max_length=80), method: Literal[METHOD_FILTERS] | None = Query(None),
                 limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=100000),
                 context=Depends(session)):
         enabled()
         with application.state.accounts.guard(context, connected='read', readonly=True) as conn:
             rows, total = list_entries(conn, context.account_id, month=month, merchant=merchant, status=status,
-                                       category=category, kind=kind, search=search, limit=limit, offset=offset)
+                                       category=category, kind=kind, search=search, method=method,
+                                       limit=limit, offset=offset)
         return {**identity(context), 'entries': rows, 'total': total, 'limit': limit, 'offset': offset,
                 'status': status}
 
     @application.get('/ledger/export.csv')
     def export(month: str | None = Query(None, pattern=MONTH), status: Literal[ENTRY_FILTERS] = Query('all'),
                category: Literal[CATEGORY_KEYS] | None = Query(None), kind: Literal[KINDS] | None = Query(None),
-               search: str | None = Query(None, max_length=80), context=Depends(session)):
+               search: str | None = Query(None, max_length=80), method: Literal[METHOD_FILTERS] | None = Query(None),
+               context=Depends(session)):
         # Built on this computer from the same book and filters as the list.
         enabled()
         with application.state.accounts.guard(context, connected='read', readonly=True) as conn:
             text = export_csv(conn, context.account_id, month=month, status=status, category=category, kind=kind,
-                              search=search)
+                              search=search, method=method)
         name = f'mailmind-transactions-{month or "all"}.csv'
         return Response('\ufeff' + text, media_type='text/csv; charset=utf-8',
                         headers={'Content-Disposition': f'attachment; filename="{name}"', 'Cache-Control': 'no-store'})

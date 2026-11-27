@@ -409,6 +409,28 @@ def ledger_summary(conn, account_id, month, today=None):
                 'merchant': entry['merchant_display'], 'currency': entry['currency'], 'count': 0, 'spent_minor': 0})
             item['count'] += 1
             item['spent_minor'] += entry['amount_minor']
+    # How the month's spending was paid (UPI, card, net banking...), from the
+    # bank alerts; a receipt that does not say how is "not stated".
+    methods = {}
+    for entry in rows:
+        if entry['status'] == 'counted' and entry['reason'] == 'spent' and entry['currency'] == currency:
+            item = methods.setdefault(entry.get('method') or 'none', {'method': entry.get('method') or 'none',
+                                                                    'count': 0, 'spent_minor': 0})
+            item['count'] += 1
+            item['spent_minor'] += entry['amount_minor']
+    # Credit cards: what was spent by card this month (each purchase counted on
+    # its own), and the statements, which are listed but never added.
+    cards = {'count': methods.get('card', {}).get('count', 0), 'spent_minor': methods.get('card', {}).get('spent_minor', 0),
+             'statements': [{'email_id': entry['email_id'], 'issuer': entry['merchant_display'],
+                             'amount_minor': entry['amount_minor'], 'currency': entry['currency'],
+                             'day': _received(entry['occurred_at']).isoformat(), 'evidence': entry.get('evidence') or ''}
+                            for entry in rows if entry['reason'] == 'card_statement'],
+             'bill_payments': sum(1 for entry in rows if entry['reason'] == 'transfer' and entry['category'] == 'card_payment')}
+    # Every card bill (all months): its due date, amounts and whether it is paid.
+    from .card_bills import card_bills, next_due
+    bill_today = today or datetime.now(ZoneInfo(DEFAULT_TIMEZONE)).date()
+    cards['bills'] = card_bills(book.entries, bill_today, _received)
+    cards['next_due'] = next_due(cards['bills'])
     scans = {row['status']: row['count'] for row in conn.execute(
         'SELECT status,COUNT(*) AS count FROM ledger_scans WHERE account_id=? GROUP BY status', (account_id,))}
     waiting = conn.execute(
@@ -427,6 +449,8 @@ def ledger_summary(conn, account_id, month, today=None):
                          'problems': len(invested['problems']),
                          'needs_check': invested['unverified'] + len(invested['unrecognised']) + len(invested['problems'])},
             'merchants': sorted(merchants.values(), key=lambda item: (-item['spent_minor'], item['merchant'])),
+            'by_method': sorted(methods.values(), key=lambda item: (-item['spent_minor'], item['method'])),
+            'cards': cards,
             'calculation': month_calculation(rows, currency),
             'by_category': by_category(rows, currency),
             'category_trend': category_trend,
@@ -512,13 +536,19 @@ def plan_ahead(conn, account_id, today=None):
                          'body': (entry.get('body') or '')[:20000], 'created_at': entry['occurred_at'],
                          'provider': entry['merchant_display']})
     installments, schedules, _problems, _unrecognised, _orders = load_investments(conn, account_id)
-    return plan(context, book.subscriptions, installments, schedules, find_trips(rows, _received))
+    from .card_bills import card_bills
+    bills = card_bills(book.entries, today, _received)
+    return plan(context, book.subscriptions, installments, schedules, find_trips(rows, _received), bills)
 
 
 ENTRY_FILTERS = ('all', 'counted', 'not_counted', 'needs_check')
+# How a payment was made, as its bank alert says; 'none' is a payment whose
+# email does not say (a shop's receipt).
+METHOD_FILTERS = ('upi', 'card', 'netbanking', 'neft', 'imps', 'rtgs', 'nach', 'atm', 'cheque', 'none')
 
 
-def filter_entries(entries, *, month=None, merchant=None, status='all', category=None, kind=None, search=None):
+def filter_entries(entries, *, month=None, merchant=None, status='all', category=None, kind=None, search=None,
+                   method=None):
     """The Transactions filters; every one narrows the same book."""
     if month:
         start, end = month_bounds(month)
@@ -531,6 +561,8 @@ def filter_entries(entries, *, month=None, merchant=None, status='all', category
         entries = [entry for entry in entries if entry['category'] == category]
     if kind:
         entries = [entry for entry in entries if entry['kind'] == kind]
+    if method:
+        entries = [entry for entry in entries if (entry.get('method') or 'none') == method]
     if search:
         needle = ' '.join(search.casefold().split())
         entries = [entry for entry in entries if needle in ' '.join(
@@ -540,9 +572,9 @@ def filter_entries(entries, *, month=None, merchant=None, status='all', category
 
 
 def list_entries(conn, account_id, *, month=None, merchant=None, status='all', category=None, kind=None, search=None,
-                 limit=50, offset=0, today=None):
+                 method=None, limit=50, offset=0, today=None):
     entries = filter_entries(load_book(conn, account_id, today).entries, month=month, merchant=merchant, status=status,
-                             category=category, kind=kind, search=search)
+                             category=category, kind=kind, search=search, method=method)
     return [public_entry(entry) for entry in entries[offset:offset + limit]], len(entries)
 
 
