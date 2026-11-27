@@ -87,7 +87,7 @@ async function setup(page) {
     else if(path==='/questions/9'){state.askPolls++;const done=state.askPolls>1;data={...identity,question_id:9,question:state.asked.question,status:done?'answered':'running',answer:done?{sentences:[{text:'Please review the synthetic request by Friday.',citations:[{email_id:'synthetic-0',quote:'It is due on Friday',subject:'Synthetic email 0',date:'2026-09-18'}]}],unanswerable:false,dropped_sentences:1,citations_total:2,citations_verified:1}:null,trace:done?[{step:1,action:'search_mail',query:'synthetic request',results:3,elapsed_ms:900},{step:2,action:'read_email',email_id:'synthetic-0',ok:true,elapsed_ms:800},{step:3,action:'final',elapsed_ms:1100}]:[{step:1,action:'search_mail',query:'synthetic request',results:3,elapsed_ms:900}],total_tokens:done?2400:null,latency_ms:done?2800:null,error_code:null,created_at:stamp,updated_at:stamp};}
     else if(path==='/questions'){data={...identity,questions:[]};}
     else if(path==='/ledger/summary'){const month=url.searchParams.get('month')||'2026-09';state.ledgerMonths=[...(state.ledgerMonths||[]),month];const spent=state.ledgerSpent??152400;data={...identity,month,currency:'INR',totals:{INR:{spent_minor:spent,refunds_minor:49900,bills_minor:99900,count:5,net_minor:spent-49900}},trend:Array.from({length:12},(_,i)=>({month:'2026-'+String(i+1).padStart(2,'0'),spent_minor:i*10000,refunds_minor:0})),category_trend:Array.from({length:12},(_,i)=>({month:'2026-'+String(i+1).padStart(2,'0'),categories:i?{food_delivery:i*6000,entertainment:i*4000}:{}})),top_categories:['food_delivery','entertainment'],today:'2026-11-20',daily:Array.from({length:30},(_,i)=>({day:month+'-'+String(i+1).padStart(2,'0'),count:[3,9,17].includes(i)?1:0,spent_minor:i===3?26500:i===9?64900:i===17?61000:0})),festival_days:[{name:'Ganesh Chaturthi',from:'2026-09-08',to:'2026-09-16'}],merchants:[{merchant:'Swiggy',currency:'INR',count:3,spent_minor:87600},{merchant:'Netflix',currency:'INR',count:1,spent_minor:64900}],scan:{done:6,not_transaction:18,retry:0,waiting:0},needs_check:2,needs_check_payments:1,categories:[{key:'food_delivery',label:'Food delivery',group:'Everyday'},{key:'groceries',label:'Groceries',group:'Everyday'},{key:'entertainment',label:'Entertainment and subscriptions',group:'Lifestyle'},{key:'uncategorised',label:'Not categorised yet',group:'Other'}],by_category:[{category:state.swiggyCategory||'food_delivery',label:state.swiggyCategory==='groceries'?'Groceries':'Food delivery',spent_minor:87600,refunds_minor:0,net_minor:87600,count:3},{category:'entertainment',label:'Entertainment and subscriptions',spent_minor:spent-87600,refunds_minor:49900,net_minor:spent-87600-49900,count:1}],invested:{amount_minor:400000,count:4,unstated:0,incomplete:Boolean(state.investmentsIncomplete),problems:0,needs_check:0},calculation:{currency:'INR',spent:{count:4,amount_minor:spent},refunds:{count:1,amount_minor:49900},not_counted:[{reason:'duplicate',label:'Duplicate copy',explanation:'Another email for the same payment is already counted.',count:1,amount_minor:26500,needs_check:false},{reason:'possible_duplicate',label:'Needs your check: possible duplicate',explanation:'Same merchant and amount within 2 days.',count:1,amount_minor:47000,needs_check:true},{reason:'investment',label:'Investment',explanation:'Money moved into an investment.',count:1,amount_minor:100000,needs_check:false}]}};}
-    else if(path==='/ledger/entries'&&method==='GET'){state.ledgerEntry||={entry_id:5,email_id:'synthetic-0',kind:'purchase',amount_minor:26500,currency:'INR',merchant:'Swiggy',occurred_at:stamp,renews_on:null,period:null,evidence:'Order total: Rs 265',source:'gemini',revision:0,user_corrected:false,merchant_display:'Swiggy',status:'counted',reason:'spent',reason_label:'Counted as spent',reason_text:'Money that left your account.',related_to:null,decision:null,merchant_key:'swiggy',category:'food_delivery',category_label:'Food delivery',category_reason:'The merchant name contains "swiggy".',category_source:'directory'};state.ledgerQueries=[...(state.ledgerQueries||[]),url.search];state.ledgerStatuses=[...(state.ledgerStatuses||[]),url.searchParams.get('status')||'all'];const wanted=url.searchParams.get('status');const rows=[state.ledgerEntry].filter(row=>!wanted||row.status===wanted);data={...identity,entries:rows,total:rows.length,limit:50,offset:0,status:wanted||'all'};}
+    else if(path==='/ledger/entries'&&method==='GET'){state.ledgerEntry||={entry_id:5,email_id:'synthetic-0',kind:'purchase',amount_minor:26500,currency:'INR',merchant:'Swiggy',occurred_at:stamp,renews_on:null,period:null,evidence:'Order total: Rs 265',source:'gemini',revision:0,user_corrected:false,merchant_display:'Swiggy',status:'counted',reason:'spent',reason_label:'Counted as spent',reason_text:'Money that left your account.',related_to:null,decision:null,merchant_key:'swiggy',category:'food_delivery',category_label:'Food delivery',category_reason:'The merchant name contains "swiggy".',category_source:'directory'};state.ledgerQueries=[...(state.ledgerQueries||[]),url.search];state.ledgerStatuses=[...(state.ledgerStatuses||[]),url.searchParams.get('status')||'all'];const wanted=url.searchParams.get('status');const rows=[state.ledgerEntry].filter(row=>!wanted||wanted==='all'||row.status===wanted);data={...identity,entries:rows,total:rows.length,limit:50,offset:0,status:wanted||'all'};}
     else if(path.startsWith('/ledger/entries/')&&method==='PATCH'){const body=route.request().postDataJSON();state.ledgerPatch=body;state.ledgerEntry={...state.ledgerEntry,...body,expected_revision:undefined,revision:state.ledgerEntry.revision+1,user_corrected:true};delete state.ledgerEntry.expected_revision;state.ledgerSpent=152400-26500+body.amount_minor;data={...identity,entry:state.ledgerEntry,message:'Saved. Your correction is kept.'};}
     else if(path==='/ledger/decisions'&&method==='PUT'){const body=route.request().postDataJSON();state.ledgerDecisions=[...(state.ledgerDecisions||[]),body];if(body.target==='entry'){const excluded=body.decision==='exclude';state.ledgerEntry={...state.ledgerEntry,decision:body.decision,status:excluded?'not_counted':'counted',reason:excluded?'excluded_by_you':'spent',reason_label:excluded?'Excluded by you':'Counted as spent'};state.ledgerSpent=excluded?152400-26500:152400;}else state.netflixDecision=body.decision;data={...identity,...body,message:body.decision===null?'Undone. Totals recalculated.':'Saved. Totals recalculated.'};}
     else if(path==='/ledger/categories'&&method==='PUT'){const body=route.request().postDataJSON();state.categoryChoices=[...(state.categoryChoices||[]),body];state.swiggyCategory=body.category;state.ledgerEntry={...state.ledgerEntry,category:body.category||'food_delivery',category_label:body.category==='groceries'?'Groceries':'Food delivery',category_source:body.category?'you':'directory',category_reason:body.category?'You put every payment from Swiggy in Groceries.':'The merchant name contains "swiggy".'};data={...identity,...body,message:'Saved. Every payment from this merchant is in this category now.'};}
@@ -446,7 +446,10 @@ test('Money sections: categories, filters and export, subscriptions, investments
   const where=panel.getByRole('region',{name:'Spending by category'});
   await expect(where).toContainText('Food delivery');
   await expect(where).toContainText('Alcohol counts as Food and dining');
-  await where.getByRole('button',{name:/Food delivery/}).click();
+  await where.getByRole('button',{name:/Food delivery/}).first().click();
+  await expect(where.getByRole('button',{name:/Food delivery/}).first()).toHaveAttribute('aria-pressed','true');
+  await expect(where.locator('.chart-legend li.dim')).toHaveCount(1);   // the other category dims
+  await where.getByRole('button',{name:/Show these payments: Food delivery/}).click();
   await expect.poll(()=>state.ledgerQueries.some(query=>query.includes('category=food_delivery')&&query.includes('status=counted')),{timeout:15000}).toBe(true);
   await expect(panel.getByRole('button',{name:'Transactions'})).toHaveAttribute('aria-pressed','true');
   const entry=panel.locator('.money-entry').first();
@@ -594,8 +597,13 @@ test('Money dashboard: every tile opens its section, and the summary is slim out
   await expect(strip).toContainText('Spent this month₹1,524');
   // One investment number only: the counted bar leaves investments to Invested.
   const counted=page.getByRole('region',{name:'What was counted'});
-  await expect(counted.locator('.counted-legend')).not.toContainText('Investment');
+  await expect(counted.locator('.counted-legend').first()).not.toContainText('Investment');
+  await expect(counted.locator('.counted-legend.apart')).not.toContainText('Investment');
   await expect(counted).toContainText('Investments are not spending');
+  // Left-out amounts sit apart, each marked as not added.
+  await expect(counted.locator('.counted-apart')).toContainText('Not added to any total');
+  await expect(counted.locator('.counted-legend.apart li').first()).toContainText('₹265not added');
+  await expect(counted.locator('.counted-legend').first()).not.toContainText('Duplicate');
   const panel=page.locator('#panel-money');
   const views=panel.locator('.money-views');
   const opens=async(tile,link,section)=>{
@@ -615,6 +623,47 @@ test('Money dashboard: every tile opens its section, and the summary is slim out
   await views.getByRole('button',{name:'Overview'}).focus();
   await page.keyboard.press('ArrowLeft');
   await expect(panel.getByRole('group',{name:'Month'})).toContainText('August 2026');
+});
+test('Money figures: Spent opens the payments that add up to it, the working lists them in place',async({page})=>{
+  const state=await setup(page);
+  await page.getByRole('tab',{name:'Money'}).click();
+  const panel=page.locator('#panel-money');
+  // A figure opens a pop-up with its payments and the sum written out.
+  await panel.locator('.money-metrics').getByRole('button',{name:/^Spent/}).click();
+  const dialog=page.getByRole('dialog',{name:/How Spent adds up/});
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.payment-lines li')).toHaveCount(1);
+  await expect(dialog.locator('.payment-lines li')).toContainText('Swiggy');
+  await expect(dialog.locator('.payment-sum')).toContainText('₹265 = ₹265');
+  // The fake server lists one ₹265 payment for a ₹1,524 card: the pop-up says so instead of hiding it.
+  await expect(dialog.locator('.money-warning')).toContainText('the card shows ₹1,524');
+  expect(state.ledgerQueries.some(query=>query.includes('status=all')&&query.includes('limit=100'))).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  // Net shows spent less refunds.
+  await panel.locator('.money-metrics').getByRole('button',{name:/^Net/}).click();
+  await expect(page.getByRole('dialog',{name:/How Net adds up/})).toContainText('Net = ₹265 − ₹0 = ₹265');
+  await page.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
+  // "Show them" lists the payments in place: no jump to Transactions.
+  await panel.locator('#money-working summary').click();
+  await panel.locator('#money-working').getByRole('button',{name:'Show them'}).first().click();
+  await expect(panel.locator('#money-working .payment-lines')).toContainText('Swiggy');
+  await expect(panel.locator('.money-views').getByRole('button',{name:'Overview'})).toHaveAttribute('aria-pressed','true');
+  await panel.locator('#money-working').getByRole('button',{name:'Hide'}).click();
+  await expect(panel.locator('#money-working .payment-lines')).toHaveCount(0);
+});
+test('Money charts: every category is drawn, none folded into Other, and the status chips sit in the filter row',async({page})=>{
+  await setup(page);
+  await page.getByRole('tab',{name:'Money'}).click();
+  const panel=page.locator('#panel-money');
+  await expect(panel.getByRole('region',{name:'Spending by category'})).not.toContainText('Other');
+  await expect(panel.getByRole('region',{name:'Spending by month'}).locator('.chart-legend')).not.toContainText('Other');
+  await panel.locator('.money-views').getByRole('button',{name:'Transactions'}).click();
+  // All, Counted and Not counted are in the same row as the search and filters.
+  const bar=panel.locator('.money-filter-bar');
+  await expect(bar.getByRole('group',{name:'Show transactions'})).toBeVisible();
+  await expect(bar.getByRole('button',{name:'Counted',exact:true})).toBeVisible();
+  await expect(bar.locator('.money-search input')).toBeVisible();
 });
 test('today comes from the server clock: shown by the month, ringed in the calendar',async({page})=>{
   const state=await setup(page);

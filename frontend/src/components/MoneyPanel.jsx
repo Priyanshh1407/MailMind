@@ -4,7 +4,9 @@ import { Surface, SectionTitle } from './ui/Surface';
 import { SourceEmailDialog } from './SourceEmailDialog';
 import { CategorySelect, InvestmentTrend, MyRules, PlanAhead, RenewalCalendar, ReviewQueue, SpendingCalendar, SubscriptionHistory, TransactionFilters } from './MoneyViews';
 import { MoneyDashboard, RenewalStrip } from './MoneyDashboard';
-import { SERIES, OTHER } from '../chartPalette';
+import { PaymentLines } from './MoneyBreakdown';
+import { FIGURE_ROWS, useMonthEntries } from '../moneyEntries';
+import { MORE, SERIES } from '../chartPalette';
 import { bankLine, daysUntil, formatDay, formatMoney, KIND_LABELS, monthLabel, monthlyWorking, OVERRULABLE, parseMoney, shiftMonth, SOURCE_LABELS, STATUS_LABELS, SUBSCRIPTION_STATUS } from '../money';
 import { formatEmailTime } from '../dashboard';
 
@@ -17,18 +19,33 @@ const FILTERS = [['all', 'All'], ['counted', 'Counted'], ['not_counted', 'Not co
 
 // The working behind the month's numbers: what was added, what was left out
 // and why. Collapsed by default; "What was counted" on the dashboard opens it.
-function Calculation({ calculation, totals, bills, needsCheck, showRows }) {
+// Each "Show them" lists, right here, the payments that make that number.
+function Calculation({ calculation, totals, bills, needsCheck, api, month, showReview }) {
   const { currency, spent, refunds, not_counted: leftOut } = calculation;
   const money = minor => formatMoney(minor, currency);
+  const [open, setOpen] = useState(null);
+  const state = useMonthEntries(api, month, open !== null);
+  const toggle = key => setOpen(previous => (previous === key ? null : key));
+  const rows = key => state.entries.filter(entry => entry.currency === currency && (
+    FIGURE_ROWS[key] ? FIGURE_ROWS[key](entry) : entry.status !== 'counted' && entry.reason === key));
+  const lines = (key, total, sign) => open === key && <div className='working-lines'>
+    {state.status === 'loading' && <p className='usage-note' role='status'><span className='money-spinner' aria-hidden='true' />Loading the payments…</p>}
+    {state.status === 'error' && <p className='section-error' role='alert'>{state.error}</p>}
+    {state.status === 'ready' && <PaymentLines rows={rows(key)} currency={currency} total={total} sign={sign} />}
+  </div>;
+  const show = (key, label = 'Show them') => <button type='button' className='link-button' aria-expanded={open === key} onClick={() => toggle(key)}>
+    {open === key ? 'Hide' : label}</button>;
   return <details className='money-calculation' id='money-working'>
     <summary><ListChecks size={15} aria-hidden='true' />How these numbers were calculated
       <span className='summary-line'>{money(spent.amount_minor)} spent from {spent.count} payment{spent.count === 1 ? '' : 's'}{leftOut.length ? ` · ${leftOut.reduce((sum, item) => sum + item.count, 0)} left out` : ''}</span>
       <ChevronDown size={14} aria-hidden='true' className='summary-chevron' /></summary>
     <ol className='money-working'>
       <li><span>Spent</span><strong>{money(spent.amount_minor)}</strong>
-        <small>The sum of {spent.count} counted payment{spent.count === 1 ? '' : 's'} (purchases, subscription charges and debits). <button type='button' className='link-button' onClick={() => showRows('counted')}>Show them</button></small></li>
+        <small>The sum of {spent.count} counted payment{spent.count === 1 ? '' : 's'} (purchases, subscription charges, bills and debits). {show('spent')}</small>
+        {lines('spent', spent.amount_minor)}</li>
       <li><span>Refunds</span><strong>− {money(refunds.amount_minor)}</strong>
-        <small>The sum of {refunds.count} counted refund{refunds.count === 1 ? '' : 's'}.</small></li>
+        <small>The sum of {refunds.count} counted refund{refunds.count === 1 ? '' : 's'}. {refunds.count > 0 && show('refunds')}</small>
+        {lines('refunds', refunds.amount_minor, '− ')}</li>
       <li className='money-working-total'><span>Net</span><strong>{money(totals.net_minor)}</strong>
         <small>{money(spent.amount_minor)} − {money(refunds.amount_minor)}</small></li>
     </ol>
@@ -37,7 +54,8 @@ function Calculation({ calculation, totals, bills, needsCheck, showRows }) {
       <ul className='money-left-out'>{leftOut.map(item => <li key={item.reason} className={item.needs_check ? 'needs-check' : ''}>
         <div><strong>{item.label}</strong><small>{item.explanation}</small></div>
         <span>{item.reason === 'investment' ? 'Total under Invested' : `${item.count} · ${money(item.amount_minor)}`}</span>
-        <button type='button' className='link-button' onClick={() => showRows(item.needs_check ? 'needs_check' : 'not_counted')}>Show</button>
+        {item.needs_check ? <button type='button' className='link-button' onClick={showReview}>Check them</button> : show(item.reason, 'Show')}
+        {lines(item.reason, item.reason === 'investment' ? undefined : item.amount_minor)}
       </li>)}</ul>
     </> : <p className='breakdown-empty'>Every payment found this month is counted.</p>}
     <p className='money-rules'>Amounts are read from each email on this computer and must appear in the quoted text shown with the payment.
@@ -227,9 +245,8 @@ function SubscriptionShare({ data, currency }) {
     .sort((a, b) => b.monthly_minor - a.monthly_minor || a.key.localeCompare(b.key));
   if (!active.length) return null;
   const total = active.reduce((sum, item) => sum + item.monthly_minor, 0);
-  const parts = active.slice(0, SERIES.length).map((item, index) => ({ key: item.key, label: item.merchant, value: item.monthly_minor, color: SERIES[index] }));
-  const rest = active.slice(SERIES.length).reduce((sum, item) => sum + item.monthly_minor, 0);
-  if (rest) parts.push({ key: 'other', label: 'Other', value: rest, color: OTHER });
+  // Every subscription its own slice (none folded into "Other").
+  const parts = active.map((item, index) => ({ key: item.key, label: item.merchant, value: item.monthly_minor, color: SERIES[index] || MORE }));
   return <section className='dash-tile' aria-label='Subscription share'>
     <header><h3>Where the {formatMoney(total, currency)} a month goes</h3></header>
     <div className='share-row'>
@@ -289,7 +306,6 @@ export function MoneyPanel({ snapshot, loading = false, query, setQuery, disable
       ledgerSearch: search, ledgerAllMonths: allMonths, ledgerOffset: 0 }));
     top();
   };
-  const showRows = value => value === 'needs_check' ? setView('review') : drill({ status: value });
   const goMonth = delta => setQuery(previous => ({ ...previous, ledgerMonth: shiftMonth(month, delta), ledgerOffset: 0 }));
   const exportCsv = async () => {
     setExporting(true); setExportError(''); setExportNote('');
@@ -324,6 +340,12 @@ export function MoneyPanel({ snapshot, loading = false, query, setQuery, disable
   ].filter(Boolean);
   const allEntries = ledger.entries?.entries || [];
   const entries = day ? allEntries.filter(entry => new Date(entry.occurred_at).toLocaleDateString('en-CA') === day) : allEntries;
+  const statusChips = <div className='window-selector money-filters' role='group' aria-label='Show transactions'>
+    {FILTERS.map(([value, label]) => <button key={value} className={'filter-chip' + (status === value ? ' active' : '')} aria-pressed={status === value}
+      onClick={() => setQuery(previous => ({ ...previous, ledgerStatus: value, ledgerOffset: 0 }))}>{label}</button>)}
+    <button type='button' className='filter-chip money-review-link' onClick={() => setView('review')}
+      title='Payments from every month and investment confirmations that are in no total until you decide'>Needs your check<span className='money-count'>{reviewCount}</span></button>
+  </div>;
   const entryList = (title, full) => <section className='money-entries' id='money-transactions' aria-label='Transactions'>
     {full && <div className='money-back'>
       <button type='button' className='link-button' onClick={() => setView('overview')}><ArrowLeft size={13} aria-hidden='true' />Overview</button>
@@ -333,15 +355,13 @@ export function MoneyPanel({ snapshot, loading = false, query, setQuery, disable
     </div>}
     {full && !query.ledgerAllMonths && <SpendingCalendar summary={summary} selected={day} onDay={value => setDay(previous => previous === value ? '' : value)} />}
     <h3>{title} <small>({day ? entries.length : ledger.entries?.total ?? 0}{status === 'all' ? '' : ' ' + STATUS_LABELS[status].toLowerCase()})</small></h3>
-    {full && <TransactionFilters query={query} setQuery={setQuery} categories={categories} kinds={KIND_LABELS} onExport={exportCsv} exporting={exporting} />}
+    {/* One row: which payments (All, Counted, Not counted), then search and the filters beside them. */}
+    {full && <TransactionFilters query={query} setQuery={setQuery} categories={categories} kinds={KIND_LABELS} onExport={exportCsv} exporting={exporting}>
+      {statusChips}
+    </TransactionFilters>}
+    {!full && statusChips}
     {exportError && <p className='section-error' role='alert'>{exportError}</p>}
     {exportNote && <p className='usage-note' role='status'>{exportNote}</p>}
-    <div className='window-selector money-filters' role='group' aria-label='Show transactions'>
-      {FILTERS.map(([value, label]) => <button key={value} className={'filter-chip' + (status === value ? ' active' : '')} aria-pressed={status === value}
-        onClick={() => setQuery(previous => ({ ...previous, ledgerStatus: value, ledgerOffset: 0 }))}>{label}</button>)}
-      <button type='button' className='filter-chip money-review-link' onClick={() => setView('review')}
-        title='Payments from every month and investment confirmations that are in no total until you decide'>Needs your check<span className='money-count'>{reviewCount}</span></button>
-    </div>
     {entries.length ? <ul>{entries.map(entry => <EntryRow key={[entry.entry_id, entry.revision, entry.status, entry.decision, entry.category].join(':')} entry={entry} categories={categories} disabled={disabled} mutate={mutate} onSource={setSource} />)}</ul>
       : <p className='breakdown-empty'>{status === 'all' && !query.ledgerCategory && !query.ledgerSearch && !query.ledgerKind && !day ? 'No transactions found in this month’s saved mail.' : 'Nothing matches these filters.'}</p>}
     {!day && ledger.entries && ledger.entries.total > ledger.entries.limit && <div className='actions'>
@@ -367,9 +387,10 @@ export function MoneyPanel({ snapshot, loading = false, query, setQuery, disable
     </div>
     <div className={'money-body' + (loading ? ' busy' : '')} aria-busy={loading}>
     {view === 'overview' && <MoneyDashboard summary={summary} ledger={ledger} monthly={monthly} activeCount={active.length} reviewCount={reviewCount}
-      drill={drill} setView={setView} setMonth={value => setQuery(previous => ({ ...previous, ledgerMonth: value, ledgerOffset: 0 }))}>
+      drill={drill} setView={setView} api={api} setMonth={value => setQuery(previous => ({ ...previous, ledgerMonth: value, ledgerOffset: 0 }))}>
       {others.length > 0 && <p className='usage-note'>Also this month: {others.map(([key, value]) => formatMoney(value.spent_minor, key) + ' spent').join(', ')} (other currencies are never added together).</p>}
-      <Calculation calculation={summary.calculation} totals={totals} bills={totals.bills_minor} needsCheck={summary.needs_check_payments} showRows={showRows} />
+      <Calculation calculation={summary.calculation} totals={totals} bills={totals.bills_minor} needsCheck={summary.needs_check_payments}
+        api={api} month={month} showReview={() => setView('review')} />
       <p className='usage-note'>Scanned {summary.scan.done + summary.scan.not_transaction} saved emails{summary.scan.waiting ? `, ${summary.scan.waiting} waiting` : ''}. Each amount is found on this computer and hidden from AI providers as a numbered placeholder; the provider only says which placeholder is the total.</p>
     </MoneyDashboard>}
     {view === 'transactions' && entryList(query.ledgerAllMonths ? 'All transactions' : 'Transactions in ' + monthLabel(month), true)}

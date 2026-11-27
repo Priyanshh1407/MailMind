@@ -477,7 +477,7 @@ button.money-metric:hover {
 
 .calendar-grid {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 4px;
 }
 
@@ -919,7 +919,7 @@ button.money-metric:hover {
 
 @media (max-width: 520px) {
   .donut { grid-template-columns: minmax(0, 1fr); justify-items: center; }
-  .donut .chart-legend { width: 100%; }
+  .donut .donut-side { width: 100%; }
   .money-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -1036,17 +1036,6 @@ button.money-metric:hover {
   min-height: 30px;
   border: 1px solid var(--line-strong);
   font-size: 12px;
-}
-
-/* Ask examples look like what they are: buttons. */
-.ask-examples .filter-chip {
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  font-size: 12.5px;
-}
-
-.ask-examples .filter-chip:hover:not(:disabled) {
-  border-color: var(--primary);
 }
 
 /* Denser email cards: the same content, less height. */
@@ -1201,3 +1190,255 @@ button.money-metric:hover {
 .money-rules-list summary small { color: var(--muted); font-weight: 400; margin-left: 6px; }
 .money-bank-payments h4 { margin: 14px 0 4px; }
 @media (max-width: 560px) { .teach-form { flex-direction: column; align-items: stretch; } }
+
+/* Charts: every part shown; a clicked part is highlighted and the rest dim. */
+.donut-side {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.donut .chart-legend {
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.chart-legend li,
+.chart-legend li button {
+  transition: opacity 160ms ease;
+}
+
+.chart-legend li.dim {
+  opacity: 0.38;
+}
+
+.chart-legend li button[aria-pressed='true'] {
+  background: var(--surface-subtle);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.chart-legend.inline li button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  color: inherit;
+  font-size: inherit;
+}
+
+.chart-pick {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+}
+
+/* What was counted: what is added, then what is not, kept apart. */
+.counted-apart {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+
+.counted-apart .dash-subhead {
+  margin-top: 0;
+}
+
+.counted-legend.apart li {
+  grid-template-columns: 1fr auto;
+}
+
+.counted-legend.apart .link-button {
+  justify-self: start;
+  font-size: 12px;
+  text-align: left;
+}
+
+.not-added {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.not-added em {
+  padding: 1px 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.merchants-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  font-size: 12.5px;
+}
+
+.merchants-toggle svg {
+  transition: transform 160ms ease;
+}
+
+.merchants-toggle svg.flip {
+  transform: rotate(180deg);
+}
+
+/* A figure's working, in a pop-up or in place. */
+.breakdown-dialog .source-dialog-panel {
+  width: min(640px, calc(100vw - 32px));
+}
+
+.breakdown-body {
+  display: grid;
+  gap: 10px;
+  max-height: min(60vh, 560px);
+  overflow-y: auto;
+  padding: 2px 2px 6px;
+}
+
+.breakdown-head {
+  display: flex;
+  justify-content: space-between;
+  margin: 6px 0 0;
+  font-size: 14px;
+}
+
+.breakdown-head strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.payment-lines ol {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.payment-lines ol > li {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  background: var(--lane);
+  font-size: 13px;
+}
+
+.payment-lines time {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.payment-name {
+  display: grid;
+  min-width: 0;
+}
+
+.payment-name small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.payment-lines ol > li strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.payment-sum {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface-subtle);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.6;
+}
+
+.payment-sum strong {
+  color: var(--ink);
+}
+
+.payment-sum.net {
+  font-size: 13.5px;
+}
+
+.working-lines {
+  grid-column: 1 / -1;
+  margin-top: 8px;
+}
+
+.money-working li > .working-lines,
+.money-left-out li > .working-lines {
+  width: 100%;
+}
+
+/* Transactions: the status chips sit in the filter row. */
+.money-filter-bar .money-filters {
+  margin-bottom: 0;
+}
+
+@media (max-width: 520px) {
+  .payment-lines ol > li { grid-template-columns: minmax(0, 1fr) auto; }
+  .payment-lines time { grid-column: 1 / -1; }
+}
+
+.payment-lines .payment-name {
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.payment-lines ol > li {
+  border: 0;
+}
+
+/* Every Money section may shrink to the screen: a long quote or name wraps
+   or is cut with an ellipsis, never pushing the page wider (phones). */
+.money-body > *,
+.money-entries,
+.money-entries > ul,
+.money-entry,
+.money-entry > *,
+.money-rules-list,
+.calendar-day {
+  min-width: 0;
+}
+
+.money-search {
+  min-width: min(220px, 100%);
+}
+
+/* A donut in a narrow tile puts its legend under the chart, so every name is
+   read in full (the tile's own width decides, not the screen's). */
+.dash-tile {
+  container-type: inline-size;
+}
+
+@container (max-width: 460px) {
+  .donut {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+
+  .donut .donut-chart {
+    width: 190px;
+    max-width: 100%;
+  }
+
+  .donut .donut-side {
+    width: 100%;
+  }
+}

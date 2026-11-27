@@ -1,7 +1,8 @@
-import { lazy, Suspense } from 'react';
-import { ArrowRight, CircleHelp, IndianRupee, PiggyBank, Receipt, Repeat, Scale } from 'lucide-react';
-import { categoryColor, foldTop, OTHER, SERIES } from '../chartPalette';
+import { lazy, Suspense, useState } from 'react';
+import { ArrowRight, ChevronDown, CircleHelp, IndianRupee, PiggyBank, Receipt, Repeat, Scale } from 'lucide-react';
+import { allParts, categoryColor, MORE, SERIES } from '../chartPalette';
 import { daysUntil, formatDay, formatMoney, monthLabel } from '../money';
+import { BreakdownDialog } from './MoneyBreakdown';
 
 // Recharts loads on demand, shared with the other charts.
 const Donut = lazy(() => import('./MoneyCharts').then(module => ({ default: module.Donut })));
@@ -22,49 +23,65 @@ function Figure({ icon: Icon, label, value, note, tone = '', onClick }) {
   </button>;
 }
 
-// "What was counted": the month's payments as one bar, counted first, then
-// everything left out by reason. Every segment is a sum of listed payments.
+// "What was counted": the bar holds only what is in the month's totals (spent
+// and refunds). Everything left out is listed under it, apart and marked "not
+// added", so a credit-card statement's total is never read as counted.
 // Investments are not spending and have their own figure (Invested, built
-// from the distributor's statement), so they are left out of this bar: one
-// investment number on the dashboard, never two that disagree.
+// from the distributor's statement), so they are left out of this list too:
+// one investment number on the dashboard, never two that disagree.
 // Money received is not a payment either: it is noted on the Net figure.
 const APART = ['investment', 'money_in'];
 
 function CountedBar({ calculation, onPick, onInvested }) {
   const money = minor => formatMoney(minor, calculation.currency);
-  const segments = [
+  const counted = [
     { key: 'spent', label: 'Counted as spent', amount: calculation.spent.amount_minor, tone: 'counted', status: 'counted' },
-    { key: 'refunds', label: 'Refunds', amount: calculation.refunds.amount_minor, tone: 'refund', status: 'counted' },
-    ...calculation.not_counted.filter(item => !APART.includes(item.reason)).map(item => ({ key: item.reason, label: item.label, amount: item.amount_minor,
-      tone: item.needs_check ? 'check' : 'left-out', status: item.needs_check ? 'needs_check' : 'not_counted' })),
+    { key: 'refunds', label: 'Refunds (taken off)', amount: calculation.refunds.amount_minor, tone: 'refund', status: 'counted' },
   ].filter(item => item.amount > 0);
-  const total = segments.reduce((sum, item) => sum + item.amount, 0);
+  const leftOut = calculation.not_counted.filter(item => !APART.includes(item.reason) && item.amount_minor > 0);
+  const total = counted.reduce((sum, item) => sum + item.amount, 0);
   const invested = calculation.not_counted.some(item => item.reason === 'investment');
-  const note = invested && <p className='usage-note counted-invest-note'>Investments are not spending, so they are not in this bar.{' '}
+  const note = invested && <p className='usage-note counted-invest-note'>Investments are not spending, so they are not here.{' '}
     <button type='button' className='link-button' onClick={onInvested}>See Invested</button></p>;
-  if (!total) return <><p className='breakdown-empty'>No spending payments found this month.</p>{note}</>;
   return <div className='counted'>
-    <div className='counted-bar' role='img' aria-label={'Payments this month: ' + segments.map(item => item.label + ' ' + money(item.amount)).join(', ')}>
-      {segments.map(item => <button key={item.key} type='button' className={'counted-seg ' + item.tone} style={{ flexGrow: item.amount }}
-        title={item.label + ': ' + money(item.amount)} aria-label={item.label + ': ' + money(item.amount) + ', show these payments'} onClick={() => onPick(item.status)} />)}
-    </div>
-    <ul className='counted-legend'>{segments.map(item => <li key={item.key}>
-      <span className={'swatch ' + item.tone} aria-hidden='true' />{item.label}<strong>{money(item.amount)}</strong>
-    </li>)}</ul>
+    {total ? <>
+      <div className='counted-bar' role='img' aria-label={'Added to this month: ' + counted.map(item => item.label + ' ' + money(item.amount)).join(', ')}>
+        {counted.map(item => <button key={item.key} type='button' className={'counted-seg ' + item.tone} style={{ flexGrow: item.amount }}
+          title={item.label + ': ' + money(item.amount)} aria-label={item.label + ': ' + money(item.amount) + ', show these payments'} onClick={() => onPick(item.status)} />)}
+      </div>
+      <ul className='counted-legend'>{counted.map(item => <li key={item.key}>
+        <span className={'swatch ' + item.tone} aria-hidden='true' />{item.label}<strong>{money(item.amount)}</strong>
+      </li>)}</ul>
+    </> : <p className='breakdown-empty'>No spending payments found this month.</p>}
+    {leftOut.length > 0 && <div className='counted-apart'>
+      <h4 className='dash-subhead'>Not added to any total</h4>
+      <ul className='counted-legend apart'>{leftOut.map(item => <li key={item.reason}>
+        <button type='button' className='link-button' onClick={() => onPick(item.needs_check ? 'needs_check' : 'not_counted')}>
+          {item.label}{item.count > 1 ? ` (${item.count})` : ''}</button>
+        <span className='not-added'>{money(item.amount_minor)}<em>not added</em></span>
+      </li>)}</ul>
+    </div>}
     {note}
   </div>;
 }
 
+const TOP_MERCHANTS = 5;
+
 function MerchantBars({ merchants, onPick }) {
+  const [all, setAll] = useState(false);
   if (!merchants.length) return <p className='breakdown-empty'>No counted spending this month.</p>;
   const largest = Math.max(...merchants.map(row => row.spent_minor));
-  return <ul className='merchant-bars'>{merchants.slice(0, 5).map(row => <li key={row.merchant + row.currency}>
+  const shown = all ? merchants : merchants.slice(0, TOP_MERCHANTS);
+  return <><ul className='merchant-bars'>{shown.map(row => <li key={row.merchant + row.currency}>
     <button type='button' onClick={() => onPick(row.merchant)} aria-label={`${row.merchant}: ${formatMoney(row.spent_minor, row.currency)}, show these payments`}>
       <span className='merchant-name'>{row.merchant}<small>{row.count} payment{row.count === 1 ? '' : 's'}</small></span>
       <span className='merchant-track' aria-hidden='true'><span style={{ width: Math.max(3, (row.spent_minor / largest) * 100) + '%' }} /></span>
       <strong>{formatMoney(row.spent_minor, row.currency)}</strong>
     </button>
-  </li>)}</ul>;
+  </li>)}</ul>
+  {merchants.length > TOP_MERCHANTS && <button type='button' className='link-button merchants-toggle' aria-expanded={all} onClick={() => setAll(value => !value)}>
+    {all ? 'Show the top ' + TOP_MERCHANTS : `Show all ${merchants.length} merchants`}<ChevronDown size={13} aria-hidden='true' className={all ? 'flip' : ''} /></button>}
+  </>;
 }
 
 const FESTIVAL_SOON_DAYS = 21;
@@ -97,11 +114,10 @@ function SubscriptionsTile({ data, currency, onPick }) {
     .sort((a, b) => b.monthly_minor - a.monthly_minor || a.key.localeCompare(b.key));
   if (!active.length) return <p className='breakdown-empty'>No active subscriptions found.</p>;
   const total = active.reduce((sum, item) => sum + item.monthly_minor, 0);
-  const parts = active.slice(0, SERIES.length).map((item, index) => ({ key: item.key, label: item.merchant, value: item.monthly_minor, color: SERIES[index] }));
-  const rest = active.slice(SERIES.length).reduce((sum, item) => sum + item.monthly_minor, 0);
-  if (rest) parts.push({ key: 'other', label: 'Other', value: rest, color: OTHER });
+  // Every subscription its own slice (none folded into "Other").
+  const parts = active.map((item, index) => ({ key: item.key, label: item.merchant, value: item.monthly_minor, color: SERIES[index] || MORE }));
   return <>
-    <Suspense fallback={chartFallback}><Donut parts={parts} total={total} currency={currency} centre='a month' label={'Active subscriptions: ' + formatMoney(total, currency) + ' a month'} onPick={onPick} /></Suspense>
+    <Suspense fallback={chartFallback}><Donut parts={parts} total={total} currency={currency} centre='a month' label={'Active subscriptions: ' + formatMoney(total, currency) + ' a month'} onPick={onPick} pickLabel='Open in Subscriptions' /></Suspense>
     <RenewalStrip subscriptions={active} />
   </>;
 }
@@ -122,25 +138,27 @@ export function RenewalStrip({ subscriptions }) {
   </div>;
 }
 
-export function MoneyDashboard({ summary, ledger, monthly, activeCount, reviewCount, drill, setView, setMonth, children }) {
+export function MoneyDashboard({ summary, ledger, monthly, activeCount, reviewCount, drill, setView, setMonth, api, children }) {
+  const [figure, setFigure] = useState(null);
   const currency = summary.currency;
   const totals = summary.totals[currency] || { spent_minor: 0, refunds_minor: 0, bills_minor: 0, net_minor: 0 };
   const labels = Object.fromEntries((summary.categories || []).map(item => [item.key, item.label]));
+  // Every category, each in its own colour slot (the twelve months' order).
   const top = summary.top_categories || [];
   const spentByCategory = Object.fromEntries((summary.by_category || []).map(row => [row.category, row.spent_minor]));
-  const donutParts = foldTop(spentByCategory, top, labels);
+  const donutParts = allParts(spentByCategory, top, labels);
   const months = (summary.category_trend || []).map((row, index) => ({
-    month: row.month, total: summary.trend[index]?.spent_minor ?? 0,
-    parts: Object.fromEntries(foldTop(row.categories, top, labels).map(part => [part.key, part.value])),
+    month: row.month, total: summary.trend[index]?.spent_minor ?? 0, parts: { ...row.categories },
   }));
-  const series = [...top.slice(0, SERIES.length).map(key => ({ key, label: labels[key] || key, color: categoryColor(key, top) })),
-    ...(months.some(row => row.parts.other) ? [{ key: 'other', label: 'Other', color: OTHER }] : [])];
+  const present = new Set(months.flatMap(row => Object.keys(row.parts).filter(key => row.parts[key])));
+  const series = allParts(Object.fromEntries([...present].map(key => [key, 1])), top, labels)
+    .map(part => ({ key: part.key, label: part.label, color: categoryColor(part.key, top) }));
   return <div className='money-dashboard'>
     <div className='money-metrics'>
-      <Figure icon={IndianRupee} label='Spent' value={formatMoney(totals.spent_minor, currency)} note={`${summary.calculation.spent.count} counted payment${summary.calculation.spent.count === 1 ? '' : 's'}`} onClick={() => drill({ status: 'counted' })} />
+      <Figure icon={IndianRupee} label='Spent' value={formatMoney(totals.spent_minor, currency)} note={`${summary.calculation.spent.count} counted payment${summary.calculation.spent.count === 1 ? '' : 's'}`} onClick={() => setFigure('spent')} />
       <Figure icon={Scale} label='Net' value={formatMoney(totals.net_minor, currency)} note={[totals.refunds_minor ? formatMoney(totals.refunds_minor, currency) + ' refunded' : 'No refunds',
-        totals.money_in_minor ? formatMoney(totals.money_in_minor, currency) + ' received (not spending)' : ''].filter(Boolean).join(' · ')} onClick={() => drill({})} />
-      <Figure icon={Receipt} label='Bills' value={formatMoney(totals.bills_minor, currency)} note='Included in spent' onClick={() => drill({ kind: 'bill' })} />
+        totals.money_in_minor ? formatMoney(totals.money_in_minor, currency) + ' received (not spending)' : ''].filter(Boolean).join(' · ')} onClick={() => setFigure('net')} />
+      <Figure icon={Receipt} label='Bills' value={formatMoney(totals.bills_minor, currency)} note='Included in spent' onClick={() => setFigure('bills')} />
       <Figure icon={Repeat} label='Subscriptions' value={formatMoney(monthly, currency) + ' / month'} note={activeCount + ' active'} onClick={() => setView('subscriptions')} />
       <Figure icon={PiggyBank} label='Invested' value={formatMoney(summary.invested.amount_minor, 'INR')}
         note={summary.invested.count ? `${summary.invested.count} installment${summary.invested.count === 1 ? '' : 's'}${summary.invested.incomplete ? ' · incomplete' : ''}` : 'None this month'}
@@ -152,7 +170,7 @@ export function MoneyDashboard({ summary, ledger, monthly, activeCount, reviewCo
       <Tile title={'Where the money went in ' + monthLabel(summary.month, 'short')} label='Spending by category' link='Transactions' onLink={() => drill({ status: 'counted' })}>
         {donutParts.length ? <Suspense fallback={chartFallback}>
           <Donut parts={donutParts} total={totals.spent_minor} currency={currency} centre='spent' label={'Spending by category in ' + monthLabel(summary.month)}
-            onPick={key => key !== 'other' && drill({ status: 'counted', category: key })} />
+            onPick={key => drill({ status: 'counted', category: key })} />
         </Suspense> : <p className='breakdown-empty'>No counted spending this month.</p>}
         <p className='dash-note'>Categories come from merchant names on this computer. Alcohol counts as Food and dining.</p>
       </Tile>
@@ -175,6 +193,9 @@ export function MoneyDashboard({ summary, ledger, monthly, activeCount, reviewCo
       </Tile>
     </div>
     {children}
+    {figure && <BreakdownDialog api={api} month={summary.month} figure={figure} currency={currency} totals={totals}
+      onClose={() => setFigure(null)}
+      onOpenTransactions={() => { const wanted = figure; setFigure(null); drill(wanted === 'bills' ? { kind: 'bill', status: 'counted' } : { status: 'counted' }); }} />}
   </div>;
 }
 

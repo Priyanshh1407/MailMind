@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { CalendarClock, ChevronDown, Download, Luggage, PartyPopper, Receipt, Search, Wallet } from 'lucide-react';
 import { daysUntil, formatDay, formatMoney, monthLabel, monthlyWorking, RULE_KIND_LABELS, SUBSCRIPTION_STATUS } from '../money';
-import { OTHER, SERIES } from '../chartPalette';
+import { MORE, SERIES } from '../chartPalette';
 
 const Donut = lazy(() => import('./MoneyCharts').then(module => ({ default: module.Donut })));
 const StackedMonths = lazy(() => import('./MoneyCharts').then(module => ({ default: module.StackedMonths })));
@@ -58,7 +58,7 @@ export function SpendingCalendar({ summary, selected, onDay }) {
 }
 
 // Filters for the Transactions view; search waits for a pause in typing.
-export function TransactionFilters({ query, setQuery, categories, kinds, onExport, exporting }) {
+export function TransactionFilters({ query, setQuery, categories, kinds, onExport, exporting, children }) {
   const [search, setSearch] = useState(query.ledgerSearch || '');
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -68,6 +68,7 @@ export function TransactionFilters({ query, setQuery, categories, kinds, onExpor
   }, [search, query.ledgerSearch, setQuery]);
   const set = (key, value) => setQuery(previous => ({ ...previous, [key]: value, ledgerOffset: 0 }));
   return <div className='money-filter-bar'>
+    {children}
     <label className='money-search'><Search size={14} aria-hidden='true' /><span className='visually-hidden'>Search transactions</span>
       <input type='search' value={search} maxLength={80} placeholder='Search merchant, quote or category' onChange={event => setSearch(event.target.value)} /></label>
     <label>Category<select value={query.ledgerCategory || ''} onChange={event => set('ledgerCategory', event.target.value)}>
@@ -133,21 +134,14 @@ export function InvestmentTrend({ data }) {
   const totals = {};
   for (const row of data.trend) for (const [fund, amount] of Object.entries(row.funds || {})) totals[fund] = (totals[fund] || 0) + amount;
   const order = Object.keys(totals).sort((a, b) => totals[b] - totals[a] || a.localeCompare(b));
-  const color = fund => order.indexOf(fund) < SERIES.length ? SERIES[order.indexOf(fund)] : OTHER;
-  const fold = funds => {
-    const parts = {};
-    for (const [fund, amount] of Object.entries(funds || {})) {
-      const key = order.indexOf(fund) < SERIES.length ? fund : 'other';
-      parts[key] = (parts[key] || 0) + amount;
-    }
-    return parts;
-  };
-  const series = [...order.slice(0, SERIES.length).map(fund => ({ key: fund, label: fund, color: color(fund) })),
-    ...(order.length > SERIES.length ? [{ key: 'other', label: 'Other', color: OTHER }] : [])];
-  const rows = data.trend.map(row => ({ month: row.month, total: row.invested_minor, parts: fold(row.funds) }));
+  // Every fund its own series and slice (none folded into "Other").
+  const color = fund => SERIES[order.indexOf(fund)] || MORE;
+  const series = order.map(fund => ({ key: fund, label: fund, color: color(fund) }));
+  const rows = data.trend.map(row => ({ month: row.month, total: row.invested_minor, parts: { ...(row.funds || {}) } }));
   const counts = Object.fromEntries((data.funds || []).map(item => [item.fund, item.count]));
-  const named = key => key === 'other' ? 'Other' : key + (counts[key] ? ` · ${counts[key]} SIP${counts[key] === 1 ? '' : 's'}` : '');
-  const thisMonth = Object.entries(fold(data.trend.at(-1)?.funds)).map(([key, value]) => ({ key, label: named(key), value, color: key === 'other' ? OTHER : color(key) }));
+  const named = key => key + (counts[key] ? ` · ${counts[key]} SIP${counts[key] === 1 ? '' : 's'}` : '');
+  const thisMonth = Object.entries(data.trend.at(-1)?.funds || {}).filter(([, value]) => value)
+    .sort(([a], [b]) => order.indexOf(a) - order.indexOf(b)).map(([key, value]) => ({ key, label: named(key), value, color: color(key) }));
   return <div className='invest-charts'>
     <section className='dash-tile' aria-label='Invested by month'>
       <header><h3>Invested by month</h3></header>
