@@ -79,8 +79,9 @@ DIRECTORY = (
     ('fuel', ('indian oil', 'iocl', 'indianoil', 'hpcl', 'hindustan petroleum', 'bharat petroleum', 'bpcl', 'shell india',
               'shell petrol', 'nayara', 'jio bp', 'jio-bp', 'reliance petroleum', 'essar oil', 'petrol', 'petroleum',
               'fuel station', 'fuels', 'filling station', 'service station', 'cng station', 'ev charging')),
-    ('cabs', ('uber', 'ola cabs', 'olacabs', 'ani technologies', 'rapido', 'blusmart', 'meru', 'namma yatri', 'bluesmart')),
-    ('public_transport', ('metro rail', 'dmrc', 'bmrcl', 'mmrcl', 'mmrc', 'chennai metro', 'hyderabad metro', 'namma metro',
+    ('cabs', ('uber', 'ola', 'ola cabs', 'olacabs', 'quick ride', 'indrive', 'ani technologies', 'rapido', 'blusmart', 'meru', 'namma yatri', 'bluesmart')),
+    ('public_transport', ('metro rail', 'mumbai metro', 'metro one', 'delhi metro', 'pune metro', 'kochi metro',
+                          'nagpur metro', 'kolkata metro', 'ahmedabad metro', 'lucknow metro', 'dmrc', 'bmrcl', 'mmrcl', 'mmrc', 'chennai metro', 'hyderabad metro', 'namma metro',
                           'bmtc', 'best undertaking', 'ksrtc', 'msrtc', 'tsrtc', 'apsrtc', 'gsrtc', 'upsrtc')),
     ('travel', ('irctc', 'makemytrip', 'make my trip', 'goibibo', 'cleartrip', 'yatra', 'ixigo', 'easemytrip', 'indigo',
                 'interglobe', 'air india', 'akasa', 'spicejet', 'vistara', 'oyo', 'airbnb', 'booking com', 'agoda',
@@ -148,6 +149,53 @@ DIRECTORY = (
 )
 _COMPILED = tuple((category, tuple((word, re.compile(r'(?<![a-z0-9])' + re.escape(word) + r'(?![a-z0-9])'))
                                    for word in words)) for category, words in DIRECTORY)
+# What a ticket, ride or booking is for decides its category, whichever app
+# or operator sold it (a booking app, a cab app, a payments app, the operator
+# itself). Each rule needs a "what" word and a "ticket" word on the same line.
+_LOCAL = (r'metro(?!\s*(?:cash|shoes|brands?|mall|store))|monorail|(?:city|local|bmtc|best) bus(?:es)?|local trains?|'
+          r'suburban(?: trains?)?|uts')
+_LOCAL_TICKET = r'tickets?|bookings?|pass(?:es)?|journeys?|trips?|recharged?|cards?|qr|fares?|rides?'
+_CAB = (r'cabs?|taxis?|auto[- ]?rickshaws?|auto rides?|bike[- ]?taxis?|rides?|uber (?:go|moto|auto|premier|xl)|'
+        r'ola (?:mini|prime|auto|bike)|rapido (?:bike|auto|cab)')
+_CAB_TICKET = r'receipts?|fares?|trips?|bookings?|booked|invoices?|total|completed|summary'
+_TRAIN_FLIGHT_HOTEL = (r'trains?|railways?|irctc|flights?|airlines?|airways|air tickets?|boarding pass(?:es)?|'
+                       r'hotels?|resorts?|homestays?|hostels?|room nights?|check-?in|bus tickets?|bus bookings?|'
+                       r'sleeper|seater|volvo|pnr')
+_TRAVEL_TICKET = (r'tickets?|bookings?|booked|reservations?|confirm(?:ed|ation)|itinerary|invoices?|fares?|'
+                  r'pnr|stay|nights?|passengers?|travell?ers?|guests?')
+
+
+def _near(first, second):
+    """A `first` word and a `second` word on the same line, in either order."""
+    a, b = f'(?:{first})', f'(?:{second})'
+    return re.compile(rf'(?i)\b{a}\b[^\n]{{0,60}}?\b{b}\b|\b{b}\b[^\n]{{0,60}}?\b{a}\b')
+
+
+# The most local kind first: a metro ticket bought in a cab app is public
+# transport, and a cab booked in a travel app is a cab.
+_TRIPS = (
+    ('public_transport', (_near(_LOCAL, _LOCAL_TICKET),),
+     'A metro, local train or city bus ticket, pass or card recharge.'),
+    ('cabs', (_near(_CAB, _CAB_TICKET), re.compile(r'(?i)\bthanks for riding\b|\byour (?:ride|trip) with\b')),
+     'A cab, auto or bike-taxi ride.'),
+    ('travel', (_near(_TRAIN_FLIGHT_HOTEL, _TRAVEL_TICKET), re.compile(r'(?i)\bpnr\b|\bboarding pass\b|\bcheck-?in date\b')),
+     'A train, flight, hotel or long-distance bus booking.'),
+)
+
+
+# Sellers whose tickets take their category from the trip.
+_SELLS_TRIPS = frozenset({'public_transport', 'cabs', 'travel', 'shopping'})
+
+
+def trip_category(entry):
+    """(category, reason) for a ticket or booking, from what it is for, or None."""
+    text = f"{entry.get('subject') or ''}\n{entry.get('evidence') or ''}\n{(entry.get('body') or '')[:2000]}"
+    for category, patterns, reason in _TRIPS:
+        if any(pattern.search(text) for pattern in patterns):
+            return category, reason
+    return None
+
+
 _CARD_BILL = re.compile(r'(?i)\b(?:credit card (?:bill|payment)|card bill|payment (?:received )?towards your (?:\w+ )?credit card|'
                         r'payment\b[^\n]{0,60}?\b(?:on|towards|for) your\b[^\n]{0,30}?\bcredit card)\b')
 
@@ -176,10 +224,19 @@ def categorise(entry, choices=None):
     if is_wallet_topup(entry.get('merchant_display') or entry.get('merchant'), entry.get('payee_address')):
         return 'wallet_topups', 'Money loaded into a wallet (counted when loaded; what you buy from it may be counted too).', 'wallet'
     name = f' {merchant_key} '
-    for category, words in _COMPILED:
-        for word, pattern in words:
-            if pattern.search(name):
-                return category, f'The merchant name contains "{word}".', 'directory'
+    known = next(((category, word) for category, words in _COMPILED for word, pattern in words
+                  if pattern.search(name)), None)
+    # A ticket, ride or booking: what it is for decides, when the seller sells
+    # trips or a bit of everything (a booking, cab, payments or shopping app,
+    # or a seller with no rule). A seller that is clearly something else (a
+    # course, a cinema, a restaurant) keeps its category: "booking hotels" in a
+    # course title is not a stay.
+    if known is None or known[0] in _SELLS_TRIPS:
+        trip = trip_category(entry)
+        if trip:
+            return trip[0], trip[1], 'directory'
+    if known:
+        return known[0], f'The merchant name contains "{known[1]}".', 'directory'
     # Only money you paid out goes to Paid to people (money received is never spending).
     if entry.get('bank') and entry.get('kind') not in ('credit', 'refund') and entry.get('method') in ('upi', 'neft', 'imps', 'rtgs') and looks_like_person(
             entry.get('merchant_display') or entry.get('merchant')):

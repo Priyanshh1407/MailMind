@@ -298,7 +298,7 @@ class MigrationTests(BankAlertBase):
                             VALUES (?,'swiggy','groceries','x','x')""", (A,))
         initialize_database(path)
         with connection(path) as conn:
-            self.assertEqual(conn.execute('PRAGMA user_version').fetchone()[0], 24)
+            self.assertEqual(conn.execute('PRAGMA user_version').fetchone()[0], database.SCHEMA_VERSION)
             self.assertEqual(conn.execute('SELECT merchant,amount_minor FROM ledger_entries').fetchall()[0][:], ('Swiggy', 26500))
             self.assertEqual(conn.execute('SELECT category FROM ledger_merchant_categories').fetchone()[0], 'groceries')
             # The bank email is read again by the new reader; the receipt is not.

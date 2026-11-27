@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from src.config import Settings
-from src.database import connection
+from src.database import SCHEMA_VERSION, connection
 from src.notifier import Delivery
 from src.plan_reminders import DISCLAIMER, active, due, record, run, telegram_text
 from src.work_queue import claim_cycle, fence
@@ -105,7 +105,7 @@ class StoreTests(ApiBase):
         manager.purge(browser, Mock())
         with connection(self.settings.db_path) as conn:
             self.assertEqual(conn.execute('SELECT COUNT(*) FROM plan_reminders').fetchone()[0], 0)
-            self.assertEqual(conn.execute('PRAGMA user_version').fetchone()[0], 24)
+            self.assertEqual(conn.execute('PRAGMA user_version').fetchone()[0], SCHEMA_VERSION)
 
 
 class RunTests(ApiBase):

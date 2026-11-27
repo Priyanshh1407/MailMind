@@ -468,3 +468,15 @@ def migration_24(conn):
         'SELECT s.account_id,s.email_id,e.sender FROM ledger_scans s JOIN email_logs e '
         'ON e.account_id=s.account_id AND e.email_id=s.email_id') if bank_of(row[2])]
     conn.executemany('DELETE FROM ledger_scans WHERE account_id=? AND email_id=?', stale)
+
+
+def migration_25(conn):
+    # Tickets and bookings ("Total Fare", "booking is successful") are money
+    # records too. Emails turned away before the receipt reader knew those
+    # words are read again; nothing else is.
+    from .ledger import BOOKING, is_transaction
+    stale = [(row[0], row[1]) for row in conn.execute(
+        "SELECT s.account_id,s.email_id,e.subject,e.body FROM ledger_scans s JOIN email_logs e "
+        "ON e.account_id=s.account_id AND e.email_id=s.email_id WHERE s.status='not_transaction'")
+        if BOOKING.search(f'{row[2]}\n{row[3]}') and is_transaction(row[2], row[3])]
+    conn.executemany('DELETE FROM ledger_scans WHERE account_id=? AND email_id=?', stale)
