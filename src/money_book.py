@@ -241,6 +241,30 @@ def _text(entry, body_chars=3000):
             f"{(entry.get('body') or '')[:body_chars]}")
 
 
+# Words that mean an amount is still to be paid.
+_STILL_DUE = re.compile(r'(?i)\b(?:bill amount|amount (?:due|payable)|total due|due (?:date|on|by)|pay (?:by|before|now)|'
+                        r'please pay|payable by|minimum due|outstanding)\b')
+
+
+# "Last payment received: Rs 1,840" on a new bill is history, not this email's news.
+_PAST_PAYMENT = re.compile(r'(?i)\b(?:last|previous|earlier|prior) payment\b[^.\n]{0,60}')
+
+
+def confirms_payment(entry):
+    """True when a "bill" is really the confirmation that a bill was paid:
+    the quoted sentence says a payment was received or made (not "last
+    payment received", which a new bill mentions), or only the subject says
+    so and the quote names no amount still due ("Thanks for your payment,
+    here is your new bill" is a new bill). A card statement is never a
+    payment."""
+    evidence, subject = entry.get('evidence') or '', entry.get('subject') or ''
+    if _CARD_STATEMENT.search(_text(entry)):
+        return False
+    if _BILL_PAID.search(_PAST_PAYMENT.sub(' ', evidence)):
+        return True
+    return bool(_BILL_PAID.search(_PAST_PAYMENT.sub(' ', subject))) and not _STILL_DUE.search(evidence)
+
+
 def _decide(entry, decision, account_address):
     """Rules that need only the row itself. Returns (status, reason)."""
     if decision == 'exclude':
@@ -291,8 +315,7 @@ def build_book(rows, *, decisions=None, events=(), account_address=None, today=N
     entries = []
     for row in sorted(rows, key=lambda item: (item['occurred_at'], item['entry_id'])):
         entry = dict(row)
-        if (entry['kind'] == 'bill' and not entry.get('user_corrected')
-                and _BILL_PAID.search(f"{entry.get('subject') or ''}\n{entry.get('evidence') or ''}")):
+        if entry['kind'] == 'bill' and not entry.get('user_corrected') and confirms_payment(entry):
             # A confirmation that a bill was paid is the payment, not a second
             # bill, whatever the reader called it: it then pairs with its bill
             # (Payment of a counted bill) instead of looking like a duplicate.
