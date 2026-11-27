@@ -296,7 +296,9 @@ a bill, a bank/card debit, an investment (mutual fund units, SIP, shares, deposi
 transfer between the recipient's own accounts (including paying a credit-card bill).
 A ticket, booking or ride the recipient paid for (metro, train, bus, flight, hotel, cab,
 auto) is a purchase; its total fare is the final amount, and the app or operator that
-sold it is the merchant. Return kind "none" for adverts, offers, newsletters, declined or failed payments, and
+sold it is the merchant. An email confirming that a bill was paid ("we have received your
+payment") is a purchase, not a bill: kind "bill" is only for an amount still to be paid.
+Return kind "none" for adverts, offers, newsletters, declined or failed payments, and
 anything that does not record an actual transaction for the recipient. total_ref is
 the placeholder holding the final amount the recipient paid, was charged, was refunded
 or owes (not a discount, saving, MRP, cashback or balance). merchant is the business,

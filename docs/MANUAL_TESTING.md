@@ -66,7 +66,7 @@ Repository check: no private files or secrets found
 
 The file is named; the secret is never printed.
 
-### A2. Backend: 858 tests (about 7 minutes)
+### A2. Backend: 860 tests (about 7 minutes)
 
 ```bash
 $PY -m unittest discover -s tests -p "test_*.py" 2>&1 | tail -3
@@ -75,7 +75,7 @@ $PY -m unittest discover -s tests -p "test_*.py" 2>&1 | tail -3
 **Expected:**
 
 ```text
-Ran 858 tests in ...s
+Ran 860 tests in ...s
 
 OK
 ```
@@ -203,7 +203,7 @@ It copies only the public files (never `data/`, `.env` or credentials) into a te
 
 ```text
   "counts": {
-    "backend": "858",
+    "backend": "860",
     "frontend_browser": "61"
   },
 ```

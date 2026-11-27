@@ -80,6 +80,14 @@ OVERRULABLE = ('duplicate', 'card_check', 'price_notice', 'also_in_receipt', 'un
                'card_statement', *NEEDS_CHECK)
 BILL_PAYMENT_DAYS = 45  # a bill is usually paid within this many days of arriving
 # A credit-card statement: its purchases are counted one by one.
+# A bill that has been paid: the email confirms the payment ("We have
+# received your payment of Rs 1,840 towards your bill"). Read from the subject
+# and the quoted sentence only, since a new bill often mentions the last
+# payment further down.
+_BILL_PAID = re.compile(
+    r'(?i)\b(?:payment (?:of\b[^\n]{0,40}?)?(?:has been |was |is )?(?:received|successful|successfully (?:made|done|received)|completed|confirmed)|'
+    r'(?:received|receipt of) (?:your|the) payment|thank(?:s| you) for (?:your |the )?payment|'
+    r'(?:bill|amount|dues?) (?:has been |was |is )?(?:successfully )?paid|paid successfully|successfully paid|you(?: have)? paid)\b')
 _CARD_STATEMENT = re.compile(
     r'(?i)\b(?:credit card statement|card statement|statement (?:for|of) your (?:\w+ ){0,3}credit card|'
     r'credit card\b[^\n]{0,160}?\b(?:total|minimum) amount due|(?:total|minimum) amount due\b[^\n]{0,160}?\bcredit card)')
@@ -283,6 +291,12 @@ def build_book(rows, *, decisions=None, events=(), account_address=None, today=N
     entries = []
     for row in sorted(rows, key=lambda item: (item['occurred_at'], item['entry_id'])):
         entry = dict(row)
+        if (entry['kind'] == 'bill' and not entry.get('user_corrected')
+                and _BILL_PAID.search(f"{entry.get('subject') or ''}\n{entry.get('evidence') or ''}")):
+            # A confirmation that a bill was paid is the payment, not a second
+            # bill, whatever the reader called it: it then pairs with its bill
+            # (Payment of a counted bill) instead of looking like a duplicate.
+            entry['kind'] = 'purchase'
         entry['merchant_display'] = canonical_merchant(entry['merchant'])
         if account_address and _address(entry.get('sender')) == account_address:
             from .ledger import merchant_from_sender

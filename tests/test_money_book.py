@@ -91,6 +91,26 @@ class DuplicateTests(unittest.TestCase):
         self.assertEqual(status[rows[2]['entry_id']], ('not_counted', 'card_statement'))
         self.assertEqual(month_calculation(book.entries, 'INR')['spent']['amount_minor'], 184000)
 
+    def test_a_payment_confirmation_read_as_a_bill_still_settles_the_bill(self):
+        # Found in use: the AI called "We have received your payment" a bill,
+        # so the payment looked like a second copy of the bill.
+        rows = [row('Tata Power', 184000, kind='bill', subject='Your Tata Power electricity bill',
+                    evidence='Bill amount: Rs 1,840', body='Bill amount: Rs 1,840. Due date: 20 December 2026.'),
+                row('Tata Power', 184000, kind='bill', subject='Payment received - Tata Power',
+                    evidence='We have received your payment of Rs 1,840 towards your Tata',
+                    body='Thank you. We have received your payment of Rs 1,840 towards your bill.')]
+        book, status = decided(rows)
+        self.assertEqual(status[rows[0]['entry_id']], ('counted', 'spent'))
+        self.assertEqual(status[rows[1]['entry_id']], ('not_counted', 'pays_bill'))
+        self.assertEqual(month_calculation(book.entries, 'INR')['spent']['amount_minor'], 184000)
+
+    def test_a_new_bill_that_mentions_the_last_payment_is_still_a_bill(self):
+        rows = [row('Tata Power', 210000, kind='bill', subject='Your December electricity bill',
+                    evidence='Bill amount: Rs 2,100',
+                    body='Bill amount: Rs 2,100. Last payment received: Rs 1,840 on 2 Nov. Thank you for your payment.')]
+        book, status = decided(rows)
+        self.assertEqual((book.entries[0]['kind'], status[rows[0]['entry_id']]), ('bill', ('counted', 'spent')))
+
 
 class NotSpendingTests(unittest.TestCase):
     def test_card_checks_pair_with_their_own_refund(self):
