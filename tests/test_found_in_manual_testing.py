@@ -223,3 +223,106 @@ class PaidByTests(LedgerBase):
             conn.execute('INSERT INTO accounts(account_id) VALUES (?) ON CONFLICT DO NOTHING', (A,))
             conn.execute("""INSERT INTO plan_reminders(account_id,reminder_key,kind,title,body,event_day,created_at)
                             VALUES (?,'card_bill:x:5','card_bill','t','b','2026-12-28','x')""", (A,))
+
+
+class CardBillFromAnySenderTests(LedgerBase):
+    """C1 to C3 were missing from Credit cards (27 Nov 2026): a rule for the
+    sender's name turned the statement into a transfer, the payment's "credit
+    card" was on the next line, the card's bank was taken from the sender's
+    display name, and the card purchase had no payment method."""
+
+    SENDER = 'Test Sender <fixture.tester@gmail.com>'
+
+    def setUp(self):
+        super().setUp()
+        self.seed('c1', sender=self.SENDER, subject='Your ICICI credit card statement',
+                  body='Your credit card statement is ready. Total Amount Due: Rs. 6,200.00.\n'
+                       'Minimum Amount Due: Rs. 310.00. Payment Due Date: 2 December 2026.',
+                  created_at='2026-11-27T14:44:10.000000Z')
+        self.seed('c2', sender=self.SENDER, subject='Payment received',
+                  body='Thank you. We have received your payment of Rs 6,200.00 towards your ICICI\ncredit card.',
+                  created_at='2026-11-27T14:44:33.000000Z')
+        self.seed('c3', sender=self.SENDER, subject='Transaction alert',
+                  body='Rs 1,250.00 spent on your ICICI Bank credit card ending 4321 at AMAZON on\n28 Nov 2026.',
+                  created_at='2026-11-27T14:44:51.000000Z')
+
+        def extract(contents, recorder, guard):
+            key = re.findall(r'\[(AMOUNT_\d+)\]', contents)[0]
+            evidence = re.search(r'[^.|\n]*\[' + key + r'\][^.|\n]*', contents).group(0).strip()
+            # The payment as a model may call it: a purchase from the bank.
+            merchant = 'ICICI' if 'received your payment' in contents else 'AMAZON'
+            return {'kind': 'purchase', 'total_ref': key, 'merchant': merchant, 'renews_on': None, 'period': 'none',
+                    'evidence': evidence}, 'gemini'
+        for _ in range(3):
+            self.scan(extract)
+        from src.payee_rules import set_rule
+        with connection(self.settings.db_path) as conn:
+            # The answer given in Teach MailMind: "Test Sender" is my own accounts.
+            set_rule(conn, A, payee_key='test sender', name='Test Sender', kind='transfer', category='self_transfer')
+
+    def summary(self):
+        from src.ledger_store import ledger_summary
+        with connection(self.settings.db_path) as conn:
+            return ledger_summary(conn, A, '2026-11', today=date(2026, 11, 27))
+
+    def test_the_statement_stays_a_card_bill_and_the_payment_marks_it_paid(self):
+        cards = self.summary()['cards']
+        self.assertEqual([(bill['issuer'], bill['status'], bill['total_minor'], bill['due_on'], bill['paid_minor'])
+                          for bill in cards['bills']],
+                         [('ICICI Bank', 'paid', 620000, '2026-12-02', 620000)])
+        self.assertIsNone(cards['next_due'])
+        self.assertEqual(cards['bill_payments'], 1)
+        self.assertEqual([statement['issuer'] for statement in cards['statements']], ['ICICI Bank'])
+
+    def test_the_card_purchase_is_spent_by_card_and_paying_the_bill_is_not_spending(self):
+        summary = self.summary()
+        self.assertEqual((summary['cards']['count'], summary['cards']['spent_minor']), (1, 125000))
+        self.assertEqual(summary['totals']['INR']['spent_minor'], 125000)  # only the purchase; neither the bill nor its payment
+        with connection(self.settings.db_path) as conn:
+            book = {entry['email_id']: entry for entry in load_book(conn, A).entries}
+        self.assertEqual((book['c2']['kind'], book['c2']['category'], book['c2']['status']),
+                         ('transfer', 'card_payment', 'not_counted'))
+        self.assertEqual((book['c1']['reason'], book['c1']['category'], book['c1']['method']),
+                         ('card_statement', 'card_payment', None))
+        self.assertEqual(book['c3']['method'], 'card')
+
+
+class CardWordsTests(unittest.TestCase):
+    def test_the_cards_bank_is_read_from_the_email_not_the_senders_name(self):
+        from src.card_bills import issuer
+        for subject, body, expected in (
+                ('Your ICICI credit card statement', '', 'ICICI Bank'),
+                ('Payment received', 'Thank you for your payment towards your HDFC\nBank credit card.', 'HDFC Bank'),
+                ('Statement', 'Your Union Bank of India credit card statement.', 'Union Bank of India'),
+                ('Statement', 'Your Bank of India credit card statement.', 'Bank of India'),
+                ('Statement', 'Your SBI Card statement is ready.', 'SBI Card'),
+                ('Your credit card statement', 'Total Amount Due: Rs 500.', 'Test Sender')):
+            with self.subTest(body=body or subject):
+                self.assertEqual(issuer({'sender': 'Test Sender <t@gmail.com>', 'subject': subject, 'body': body,
+                                         'merchant_display': 'Test Sender'}), expected)
+        # A real bank address decides first.
+        self.assertEqual(issuer({'sender': 'Axis Bank <alerts@axisbank.com>', 'subject': 'Your ICICI card', 'body': ''}),
+                         'Axis Bank')
+
+    def test_only_a_payment_towards_your_card_is_a_card_bill_payment(self):
+        from src.money_book import CARD_BILL_PAID
+        for text in ('We have received your payment of Rs 6,200.00 towards your ICICI credit card.',
+                     'Thank you for your payment of Rs 500 towards your credit card ending 1234.'):
+            self.assertTrue(CARD_BILL_PAID.search(text), text)
+        for text in ('Rs 1,250 spent on your ICICI Bank credit card ending 4321 at AMAZON.',
+                     'Your payment of Rs 499 on your credit card ending 1234 at Netflix was successful.',
+                     'Pay your credit card bill by 2 December.'):
+            self.assertFalse(CARD_BILL_PAID.search(text), text)
+
+    def test_the_payment_method_comes_from_the_receipts_own_words_never_a_footer(self):
+        from src.money_book import build_book
+
+        def method(body, evidence='Total Rs 500'):
+            row = {'entry_id': 1, 'email_id': 'e', 'kind': 'purchase', 'amount_minor': 50000, 'currency': 'INR',
+                   'merchant': 'Shop', 'occurred_at': '2026-11-27T08:00:00.000000Z', 'evidence': evidence,
+                   'sender': 'Shop <s@shop.example>', 'subject': 'Your order', 'body': body}
+            return build_book([row]).entries[0]['method']
+        self.assertEqual(method('Total Rs 500. Paid via UPI.'), 'upi')
+        self.assertEqual(method('Total Rs 500.', evidence='Rs 500 charged to your credit card ending 1234'), 'card')
+        self.assertIsNone(method('Total Rs 500. Thanks for shopping.'))
+        self.assertIsNone(method('Total Rs 500.' + ' ' * 700 + 'We accept UPI, cards and net banking.'))

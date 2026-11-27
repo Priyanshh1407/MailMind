@@ -26,6 +26,38 @@ from .plan_ahead import _DATE, _parse_date
 GRACE_DAYS = 5  # a payment a few days after the due date still settles that bill
 
 _DUE = re.compile(r'(?i)\b(?:payment\s+due\s+date|due\s+date|pay(?:ment)?\s+by|due\s+on|payable\s+by)\s*[:\-]?\s*(?:on\s*)?(' + _DATE + ')')
+# A card's bank, named in the statement or payment email (the sender's display
+# name is free text, and a forwarded or test email has someone else's). The
+# longer names first, so "Bank of India" is not read inside "Union Bank of India".
+_ISSUERS = (
+    ('SBI Card', r'sbi\s*card|state bank of india'), ('HDFC Bank', r'hdfc'), ('ICICI Bank', r'icici'),
+    ('Axis Bank', r'axis(?:\s+bank)?'), ('Kotak Mahindra Bank', r'kotak'), ('IndusInd Bank', r'indusind'),
+    ('IDFC FIRST Bank', r'idfc'), ('YES BANK', r'yes\s+bank'), ('RBL Bank', r'rbl'), ('IDBI Bank', r'idbi'),
+    ('Federal Bank', r'federal\s+bank'), ('AU Small Finance Bank', r'au\s+(?:small\s+finance\s+)?bank'),
+    ('Standard Chartered', r'standard\s+chartered'), ('HSBC', r'hsbc'), ('American Express', r'american\s+express|amex'),
+    ('Union Bank of India', r'union\s+bank'), ('Central Bank of India', r'central\s+bank\s+of\s+india'),
+    ('Punjab National Bank', r'punjab\s+national|pnb'), ('Bank of Baroda', r'bank\s+of\s+baroda|bob\s+card'),
+    ('Canara Bank', r'canara'), ('Indian Bank', r'indian\s+bank'), ('Bank of India', r'bank\s+of\s+india'),
+    ('OneCard', r'onecard'),
+)
+_ISSUER_PATTERNS = [(name, re.compile(rf'(?i)(?<![\w-])(?:{words})(?![\w-])')) for name, words in _ISSUERS]
+
+
+def issuer(entry):
+    """The card's bank: from the sender's address when it is a bank, else the
+    first bank the subject (then the email's start) names, else the merchant."""
+    from .bank_alerts import bank_of
+    named = bank_of(entry.get('sender'))
+    if named:
+        return named
+    for text in (entry.get('subject') or '', re.sub(r'\s+', ' ', (entry.get('body') or '')[:1500])):
+        found = [(match.start(), -len(match.group(0)), name) for name, pattern in _ISSUER_PATTERNS
+                 for match in [pattern.search(text)] if match]
+        if found:
+            return min(found)[2]
+    return entry.get('merchant_display') or entry.get('merchant')
+
+
 _MINIMUM = re.compile(r'(?i)\bmin(?:imum)?\.?\s+(?:amount\s+)?(?:due|payable)\b')
 
 
@@ -66,7 +98,7 @@ def card_bills(entries, today, local_day):
         day = local_day(statement['occurred_at'])
         due = due_date(statement)
         minimum = minimum_due(statement)
-        issuer = statement['merchant_display']
+        card = issuer(statement)
         last = (due or day).toordinal() + GRACE_DAYS
         candidates = [payment for payment in payments if payment['entry_id'] not in used
                       and day <= local_day(payment['occurred_at'])
@@ -75,13 +107,13 @@ def card_bills(entries, today, local_day):
                       and payment['amount_minor'] >= (minimum or 1)]
         # The same card's payment first; otherwise the one payment in the window, if it is the only one.
         same = [payment for payment in candidates
-                if same_payee(merchant_key(payment['merchant_display']), merchant_key(issuer))]
+                if same_payee(merchant_key(issuer(payment)), merchant_key(card))]
         paid = same[0] if same else (candidates[0] if len(candidates) == 1 and len(statements) == 1 else None)
         if paid:
             used.add(paid['entry_id'])
         status = ('paid' if paid else 'no_date' if due is None else 'overdue' if due < today else 'due')
         bills.append({
-            'email_id': statement['email_id'], 'issuer': issuer, 'currency': statement['currency'],
+            'email_id': statement['email_id'], 'issuer': card, 'currency': statement['currency'],
             'statement_day': day.isoformat(), 'due_on': due.isoformat() if due else None,
             'total_minor': statement['amount_minor'], 'minimum_minor': minimum,
             'status': status, 'days_left': (due - today).days if due else None,

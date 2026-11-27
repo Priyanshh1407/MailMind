@@ -418,10 +418,11 @@ def ledger_summary(conn, account_id, month, today=None):
                                                                     'count': 0, 'spent_minor': 0})
             item['count'] += 1
             item['spent_minor'] += entry['amount_minor']
+    from .card_bills import issuer as card_issuer
     # Credit cards: what was spent by card this month (each purchase counted on
     # its own), and the statements, which are listed but never added.
     cards = {'count': methods.get('card', {}).get('count', 0), 'spent_minor': methods.get('card', {}).get('spent_minor', 0),
-             'statements': [{'email_id': entry['email_id'], 'issuer': entry['merchant_display'],
+             'statements': [{'email_id': entry['email_id'], 'issuer': card_issuer(entry),
                              'amount_minor': entry['amount_minor'], 'currency': entry['currency'],
                              'day': _received(entry['occurred_at']).isoformat(), 'evidence': entry.get('evidence') or ''}
                             for entry in rows if entry['reason'] == 'card_statement'],

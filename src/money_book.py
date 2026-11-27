@@ -88,6 +88,11 @@ _BILL_PAID = re.compile(
     r'(?i)\b(?:payment (?:of\b[^\n]{0,40}?)?(?:has been |was |is )?(?:received|successful|successfully (?:made|done|received)|completed|confirmed)|'
     r'(?:received|receipt of) (?:your|the) payment|thank(?:s| you) for (?:your |the )?payment|'
     r'(?:bill|amount|dues?) (?:has been |was |is )?(?:successfully )?paid|paid successfully|successfully paid|you(?: have)? paid)\b')
+# "We have received your payment of Rs 6,200 towards your ICICI credit card":
+# the card's bill was paid. "towards" is the bill-payment word; a purchase
+# reads "spent on your card" or "payment on your card ... at <shop>".
+CARD_BILL_PAID = re.compile(r'(?i)\bpayment\b(?:[^.]|\.(?=\d)){0,80}?\btowards\s+your\b(?:[^.]|\.(?=\d)){0,40}?\bcredit\s+card\b')
+
 _CARD_STATEMENT = re.compile(
     r'(?i)\b(?:credit card statement|card statement|statement (?:for|of) your (?:\w+ ){0,3}credit card|'
     r'credit card\b[^\n]{0,160}?\b(?:total|minimum) amount due|(?:total|minimum) amount due\b[^\n]{0,160}?\bcredit card)')
@@ -325,6 +330,21 @@ def build_book(rows, *, decisions=None, events=(), account_address=None, today=N
             # bill, whatever the reader called it: it then pairs with its bill
             # (Payment of a counted bill) instead of looking like a duplicate.
             entry['kind'] = 'purchase'
+        if (entry['kind'] in ('purchase', 'bill') and not entry.get('user_corrected')
+                and not _CARD_STATEMENT.search(_text(entry))
+                and CARD_BILL_PAID.search(re.sub(r'\s+', ' ', _text(entry, 1500)))):
+            # Paying a card bill is money moved to the card, never spending
+            # (the card's purchases are counted one by one).
+            entry['kind'] = 'transfer'
+        if (not entry.get('method') and entry['kind'] in ('purchase', 'bill', 'subscription', 'refund')
+                and not _CARD_STATEMENT.search(_text(entry))):
+            # How it was paid, from the email's own words when no bank alert
+            # said ("spent on your credit card", "paid via UPI"): the quote and
+            # subject first, then the start of the body (not a footer listing
+            # every way a shop accepts payment).
+            from .bank_alerts import _method
+            entry['method'] = (_method(entry.get('evidence'), entry.get('subject'))
+                               or _method(re.sub(r'\s+', ' ', (entry.get('body') or '')[:600])))
         entry['merchant_display'] = canonical_merchant(entry['merchant'])
         if account_address and _address(entry.get('sender')) == account_address:
             from .ledger import merchant_from_sender
@@ -337,7 +357,14 @@ def build_book(rows, *, decisions=None, events=(), account_address=None, today=N
             from .payee_rules import apply_rule, rule_for
             rule = rule_for(payee_rules, entry['merchant_key'], entry.get('payee_address'))
             if rule:
+                kind = entry['kind']
                 apply_rule(entry, rule)
+                if kind == 'bill' and _CARD_STATEMENT.search(_text(entry)):
+                    # A card statement stays a statement: its own words decide,
+                    # whatever the sender's name was taught as (its bill must
+                    # still be paid on time).
+                    entry['kind'] = 'bill'
+                    entry['merchant_display'] = canonical_merchant(entry['merchant'])
                 entry['merchant_key'] = merchant_key(entry['merchant_display'])
         entry['decision'] = decisions.get(('entry', entry['email_id']))
         entry['status'], entry['reason'] = _decide(entry, entry['decision'], account_address)

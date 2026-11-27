@@ -209,6 +209,9 @@ def categorise(entry, choices=None):
     merchant key to the category you chose for it."""
     choices = choices or {}
     merchant_key = entry.get('merchant_key') or _key(entry.get('merchant_display') or entry.get('merchant'))
+    if entry.get('reason') == 'card_statement':
+        # A card statement is a card bill whatever its sender was put in.
+        return 'card_payment', 'A credit-card statement: its purchases are counted one by one.', 'kind'
     if merchant_key in choices:
         category = choices[merchant_key]
         return category, f'You put every payment from {entry.get("merchant_display") or entry.get("merchant")} in {LABELS[category]}.', 'you'
@@ -216,7 +219,8 @@ def categorise(entry, choices=None):
     if kind == 'investment' or entry.get('reason') == 'investment':
         return 'investments', 'An investment: money still yours, not spending.', 'kind'
     if kind == 'transfer' or entry.get('reason') == 'transfer':
-        text = f"{entry.get('evidence') or ''} {entry.get('subject') or ''}"
+        text = re.sub(r'\s+', ' ', f"{entry.get('evidence') or ''} {entry.get('subject') or ''} "
+                                     f"{(entry.get('body') or '')[:1500]}")
         if _CARD_BILL.search(text):
             return 'card_payment', 'Paying a credit-card bill: the card spending itself is what counts.', 'kind'
         return 'self_transfer', 'Money moved between your own accounts.', 'kind'
