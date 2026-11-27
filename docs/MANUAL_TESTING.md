@@ -672,6 +672,90 @@ Your credit card statement for the period ending 10 December 2026 is ready. Tota
 
 **Expect:** **Not counted: Credit-card statement**. Spent does not change, because the card's purchases are counted one by one.
 
+### M7b More bills and their payments
+
+Billers word "you paid" in many ways, and the AI sometimes calls a payment confirmation a "bill" (as it did with M6). Each pair below must count **once**. Every biller and amount is different, so nothing pairs with M5 or M6 by accident. Send them in order, a minute or two apart.
+
+**B1. Gas bill, then "payment was successful"**
+
+Subject `Your Mahanagar Gas bill`:
+
+```text
+Dear Customer, your Mahanagar Gas bill for November is ready. Bill amount: Rs 920. Due date: 15 December 2026.
+```
+
+Subject `Payment successful - Mahanagar Gas`:
+
+```text
+Your payment of Rs 920 to Mahanagar Gas was successful. Thank you.
+```
+
+**Expect:** the bill is **Counted as spent** (₹920, Gas). The payment shows **Payment of a counted bill**, linked to the bill. Spent goes up by 920 once.
+
+**B2. Broadband bill, then "thank you for your payment"**
+
+Subject `Your ACT Fibernet bill`:
+
+```text
+Your ACT Fibernet bill is ready. Amount payable: Rs 1,178. Pay by 10 December 2026.
+```
+
+Subject `ACT Fibernet`:
+
+```text
+Thank you for your payment of Rs 1,178 towards your ACT Fibernet account.
+```
+
+**Expect:** the bill is counted (₹1,178, Phone and internet); the payment shows **Payment of a counted bill**.
+
+**B3. A new bill that thanks you for the last payment**
+
+Subject `Thanks for your payment! Here is your new ACT Fibernet bill`:
+
+```text
+Your new ACT Fibernet bill is ready. Bill amount: Rs 1,250. Due date: 10 January 2027. Last payment received: Rs 1,178.
+```
+
+**Expect:** a new **₹1,250** payment, **Counted as spent**. It is not mistaken for a payment and does not settle anything. The "thanks for your payment" and "last payment received" are about B2.
+
+**B4. A payment with no bill in the mailbox**
+
+Subject `Payment received - Adani Electricity`:
+
+```text
+We have received your payment of Rs 2,310 towards your Adani Electricity bill. Thank you.
+```
+
+**Expect:** **₹2,310**, **Counted as spent**, once (Electricity and water). With no bill to settle, the payment itself is the spending.
+
+**B5. A card statement that thanks you for a payment**
+
+Subject `Your Axis Bank credit card statement`:
+
+```text
+Your credit card statement is ready. Thank you for your payment of Rs 5,000. Total Amount Due: Rs. 12,300.00. Minimum Amount Due: Rs. 620.00.
+```
+
+**Expect:** **Not counted: Credit-card statement**. "Thank you for your payment" never turns a statement into spending.
+
+- [ ] After B1 to B5, Spent has gone up by exactly **₹5,658** (920 + 1,178 + 1,250 + 2,310), and **Needs your check** has nothing new.
+
+**In local-only mode** every merchant is "Test Sender", because there is no AI to read the biller's name. The pairs still match, because each pair shares its amount, but the bills show **Not categorised yet**.
+
+### M7c Tickets, rides and bookings
+
+A ticket says "Total Fare" or "booking confirmed", not "paid", and its category comes from what it is for, whichever app sold it.
+
+| Subject | Body | Expect |
+| --- | --- | --- |
+| `Your metro ticket is booked` | `Your Rapido metro QR ticket is booked. From: Station A To: Station B. Ticket Fare: Rs 40. Total Fare: Rs 40.` | ₹40, **Public transport** (not Cabs, although Rapido sold it) |
+| `Your Ola ride receipt` | `Thanks for riding with Ola. Ride completed. Base fare: Rs 120. Total Fare: Rs 186. Paid by UPI.` | **₹186** (the total, not the base fare), **Cabs and auto** |
+| `Your IndiGo booking is confirmed` | `Your IndiGo flight 6E 123 from Mumbai to Goa is booked. PNR: TEST12. 1 passenger. Total Fare: Rs 4,350.` | ₹4,350, **Travel** |
+| `Your hotel booking is confirmed` | `Your OYO hotel booking is confirmed. Check-in date: 20 December 2026. 2 nights. Total Amount: Rs 2,640.` | ₹2,640, **Travel** |
+
+- [ ] Each is **Counted as spent** with the amount shown; Spent goes up by ₹7,216 in all.
+- [ ] A fare advert ("Fares starting at Rs 99, book now") sent the same way is **not** counted.
+
 ### M8 Teach MailMind (asked once, never again)
 
 **Subject:** `Thank you for your purchase`
