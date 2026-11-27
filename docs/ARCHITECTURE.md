@@ -68,7 +68,7 @@ FastAPI owns:
 - the security signals backfill, scam reports, the Money tab, Ask, Follow-ups and the daily brief (routes in `api/signals.py`, `api/risk.py`, `api/ledger.py`, `api/questions.py`, `api/follow_ups.py`, `api/briefs.py`); and
 - explicit recovery for unfinished tasks and ambiguous notification delivery.
 
-The API opens/migrates schema version 26 and lazily initializes heavy or optional services. Recent migrations only ever re-read the emails a new rule would decide differently (25: tickets and bookings; 26: credit-card statements), so an upgrade never re-sends a whole mailbox to a provider.
+The API opens/migrates schema version 27 and lazily initializes heavy or optional services. Recent migrations only ever re-read the emails a new rule would decide differently (25: tickets and bookings; 26: credit-card statements; 27 only widens the reminder kinds for credit-card bills), so an upgrade never re-sends a whole mailbox to a provider.
 
 Every request runs inside `manager.guard(context)`, which checks the account and generation and opens a transaction. Writes use `BEGIN IMMEDIATE`; pure reads pass `readonly=True` and use `BEGIN DEFERRED` with `PRAGMA query_only=ON`, so a dashboard read takes a WAL snapshot instead of queueing behind the worker for the write lock (see [performance](PERFORMANCE.md#concurrent-dashboard-reads)). Long work such as a provider call or an embedding search never runs inside a transaction: the account is checked before and after it instead.
 

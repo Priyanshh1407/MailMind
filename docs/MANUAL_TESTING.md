@@ -27,7 +27,7 @@ PY=./venv/Scripts/python.exe
 
 **If you have activated the environment** (`source venv/Scripts/activate`, which shows `(venv)` in the prompt), you can type `python` wherever this guide says `$PY`. For example: `python -m scripts.check_repository`.
 
-**Back up first.** MailMind upgrades its database to schema 26 on its first start after this update; it keeps every row. To keep a copy anyway, stop MailMind and copy the `data` folder.
+**Back up first.** MailMind upgrades its database to schema 27 on its first start after this update; it keeps every row. To keep a copy anyway, stop MailMind and copy the `data` folder.
 
 **Feature switches.** For Part C, make sure `.env` has these lines, then run `start_all.bat` again:
 
@@ -66,7 +66,7 @@ Repository check: no private files or secrets found
 
 The file is named; the secret is never printed.
 
-### A2. Backend: 885 tests (about 7 minutes)
+### A2. Backend: 895 tests (about 7 minutes)
 
 ```bash
 $PY -m unittest discover -s tests -p "test_*.py" 2>&1 | tail -3
@@ -75,7 +75,7 @@ $PY -m unittest discover -s tests -p "test_*.py" 2>&1 | tail -3
 **Expected:**
 
 ```text
-Ran 885 tests in ...s
+Ran 895 tests in ...s
 
 OK
 ```
@@ -112,7 +112,7 @@ cd frontend && npm run lint && npm run build 2>&1 | tail -1; cd ..
 
 **Expected:** lint prints no problems, and the build ends with `✓ built in ...s`.
 
-### A5. Browser tests: 63 (about 6 to 8 minutes)
+### A5. Browser tests: 66 (about 6 to 8 minutes)
 
 ```bash
 cd frontend && npx playwright test --reporter=line 2>&1 | tail -2; cd ..
@@ -121,7 +121,7 @@ cd frontend && npx playwright test --reporter=line 2>&1 | tail -2; cd ..
 **Expected:**
 
 ```text
-  63 passed (...m)
+  66 passed (...m)
 ```
 
 These run the real dashboard in Chromium against a fake API with synthetic data. If one fails, its trace is in `frontend/test-results/`; open it with `npx playwright show-trace <path to trace.zip>`.
@@ -203,8 +203,8 @@ It copies only the public files (never `data/`, `.env` or credentials) into a te
 
 ```text
   "counts": {
-    "backend": "885",
-    "frontend_browser": "63"
+    "backend": "895",
+    "frontend_browser": "66"
   },
 ```
 
@@ -924,6 +924,8 @@ Blank out names, account numbers and amounts first. A new wording can be added t
 ---
 
 ## Cleaning up
+
+**Disk space.** `python -m scripts.cleanup` lists caches and test leftovers that can go, with their sizes; nothing is removed until you add `--apply`. Add `--backups` for old database backups (the newest 2 stay, and the live database is never touched) and `--chat-history` for old Claude Code chat files of this project (the newest stays; `--keep-chats 0` removes the current one too, only after closing Claude Code).
 
 - Delete the test emails from Main's Gmail if you like. MailMind keeps its copies until you delete the account data.
 - Remove the BlueCanvas rule in **My rules** if you don't want it.

@@ -8,7 +8,7 @@
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![FastAPI](https://img.shields.io/badge/FastAPI-SQLite-009688?logo=fastapi&logoColor=white)
 [![Tests](https://github.com/Priyanshh1407/MailMind/actions/workflows/tests.yml/badge.svg)](https://github.com/Priyanshh1407/MailMind/actions/workflows/tests.yml)
-![Tests](https://img.shields.io/badge/tests-885%20backend%20%C2%B7%2068%20unit%20%C2%B7%2063%20browser-2ea44f)
+![Tests](https://img.shields.io/badge/tests-895%20backend%20%C2%B7%2068%20unit%20%C2%B7%2066%20browser-2ea44f)
 ![Local first](https://img.shields.io/badge/data-stays%20on%20your%20machine-6f42c1)
 
 [The idea](#the-idea-the-ai-never-sees-your-money) · [A day with MailMind](#a-day-with-mailmind) · [Proof](#dont-trust-it-check-it) · [Try it](#try-it-in-one-minute) · [Under the hood](#under-the-hood) · [Docs](#documentation)
@@ -60,7 +60,7 @@ Everything else follows from that bet:
 
 <img src="docs/images/money-dashboard.png" alt="The Money dashboard: spent, net, bills, subscriptions, invested and needs-your-check figures; every category in the ring, what was counted and what was not added, coming up, twelve months and subscriptions" width="900"/>
 
-Receipts, bank alerts from any Indian bank, bills, refunds, subscriptions, SIPs, metro tickets, cab rides and flight bookings all go into one ledger, with no bank login. Every category gets its own slice; click one and the rest fade so even ₹40 of metro rides is visible. A bill counts once, even when the biller emails you three times about it. A credit-card statement is listed but never added, because its purchases are already counted one by one. [The Money design →](docs/MONEY.md)
+Receipts, bank alerts from any Indian bank, bills, refunds, subscriptions, SIPs, metro tickets, cab rides and flight bookings all go into one ledger, with no bank login. Every category gets its own slice; click one and the rest fade so even ₹40 of metro rides is visible. A bill counts once, even when the biller emails you three times about it. A credit-card statement is listed but never added, because its purchases are already counted one by one; instead, MailMind reads its due date and minimum due, reminds you 5 days before, and marks the bill paid when your payment arrives. **How you paid** splits the month into UPI, card, net banking and the rest. [The Money design →](docs/MONEY.md)
 
 **6:00 pm. Plan ahead.** Diwali is in six weeks. Last year it cost you a certain amount over your usual spending, so MailMind suggests putting aside a weekly amount now. Every payment behind that suggestion is listed. Next month's hotel booking shows up too, with its date and what it already cost.
 
@@ -109,7 +109,7 @@ MailMind runs every day on a real inbox, and that's where its hardest lessons ca
 - **Gmail sync stalled for good after a 10-day gap.** The history cursor never moved forward, and 57 emails were never saved. Now it only moves past mail that was fully handled, and it caught up in 4 cycles.
 - **Deadlines were 5 h 30 min late, and "by Friday" became Wednesday.** The AI saw UTC and got weekday arithmetic wrong. Now times are local, and MailMind works out the weekday itself.
 
-[All 62 bugs and their fixes →](docs/ENGINEERING_LOG.md)
+[All 63 bugs and their fixes →](docs/ENGINEERING_LOG.md)
 
 ## Try it in one minute
 
@@ -160,11 +160,11 @@ The launcher rebuilds the frontend whenever its source is newer than the build, 
 <summary><b>Run the tests</b></summary>
 
 ```powershell
-.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"   # 885 backend tests
+.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"   # 895 backend tests
 Set-Location frontend
 npm test              # 68 unit tests
 npm run lint
-npm run test:browser  # 63 browser scenarios against a mocked API
+npm run test:browser  # 66 browser scenarios against a mocked API
 ```
 
 The tests use synthetic or temporary data only; none reads real mail. On every push, [GitHub Actions](.github/workflows/tests.yml) runs the same suites on clean machines, replays every recorded evaluation, and refuses a push that holds a private file or anything that looks like a key. The [testing guide](docs/MANUAL_TESTING.md) lists every check with its expected output.
