@@ -66,7 +66,7 @@ Repository check: no private files or secrets found
 
 The file is named; the secret is never printed.
 
-### A2. Backend: 857 tests (about 7 minutes)
+### A2. Backend: 858 tests (about 7 minutes)
 
 ```bash
 $PY -m unittest discover -s tests -p "test_*.py" 2>&1 | tail -3
@@ -75,7 +75,7 @@ $PY -m unittest discover -s tests -p "test_*.py" 2>&1 | tail -3
 **Expected:**
 
 ```text
-Ran 857 tests in ...s
+Ran 858 tests in ...s
 
 OK
 ```
@@ -203,7 +203,7 @@ It copies only the public files (never `data/`, `.env` or credentials) into a te
 
 ```text
   "counts": {
-    "backend": "857",
+    "backend": "858",
     "frontend_browser": "61"
   },
 ```
@@ -526,7 +526,7 @@ Please confirm my delivery address by replying before <TIME> today, otherwise th
 Could you look over my resume sometime when you get a chance? No rush at all.
 ```
 
-**Expect:** one **Review** (or **Task**) action with **Deadline: No deadline detected**. It is under **Open** only, never under Due soon or Overdue.
+**Expect:** one **Review** (or **Task**) action with **Deadline: No deadline detected**. It is under **Open** only, never under Due soon or Overdue. **Where to look:** Open lists dated actions first (soonest first), then actions with no deadline, newest first, so T7 and T8 sit just below your dated actions. Use **Type** to find one quickly.
 
 ### T8 A deadline too far away to trust
 

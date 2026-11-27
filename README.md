@@ -11,7 +11,7 @@ Every answer cites the email it came from, and no amount, name or investment det
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![FastAPI](https://img.shields.io/badge/FastAPI-SQLite-009688?logo=fastapi&logoColor=white)
 [![Tests](https://github.com/Priyanshh1407/MailMind/actions/workflows/tests.yml/badge.svg)](https://github.com/Priyanshh1407/MailMind/actions/workflows/tests.yml)
-![Tests](https://img.shields.io/badge/tests-857%20backend%20%C2%B7%2068%20unit%20%C2%B7%2061%20browser-2ea44f)
+![Tests](https://img.shields.io/badge/tests-858%20backend%20%C2%B7%2068%20unit%20%C2%B7%2061%20browser-2ea44f)
 ![Local first](https://img.shields.io/badge/data-stays%20on%20your%20machine-6f42c1)
 
 [What it does](#what-it-does) · [Why it is different](#why-it-is-different) · [A quick tour](#a-quick-tour) · [The numbers](#the-numbers) · [How it works](#how-it-works) · [Quick start](#quick-start) · [Docs](#documentation)
@@ -185,7 +185,7 @@ The full setup, configuration and release checklist is in [Setup and release](do
 <summary><b>Run the tests</b></summary>
 
 ```powershell
-.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"   # 857 backend tests
+.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"   # 858 backend tests
 Set-Location frontend
 npm test            # 68 unit tests
 npm run lint

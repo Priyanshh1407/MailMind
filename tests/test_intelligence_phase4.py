@@ -280,6 +280,26 @@ class Phase4CandidateTests(Phase4Base):
             A,now=datetime(2026,9,29,tzinfo=timezone.utc),
             db_path=self.settings.db_path)["overdue"],1)
 
+    def test_new_actions_without_a_deadline_come_before_older_ones(self):
+        # Found in use: a new undated task sat at the bottom of the page,
+        # under weeks of older undated ones.
+        from src.action_center import list_actions
+        for index, email_id in enumerate(("old", "middle", "new")):
+            self.seed_email(email_id)
+            action = self.create_action(
+                email_id, title=f"Undated {email_id}", due_at=None,
+                due_precision="unknown")
+            with connection(self.settings.db_path) as conn:
+                conn.execute(
+                    "UPDATE email_actions SET created_at=? WHERE action_id=?",
+                    (f"2026-10-0{index + 1}T08:00:00.000000Z", action["action_id"]))
+        self.seed_email("dated")
+        self.create_action("dated", title="Dated")
+        titles = [row["title"] for row in list_actions(
+            A, status="open", db_path=self.settings.db_path)]
+        self.assertEqual(
+            titles, ["Dated", "Undated new", "Undated middle", "Undated old"])
+
 
 class Phase4ApiTests(Phase4Base):
     def setUp(self):

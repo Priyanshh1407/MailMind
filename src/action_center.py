@@ -193,8 +193,13 @@ def list_actions(account_id, *, status=None, due_from=None, due_to=None,
               ON analysis.account_id=a.account_id
              AND analysis.email_id=a.email_id
             WHERE {' AND '.join(clauses)}
+            -- Dated actions first, soonest first; then actions with no
+            -- deadline, newest first, so a new task is never buried under
+            -- weeks of older undated ones.
             ORDER BY CASE WHEN a.due_at IS NULL THEN 1 ELSE 0 END,
-                     a.due_at,a.action_id
+                     a.due_at,
+                     CASE WHEN a.due_at IS NULL THEN a.created_at END DESC,
+                     a.action_id
             LIMIT ? OFFSET ?""", parameters).fetchall()
         return [dict(row) for row in rows]
 
