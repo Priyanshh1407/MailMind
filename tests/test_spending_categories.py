@@ -117,7 +117,13 @@ class CategoryApiTests(ApiBase):
             self.assertEqual(sum(row['categories'].values()), by_month[row['month']], row['month'])
         self.assertEqual(sum(day['spent_minor'] for day in summary['daily']), spent)
         self.assertEqual(len(summary['daily']), 30)  # September, one row a day
-        self.assertLessEqual(len(summary['top_categories']), 5)
+        # Every category the twelve months have, largest first; none folded into "Other".
+        twelve = {}
+        for row in summary['category_trend']:
+            for key, value in row['categories'].items():
+                twelve[key] = twelve.get(key, 0) + value
+        self.assertEqual(set(summary['top_categories']), {key for key, value in twelve.items() if value})
+        self.assertEqual(summary['top_categories'], sorted(summary['top_categories'], key=lambda key: (-twelve[key], key)))
         entries = {item['email_id']: item for item in client.get('/ledger/entries').json()['entries']}
         self.assertEqual(entries['shoe']['category'], 'uncategorised')
         # One choice applies to every payment from that merchant, and undoes cleanly.

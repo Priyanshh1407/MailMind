@@ -250,6 +250,11 @@ _STILL_DUE = re.compile(r'(?i)\b(?:bill amount|amount (?:due|payable)|total due|
 _PAST_PAYMENT = re.compile(r'(?i)\b(?:last|previous|earlier|prior) payment\b[^.\n]{0,60}')
 
 
+def is_card_statement(subject, body):
+    """A credit-card statement (its total is never spending)."""
+    return bool(_CARD_STATEMENT.search(f"{subject or ''}\n{(body or '')[:3000]}"))
+
+
 def confirms_payment(entry):
     """True when a "bill" is really the confirmation that a bill was paid:
     the quoted sentence says a payment was received or made (not "last

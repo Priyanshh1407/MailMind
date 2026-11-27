@@ -11,7 +11,8 @@ week. Without a usual to compare with, the whole window total is used, and
 the suggestion says so. If your mail does not reach back to last year's
 festival, nothing is suggested.
 
-Trips. Flight, train, bus and hotel booking emails are read for the journey
+Trips. Flight, train, bus and hotel booking emails (from a travel site, or
+any booking counted under Travel, whoever sold it) are read for the journey
 or check-in date (cancelled bookings are skipped). For an upcoming trip, the
 suggestion is the average of what you spent in the seven days from
 departure on your past trips, if there are any, set aside by the week.
@@ -183,14 +184,16 @@ def find_trips(rows, local_day):
     for row in rows:
         domain = _domain(row['sender'])
         site = next((item for item in TRAVEL_DOMAINS if domain == item or domain.endswith('.' + item)), None)
-        if site is None:
+        if site is None and not row.get('provider'):
             continue
         text = re.sub(r'\s+', ' ', f"{row['subject'] or ''} {(row['body'] or '')[:20000]}")
         when = _WHEN.search(text)
         day = _parse_date(when.group(1)) if when else None
         if day is None:
             continue
-        provider = site.split('.')[0]  # 'irctc' for irctc.co.in, not 'co'
+        # 'irctc' for irctc.co.in (not 'co'); a booking from any other platform
+        # is named by its seller ("IndiGo", "OYO").
+        provider = site.split('.')[0] if site else row['provider']
         key = (provider, day)
         if _CANCELLED.search(text):
             cancelled.add(key)

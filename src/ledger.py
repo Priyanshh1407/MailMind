@@ -286,6 +286,29 @@ def extract_by_rules(sender, subject, body, received, account_address=None):
             'period': period, 'evidence': quote_around(text, total.start, total.end), 'source': 'local'}
 
 
+# A credit-card statement's own total: "Total Amount Due", never the minimum
+# due or the last payment the statement thanks you for.
+_STATEMENT_TOTAL = re.compile(r'(?i)\b(?:total (?:amount )?(?:due|payable|outstanding)|total dues|statement (?:balance|amount)|'
+                              r'(?<!minimum )amount due)\b[^0-9]{0,12}$')
+_MINIMUM = re.compile(r'(?i)\bmin(?:imum)?\.? (?:amount )?due\b[^0-9]{0,12}$')
+
+
+def statement_by_rules(sender, subject, body, received, account_address=None):
+    """A credit-card statement read on this computer, never by an AI: kind
+    "bill" with the statement's total due, so it is always listed (and never
+    added: its purchases are counted one by one)."""
+    text = normalize_text(f'{subject}\n{body}', limit=40000)
+    amounts = find_amounts(text)
+    total = next((amount for amount in amounts if _STATEMENT_TOTAL.search(text[max(0, amount.start - 40):amount.start])
+                  and not _MINIMUM.search(text[max(0, amount.start - 40):amount.start])), None)
+    if total is None:
+        entry = extract_by_rules(sender, subject, body, received, account_address)
+        return {**entry, 'kind': 'bill'} if entry else None
+    return {'kind': 'bill', 'amount_minor': total.minor, 'currency': total.currency,
+            'merchant': merchant_from_sender(sender, account_address), 'renews_on': None, 'period': None,
+            'evidence': quote_around(text, total.start, total.end), 'source': 'local'}
+
+
 # --- the cloud step ------------------------------------------------------------
 
 SYSTEM_INSTRUCTION = '''You read one email that may record a payment. Amounts in it are hidden

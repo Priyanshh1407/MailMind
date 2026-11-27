@@ -24,14 +24,45 @@ from src.risk_analysis import (HIGH_BAND, MEDIUM_BAND, WEIGHTS_PATH, collect_fin
 ROOT = Path(__file__).resolve().parents[1]
 BENCHMARK = ROOT / 'fixtures' / 'phishing_benchmark' / 'emails.json'
 REPORT = ROOT / 'docs' / 'RISK_EVALUATION.md'
-VERSION = 'risk-v1'
+VERSION = 'risk-v2'
+# risk-v2 adds checks on top of risk-v1 without moving it: the v1 bias and
+# weights below stay exactly as fitted, and only the new checks are fitted with
+# them held fixed. A refit of everything let the new single-signal examples
+# raise the bias, which flagged every legitimate security notice (one urgency
+# word was enough); held fixed, the old families score as before.
+BASE = {'bias': -1.3957, 'weights': {
+    'auth_dmarc_fail': 0.2646,
+    'auth_spf_fail': 0.2646,
+    'auth_dkim_fail': 0.3728,
+    'auth_missing': 0.5717,
+    'reply_to_freemail': 0.374,
+    'reply_to_mismatch': 0.0,
+    'brand_name_on_freemail': 0.4302,
+    'lookalike_sender': 0.934,
+    'lookalike_link': 0.5634,
+    'punycode_domain': 0.0,
+    'link_text_mismatch': 0.2771,
+    'shortened_link': 0.2322,
+    'ip_address_link': 0.1408,
+    'otp_or_pin_request': 0.1475,
+    'upi_collect_lure': 0.2235,
+    'kyc_lure': 0.1346,
+    'account_threat': 0.6859,
+    'prize_lure': 0.2235,
+    'fee_lure': 0.6885,
+    'gift_card_request': 0.278,
+    'credential_request': 0.4141,
+    'urgency_pressure': 0.5398,
+    'hidden_text': 0.0717,
+}}
 SIGNALS = (
     'auth_dmarc_fail', 'auth_spf_fail', 'auth_dkim_fail', 'auth_missing',
     'reply_to_freemail', 'reply_to_mismatch', 'brand_name_on_freemail',
     'lookalike_sender', 'lookalike_link', 'punycode_domain',
     'link_text_mismatch', 'shortened_link', 'ip_address_link',
     'otp_or_pin_request', 'upi_collect_lure', 'kyc_lure', 'account_threat', 'prize_lure', 'fee_lure',
-    'gift_card_request', 'credential_request', 'urgency_pressure', 'hidden_text',
+    'gift_card_request', 'credential_request', 'money_transfer_request', 'ai_instruction', 'urgency_pressure',
+    'hidden_text',
 )
 GROUPS = {
     'Sender authentication (SPF/DKIM/DMARC)': ('auth_dmarc_fail', 'auth_spf_fail', 'auth_dkim_fail', 'auth_missing'),
@@ -41,6 +72,8 @@ GROUPS = {
     'Lures (OTP, UPI, KYC, prizes, fees, credentials)': (
         'otp_or_pin_request', 'upi_collect_lure', 'kyc_lure', 'account_threat', 'prize_lure', 'fee_lure',
         'gift_card_request', 'credential_request'),
+    'Money to a named account or UPI ID': ('money_transfer_request',),
+    'Instructions aimed at an AI': ('ai_instruction',),
     'Urgency': ('urgency_pressure',),
     'Hidden text': ('hidden_text',),
 }
@@ -61,10 +94,15 @@ def load_cases():
     return cases
 
 
-def fit(cases, excluded=()):
-    """Projected gradient descent: L2-regularised logistic loss, weights >= 0."""
+def fit(cases, excluded=(), base=BASE):
+    """Projected gradient descent: L2-regularised logistic loss, weights >= 0.
+    Checks and the bias in `base` are held at their values; the other checks
+    are fitted (`base=None` fits everything from zero)."""
     names = [name for name in SIGNALS if name not in excluded]
-    weights, bias = dict.fromkeys(names, 0.0), 0.0
+    fixed = {name: value for name, value in (base or {}).get('weights', {}).items() if name in names}
+    weights = {name: fixed.get(name, 0.0) for name in names}
+    bias = base['bias'] if base else 0.0
+    free = [name for name in names if name not in fixed]
     for _ in range(STEPS):
         grad, grad_bias = dict.fromkeys(names, 0.0), 0.0
         for case in cases:
@@ -75,8 +113,9 @@ def fit(cases, excluded=()):
                 if name in case['signals_fired']:
                     grad[name] += error
         count = len(cases)
-        bias -= RATE * grad_bias / count
-        for name in names:
+        if not base:
+            bias -= RATE * grad_bias / count
+        for name in free:
             weights[name] = max(0.0, weights[name] - RATE * (grad[name] / count + L2 * weights[name]))
     return {'version': VERSION, 'bias': round(bias, 4), 'weights': {name: round(value, 4) for name, value in weights.items()}}
 
@@ -113,7 +152,12 @@ def write_report(cases, model):
              'Each template appears as an HTML email and as a plain-text email.',
              '- The split is **by template**: no test email shares wording with a training email.',
              f'- Score: logistic regression over the findings, weights >= 0, L2 {L2}. '
-             f'Bands: high >= {HIGH_BAND}, medium >= {MEDIUM_BAND}.', '',
+             f'Bands: high >= {HIGH_BAND}, medium >= {MEDIUM_BAND}.',
+             f'- {VERSION}: the risk-v1 bias and weights are held fixed and only the checks added since (money to a named '
+             'account or UPI ID, instructions aimed at an AI) are fitted, so adding them never changes how earlier '
+             'families score. A refit of everything flagged every legitimate security notice.',
+             '- One finding is decisive on its own: instructions aimed at an AI always score at least medium '
+             f'({MEDIUM_BAND}), whatever the weights say.', '',
              '## Test results', '',
              '| Flag when | Precision | Recall | F1 | False-positive rate |',
              '| --- | ---: | ---: | ---: | ---: |']
@@ -129,7 +173,8 @@ def write_report(cases, model):
         flagged = sum(1 for case in group if score(case, model) >= MEDIUM_BAND)
         lines.append(f'| {family} | {label} | {len(group)} | {flagged} |')
     lines += ['', '## What each check contributes (ablation)', '',
-              'Each row refits the model without one group of checks and scores the same test split. '
+              'Each row refits the whole model from zero without one group of checks (the first row is the model in use) '
+              'and scores the same test split. '
               'The checks overlap on purpose (defense in depth), so at the medium threshold most single groups can '
               'be removed without losing a case; the high-threshold recall shows how much each group adds to confidence.', '',
               '| Without | Recall (medium+) | False-positive rate (medium+) | Recall (high) |',
@@ -139,8 +184,8 @@ def write_report(cases, model):
         lines.append(f'| {name} | {pct(medium["recall"])} | {pct(medium["fpr"])} | {pct(high["recall"])} |')
     row('(all checks)', model)
     for group, names in GROUPS.items():
-        row(group, fit(train, excluded=names))
-    auth_only = fit(train, excluded=[name for name in SIGNALS if not name.startswith('auth_')])
+        row(group, fit(train, excluded=names, base=None))
+    auth_only = fit(train, excluded=[name for name in SIGNALS if not name.startswith('auth_')], base=None)
     m = metrics(test, auth_only, MEDIUM_BAND)
     lines += ['', f'Authentication alone (SPF/DKIM/DMARC only) catches {pct(m["recall"])} of test phishing: '
               'attackers who register their own lookalike domain (`hdfcbank-alerts.com`) or send from Gmail pass '

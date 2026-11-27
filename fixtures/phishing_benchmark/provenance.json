@@ -2,16 +2,16 @@
  "name": "MailMind synthetic phishing benchmark",
  "license": "CC0-1.0",
  "generator": "scripts/build_phishing_benchmark.py",
- "cases": 178,
- "templates": 33,
+ "cases": 226,
+ "templates": 45,
  "counts": {
   "train": {
-   "phishing": 60,
-   "legit": 60
+   "phishing": 80,
+   "legit": 72
   },
   "test": {
-   "phishing": 26,
-   "legit": 32
+   "phishing": 34,
+   "legit": 40
   }
  },
  "notes": "Synthetic messages written for this project. Brands appear only as impersonation targets or as legitimate senders; no real customer data. The train/test split is by template."

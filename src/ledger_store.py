@@ -145,10 +145,16 @@ def scan_ledger(manager, context, token, *, fence, guard, extract, recorder_fact
             counts['not_transaction'] += 1
             continue
         entry, failure = None, None
+        from .money_book import is_card_statement
+        if is_card_statement(row['subject'], row['body']):
+            # A credit-card statement is read here, never by an AI, so it is
+            # always listed (as not added) whatever a provider would answer.
+            from .ledger import statement_by_rules
+            entry = statement_by_rules(row['sender'], row['subject'], row['body'], received, context.account_id)
         last = _LAST_CLOUD_CALL.get(context.account_id, float('-inf'))
         from .investment_privacy import investment_record
         private = investment_record(row['sender'], row['subject'], row['body']) is not None
-        if extract is not None and not settings.local_only and not private:
+        if entry is None and extract is not None and not settings.local_only and not private:
             if cloud_used or monotonic() - last < LEDGER_CLOUD_INTERVAL:
                 counts['scanned'] -= 1
                 continue  # this receipt waits for a later cycle's cloud slot
@@ -379,9 +385,9 @@ def ledger_summary(conn, account_id, month, today=None):
                 spent[entry['category']] = spent.get(entry['category'], 0) + entry['amount_minor']
                 twelve[entry['category']] = twelve.get(entry['category'], 0) + entry['amount_minor']
         category_trend.append({'month': label, 'categories': spent})
-    # The five largest categories over the twelve months keep one colour in
-    # every chart; everything else is drawn as "Other".
-    top_categories = [key for key, _amount in sorted(twelve.items(), key=lambda pair: (-pair[1], pair[0]))][:5]
+    # Every category of the twelve months, largest first: each keeps one colour
+    # in every chart (its place in this order), and none is folded into "Other".
+    top_categories = [key for key, _amount in sorted(twelve.items(), key=lambda pair: (-pair[1], pair[0]))]
     month_start, month_end = month_bounds(month)
     first_day = date.fromisoformat(month + '-01')
     last_day = (date(first_day.year + (first_day.month == 12), first_day.month % 12 + 1, 1) - timedelta(days=1))
@@ -420,7 +426,7 @@ def ledger_summary(conn, account_id, month, today=None):
                          'unstated': invested['unstated'], 'incomplete': invested['incomplete'] is not None,
                          'problems': len(invested['problems']),
                          'needs_check': invested['unverified'] + len(invested['unrecognised']) + len(invested['problems'])},
-            'merchants': sorted(merchants.values(), key=lambda item: (-item['spent_minor'], item['merchant']))[:10],
+            'merchants': sorted(merchants.values(), key=lambda item: (-item['spent_minor'], item['merchant'])),
             'calculation': month_calculation(rows, currency),
             'by_category': by_category(rows, currency),
             'category_trend': category_trend,
@@ -496,6 +502,15 @@ def plan_ahead(conn, account_id, today=None):
     rows = [dict(row) for row in conn.execute(
         f'SELECT email_id,sender,subject,substr(body,1,20000) AS body,created_at FROM email_logs WHERE account_id=? AND ({clauses})',
         (account_id, *[f'%{domain}%' for domain in TRAVEL_DOMAINS]))]
+    # A booking from any platform: a payment counted under Travel (a flight,
+    # train, hotel or bus booking, whoever sold it). Its seller names the trip.
+    known = {row['email_id'] for row in rows}
+    for entry in book.entries:
+        if (entry['category'] == 'travel' and entry['status'] == 'counted' and entry['email_id'] not in known):
+            known.add(entry['email_id'])
+            rows.append({'email_id': entry['email_id'], 'sender': entry.get('sender'), 'subject': entry.get('subject'),
+                         'body': (entry.get('body') or '')[:20000], 'created_at': entry['occurred_at'],
+                         'provider': entry['merchant_display']})
     installments, schedules, _problems, _unrecognised, _orders = load_investments(conn, account_id)
     return plan(context, book.subscriptions, installments, schedules, find_trips(rows, _received))
 

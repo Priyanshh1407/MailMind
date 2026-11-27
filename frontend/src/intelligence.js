@@ -85,6 +85,8 @@ const RISK_SIGNALS = {
   fee_lure: 'Fee to release something',
   gift_card_request: 'Asks for gift cards',
   credential_request: 'Asks to verify login details',
+  money_transfer_request: 'Asks you to send money to an account',
+  ai_instruction: 'Gives orders to an AI assistant',
   urgency_pressure: 'Time pressure',
   hidden_text: 'Hidden text',
 };

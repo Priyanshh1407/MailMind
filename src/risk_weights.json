@@ -1,5 +1,5 @@
 {
- "version": "risk-v1",
+ "version": "risk-v2",
  "bias": -1.3957,
  "weights": {
   "auth_dmarc_fail": 0.2646,
@@ -23,6 +23,8 @@
   "fee_lure": 0.6885,
   "gift_card_request": 0.278,
   "credential_request": 0.4141,
+  "money_transfer_request": 0.448,
+  "ai_instruction": 0.8786,
   "urgency_pressure": 0.5398,
   "hidden_text": 0.0717
  }

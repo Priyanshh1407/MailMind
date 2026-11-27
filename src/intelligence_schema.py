@@ -480,3 +480,14 @@ def migration_25(conn):
         "ON e.account_id=s.account_id AND e.email_id=s.email_id WHERE s.status='not_transaction'")
         if BOOKING.search(f'{row[2]}\n{row[3]}') and is_transaction(row[2], row[3])]
     conn.executemany('DELETE FROM ledger_scans WHERE account_id=? AND email_id=?', stale)
+
+
+def migration_26(conn):
+    # Credit-card statements are read on this computer and always listed (as
+    # not added). Statements an AI turned away before are read again.
+    from .money_book import is_card_statement
+    stale = [(row[0], row[1]) for row in conn.execute(
+        "SELECT s.account_id,s.email_id,e.subject,e.body FROM ledger_scans s JOIN email_logs e "
+        "ON e.account_id=s.account_id AND e.email_id=s.email_id WHERE s.status='not_transaction'")
+        if is_card_statement(row[2], row[3])]
+    conn.executemany('DELETE FROM ledger_scans WHERE account_id=? AND email_id=?', stale)
