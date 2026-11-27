@@ -165,7 +165,7 @@ The browser suite uses synthetic in-browser API fixtures. It exercises account m
 
 It does not sign in to Google, read real mail, call live cloud providers, or send Telegram messages.
 
-At the 20 October 2026 verification, the frontend unit suite has 65 passing tests and the browser suite 49 passing scenarios, covering every new tab, the scam panel, the daily brief, the security report, and the shared panel design (two rows of five overview cards, pills that fit inside their cards). Lint and the production build also pass.
+At the 27 November 2026 verification, the frontend unit suite has 68 passing tests and the browser suite 63 passing scenarios, covering every new tab, the scam panel, the daily brief, the security report, and the shared panel design (two rows of five overview cards, pills that fit inside their cards). Lint and the production build also pass.
 
 ## Live check
 

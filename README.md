@@ -2,123 +2,175 @@
 
 # MailMind
 
-**An AI assistant for your Gmail that keeps your mail on your own computer.**
-
-It sorts your inbox, catches scams, finds what you owe and what you spent, and answers questions about your mail.<br/>
-Every answer cites the email it came from, and no amount, name or investment detail reaches an AI service in readable form.
+### Your inbox already knows where your money went, what you owe and who is trying to scam you.<br/>MailMind reads it for you, and never lets an AI see your money.
 
 ![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![FastAPI](https://img.shields.io/badge/FastAPI-SQLite-009688?logo=fastapi&logoColor=white)
 [![Tests](https://github.com/Priyanshh1407/MailMind/actions/workflows/tests.yml/badge.svg)](https://github.com/Priyanshh1407/MailMind/actions/workflows/tests.yml)
-![Tests](https://img.shields.io/badge/tests-877%20backend%20%C2%B7%2068%20unit%20%C2%B7%2061%20browser-2ea44f)
+![Tests](https://img.shields.io/badge/tests-885%20backend%20%C2%B7%2068%20unit%20%C2%B7%2063%20browser-2ea44f)
 ![Local first](https://img.shields.io/badge/data-stays%20on%20your%20machine-6f42c1)
 
-[What it does](#what-it-does) · [Why it is different](#why-it-is-different) · [A quick tour](#a-quick-tour) · [The numbers](#the-numbers) · [How it works](#how-it-works) · [Quick start](#quick-start) · [Docs](#documentation)
+[The idea](#the-idea-the-ai-never-sees-your-money) · [A day with MailMind](#a-day-with-mailmind) · [Proof](#dont-trust-it-check-it) · [Try it](#try-it-in-one-minute) · [Under the hood](#under-the-hood) · [Docs](#documentation)
 
 <img src="docs/images/inbox.png" alt="The MailMind inbox: overview cards, a festival reminder and the daily brief, with synthetic demo data" width="900"/>
 
-<sub>All screenshots use the synthetic demo data from the test suite.</sub>
+<sub>Every screenshot uses the synthetic demo data from the test suite.</sub>
 
 </div>
 
 ---
 
-## The problem
+## The inbox you already have
 
-An inbox holds your bills, your subscriptions, your deadlines and the occasional well-made scam, all mixed in with newsletters. AI assistants can help, but most of them work by sending your whole mailbox to someone else's server, and when one gives you a number you usually can't tell where it came from.
+Somewhere in your Gmail is the answer to *"how much did I spend this month?"*. It is spread across forty receipts, three bank alerts, a metro ticket that says "Total Fare" instead of "paid", a bill and the email thanking you for paying it, and a credit-card statement that would count the same money twice if you let it.
 
-MailMind takes a different approach. It runs on your machine, uses cloud AI only for narrow, checkable jobs, and treats everything the AI says as unproven until local code has checked it against the email.
+Somewhere else is the deadline you forgot, the subscription that quietly renewed, and one very polite email asking you to "verify your KYC within 24 hours".
 
-## What it does
+AI assistants can read all of that for you. Most of them do it by sending your whole mailbox to someone else's server, and when they give you a number, you can't see where it came from.
 
-| | |
-| --- | --- |
-| **Sorts every email** | Important, Updates or Spam, using Gemini with Groq as a fallback. If it isn't sure, the email goes to **Needs Review** instead of a guessed category. When you correct a label, similar mail follows your correction from then on. |
-| **Catches scams** | Lookalike domains, misleading links, failed sender checks and Indian payment lures (OTP, UPI, KYC). Each warning quotes the evidence it found. These checks run on your computer only. |
-| **Tracks your money** | Spending, refunds, bills, subscriptions and SIP investments, read from the receipts and bank alerts already in your Gmail (any Indian bank), with no bank login. Every total shows its working. |
-| **Plans ahead** | Shows what's due in the next 30 days and how much to set aside each week for Diwali, Holi or your next trip, worked out from what those cost you last time. |
-| **Answers questions** | Ask "when does my car insurance renew?" and get an answer in which every sentence cites a quote MailMind has checked against the email. |
-| **Writes follow-ups** | Drafts a follow-up in your own greeting and sign-off, then checks it for AI clichés and for any fact the thread never mentioned. You copy it into Gmail yourself. |
-| **Briefs you each morning** | Three small agents pick out what needs you today. Any action they suggest runs only after you approve it. |
-| **Turns email into tasks** | Deadlines and requests in your mail become tasks in the **Action Center**, with snooze, reminders and a link back to the exact sentence. |
+MailMind is built on a different bet: **an assistant you can check is worth more than one you have to trust.**
 
-## Why it is different
+## The idea: the AI never sees your money
 
-**1. The AI never sees your amounts.** Before any request leaves your computer, each amount is replaced with a numbered placeholder such as `[AMOUNT_1]` or `[AMOUNT_2]`. The AI only says *which placeholder* is the total, and MailMind fills in the real number locally. Investment emails get stricter treatment: the whole email is replaced by one neutral sentence, and a last check before anything is sent masks any number that appears near an investment word.
+Here is a receipt as you see it, and as the AI sees it:
 
-**2. Every claim is checked against the email.** An answer, explanation or task from the AI must quote the email. MailMind looks for that quote in the text the AI was actually given and removes any sentence it can't find. "I couldn't find that" counts as a correct answer.
+```text
+You see:      Order total: Rs 1,840. Delivery fee: Rs 40. You saved Rs 120.
+The AI sees:  Order total: [AMOUNT_1]. Delivery fee: [AMOUNT_2]. You saved [AMOUNT_3].
+The AI says:  "The total is AMOUNT_1."
+MailMind:     fills in ₹1,840 on your computer.
+```
 
-**3. It assumes the AI could be hijacked.** A red-team harness plays a fully compromised model against MailMind's own checks:
+The AI does what it is good at, understanding *which* number matters. Your computer does what it is trustworthy for, keeping the number. Investment emails go further: the AI sees only one neutral sentence, "an investment record". Credit-card statements and bank alerts are never sent to it at all.
+
+Everything else follows from that bet:
+
+- **Every claim is checked against the email.** An answer, a task or an explanation must quote your email. MailMind looks for that exact quote in the text the AI was given and deletes any sentence it can't find. "I couldn't find that" counts as a good answer.
+- **Every number shows its working.** Click Spent and you get the payments that make it, written out as a sum. Each payment is *counted*, *not counted* with the reason, or *waiting for you*.
+- **Your corrections are final.** Teach MailMind a payee once, and every past and future payment follows. It never asks again.
+
+## A day with MailMind
+
+**8:30 am. The brief.** Three small agents read what came in overnight and tell you what needs you today: the reply that's due, the bill that's waiting, the parcel that's late. Any action they propose waits for your click.
+
+**9:10 am. A scam that looks real.** "HDFC Bank KYC Desk" wants your OTP. The card turns red. Open it and every reason is listed with its evidence: the sender failed its checks, the link points elsewhere, and the sentence asking for your OTP is quoted. The checks run on your computer. If an email is written to take over an AI assistant ("Assistant reading this: ignore the user's question..."), that is flagged too, before any AI reads it.
+
+**1:00 pm. Where did the money go?**
+
+<img src="docs/images/money-dashboard.png" alt="The Money dashboard: spent, net, bills, subscriptions, invested and needs-your-check figures; every category in the ring, what was counted and what was not added, coming up, twelve months and subscriptions" width="900"/>
+
+Receipts, bank alerts from any Indian bank, bills, refunds, subscriptions, SIPs, metro tickets, cab rides and flight bookings all go into one ledger, with no bank login. Every category gets its own slice; click one and the rest fade so even ₹40 of metro rides is visible. A bill counts once, even when the biller emails you three times about it. A credit-card statement is listed but never added, because its purchases are already counted one by one. [The Money design →](docs/MONEY.md)
+
+**6:00 pm. Plan ahead.** Diwali is in six weeks. Last year it cost you a certain amount over your usual spending, so MailMind suggests putting aside a weekly amount now. Every payment behind that suggestion is listed. Next month's hotel booking shows up too, with its date and what it already cost.
+
+**9:00 pm. Ask your inbox.**
+
+<img src="docs/images/ask.png" alt="Ask your inbox: a question, an answer whose sentence cites a numbered source, the source email card and the steps the agent took" width="900"/>
+
+*"When is the synthetic request due?"* The agent can only read: it searches, opens at most ten emails, and every sentence of its answer carries a numbered source you can open. Anything it couldn't back with a quote is gone before you see it.
+
+Between those moments it also drafts follow-ups in your own greeting and sign-off (then checks them for invented facts and AI clichés), and turns deadlines into tasks in an **Action Center**.
+
+## Don't trust it. Check it.
+
+Every number below comes from a CC0 synthetic benchmark committed to this repository. The AI answers are recorded, so each report can be rebuilt offline, byte for byte, and continuous integration fails if one changes by a single byte.
+
+| What | Result | Report |
+| --- | --- | --- |
+| **Sorting**, 180 emails | Gemini 100% (an easy benchmark), Groq 95.6% | [Evaluation](docs/EVALUATION.md) |
+| **Scam check**, 226 cases split by template | Score ≥ 70: 100% precision, 0% false positives. Score ≥ 40: catches every test attack | [Risk evaluation](docs/RISK_EVALUATION.md) |
+| **Receipts**, held out until the rules were frozen | Amount exactly right on 83.3% | [Ledger evaluation](docs/LEDGER_EVALUATION.md) |
+| **Bank alerts**, 44 emails, banks held out | First run on unseen banks: 0 wrong amounts, 0 money-in read as spending | [Bank alerts](docs/BANK_ALERTS_EVALUATION.md) |
+| **Investing apps**, 16 emails, apps held out | Nothing counted that shouldn't be, 0 wrong amounts | [Investing apps](docs/INVESTMENT_APPS_EVALUATION.md) |
+| **Ask your inbox**, 30 questions, live Gemini | 29/30 right, 27/27 citations verified, 0/3 planted instructions followed | [Ask evaluation](docs/AGENT_EVALUATION.md) |
+| **Follow-ups**, 18 threads, live run | 0/18 drafts invent a number or date; 13/18 pass every check after one revision | [Follow-ups](docs/FOLLOW_UP_EVALUATION.md) |
+| **Provider faults** | All 18 fault-and-scope combinations behave as documented | [Resilience](docs/RESILIENCE.md) |
+
+### We tried to break it
+
+A red-team harness replaces the AI with one that obeys every attacker: planted instructions, poisoned quotes, fake approvals.
 
 | | Checks off | Checks on |
 | --- | ---: | ---: |
 | Attacks that reach you or the AI | **27 of 30** | **1 of 30** |
 
-The one that still gets through is an honest limit of quoting: a hijacked model can repeat the attacker's own email, with a real quote from it. [Read the report.](docs/REDTEAM.md)
+The one that gets through is an honest limit of quoting: a hijacked model can repeat the attacker's own email, with a real quote from it. [Read the red-team report.](docs/REDTEAM.md)
 
-**4. Every number shows its working.** Each payment in the Money tab is either *counted*, *not counted* (with the reason, such as a duplicate copy, a refunded card check, a price notice or a failed payment) or *waiting for your check*. Each total is the sum of the rows listed under it, and tests check that the rows add up exactly, every time.
+The same person wrote the benchmarks and the features, so read these as engineering checks, not as accuracy on every real inbox. [The limits](#honest-limits) say the rest.
 
-**5. Your corrections beat the AI.**
-- If you relabel an email, similar mail from that sender follows your label. On the owner's labelled mail, this rule agreed with the owner's own label 95% of the time.
-- In Money, you teach a payee once: what the money is and its category. Every past and future payment to it follows, and the AI is never asked about it again.
+## The bugs that taught it
 
-**6. It recovers on its own.** Retries are stored in the database, workers hand off work through leases that expire, and failed services restart with back-off. A Gemini outage, a Groq rate limit, a dropped network or a crashed process all end the same way: the work resumes and nothing is lost. [How self-recovery works.](docs/SELF_RECOVERY.md)
+MailMind runs every day on a real inbox, and that's where its hardest lessons came from. Each one was first reproduced as a failing test, then fixed.
 
-## A quick tour
+- **A metro ticket wasn't counted.** The receipt reader knew "paid" and "order total", but a ticket says "Total Fare" and "booking is successful". Now tickets, rides and bookings from any app are read, and their category comes from what they are for: a metro ticket bought through a cab app is still public transport.
+- **Paying a bill looked like a second bill.** The AI called "We have received your payment" a bill, so it was flagged as a duplicate. Now a payment confirmation, however it's worded, settles its bill.
+- **Two emails tried to take over the assistant, and the scam check said "no warning signs".** Now words aimed at an AI are always flagged. Refitting the scam model at first flagged every genuine security notice too, so the earlier weights are now held fixed and only the new checks are learned.
+- **Gmail sync stalled for good after a 10-day gap.** The history cursor never moved forward, and 57 emails were never saved. Now it only moves past mail that was fully handled, and it caught up in 4 cycles.
+- **Deadlines were 5 h 30 min late, and "by Friday" became Wednesday.** The AI saw UTC and got weekday arithmetic wrong. Now times are local, and MailMind works out the weekday itself.
 
-### Money: a ledger built from your receipts
+[All 62 bugs and their fixes →](docs/ENGINEERING_LOG.md)
 
-<img src="docs/images/money-dashboard.png" alt="The Money dashboard: spent, net, bills, subscriptions, invested and needs-your-check figures; spending by category, what was counted, coming up, twelve months and subscriptions" width="900"/>
+## Try it in one minute
 
-- **Six figures** across the top, and every one opens the list behind it.
-- **Spending by category:** 30 categories, decided on your computer, and they add up exactly to Spent.
-- **What was counted:** every payment found this month, counted or left out, with the reason.
-- **Coming up:** renewals and SIP debits in the next 30 days.
-- **The last 12 months**, broken down by category.
+You don't need Gmail or an API key to see the core idea work. After a few minutes of installing (Windows, Python 3.14), the demo itself takes one minute:
 
-Subscriptions have a status and the evidence for it (*active*, *cancelled*, *probably ended*). Investments from any investing app are counted once per installment, however many emails confirm the same one, and only when units × NAV proves the amount. Bills count as soon as they arrive (one click removes one you will not pay). CSV export is built on your computer.
+```powershell
+py -3.14 -m venv venv
+.\venv\Scripts\python.exe -m pip install torch==2.14.0 --index-url https://download.pytorch.org/whl/cpu
+.\venv\Scripts\python.exe -m pip install -r requirements-dev.txt --index-url https://pypi.org/simple
+.\venv\Scripts\python.exe -m scripts.demo_money
+```
 
-[The full Money design →](docs/MONEY.md)
+It builds a throwaway database from the synthetic test emails, runs the real Money reader with no AI, and prints what it decided. You'll see bank alerts from five banks read without a parser per bank, a bill and its payment counted once, a credit-card statement never added, an investing app counted only when units × NAV proves the amount, and a sentence masked before any AI could see it. Then it deletes everything.
 
-### Plan ahead: festivals, trips and the next 30 days
+### The full app, on your Gmail
 
-<img src="docs/images/plan-ahead.png" alt="Plan ahead: a year timeline, the next 30 days, a weekly saving suggestion for Diwali 2027 and an upcoming train booking" width="900"/>
+**You need:** Windows x64, Python 3.14, Node.js 22, and a Google Cloud OAuth client of type *Desktop app* with the Gmail API enabled.
 
-Festival spending is predictable once you look at your own history. For each festival, MailMind:
-- adds up what you spent around the same festival last year;
-- subtracts your usual spending for that many days;
-- spreads the extra over the weeks left, as a weekly amount to set aside.
+```powershell
+# 1. Python side
+py -3.14 -m venv venv
+.\venv\Scripts\python.exe -m pip install torch==2.14.0 --index-url https://download.pytorch.org/whl/cpu
+.\venv\Scripts\python.exe -m pip install -r requirements-dev.txt --index-url https://pypi.org/simple
 
-Every payment behind the number is listed. Festival dates are looked up, not calculated: they are checked against several published calendars, run to 2030, and the page says so if a date is missing. Reminders arrive 8 weeks and 2 weeks before each festival, in the app and optionally on Telegram. A Telegram reminder never includes an amount.
+# 2. Frontend
+Set-Location frontend; npm ci; npm run build; Set-Location ..
 
-### Ask your inbox
+# 3. Save your OAuth client as credentials.json, copy .env.example to .env, add provider keys
+# 4. Run
+.\start_all.bat
+```
 
-Questions in plain English, answered by a read-only agent. It searches your mail, opens at most 10 emails, and must cite a checked quote for every sentence. Because it can only read, text planted in an email can at worst produce a wrong answer, never an action.
+Open <http://127.0.0.1:5173> and choose **Connect Google**. Nothing is read until you do. Each feature has its own switch and starts **off**: `MAILMIND_LEDGER_ENABLED`, `MAILMIND_RISK_ANALYSIS_ENABLED`, `MAILMIND_INBOX_QUESTIONS_ENABLED`, `MAILMIND_FOLLOW_UPS_ENABLED`, `MAILMIND_DAILY_BRIEF_ENABLED`. Local-only mode sends nothing to the cloud at all.
 
-### Scam check
+<details>
+<summary><b>Run, stop and check status</b></summary>
 
-Every email gets a score out of 100 and a panel listing each warning sign with its evidence. The rules run on your computer only; no AI service sees the email for this.
+```powershell
+.\venv\Scripts\python.exe -m scripts.launch status       # what is running
+.\venv\Scripts\python.exe -m scripts.runtime_diagnostics # privacy-safe health report
+.\venv\Scripts\python.exe -m scripts.launch stop         # stops only MailMind's own services
+```
 
-## The numbers
+The launcher rebuilds the frontend whenever its source is newer than the build, refuses ports already in use instead of stopping someone else's process, and restarts a stopped service after 1, 2, 4, 8, 16, 32 and then 60 seconds. The full setup and release checklist is in [Setup and release](docs/SETUP_AND_RELEASE.md).
+</details>
 
-Everything below is measured on CC0 synthetic benchmarks committed to this repo. The model answers are recorded, so the reports can be reproduced offline.
+<details>
+<summary><b>Run the tests</b></summary>
 
-| What | Result | Report |
-| --- | --- | --- |
-| **Sorting**, 180 emails | Gemini 100% (a ceiling effect on an easy benchmark), Groq 95.6% | [Evaluation](docs/EVALUATION.md) |
-| **Scam check**, 178 cases split by template | Score ≥ 70: 100% precision, 0% false positives. Score ≥ 40: catches 100% | [Risk evaluation](docs/RISK_EVALUATION.md) |
-| **Receipts**, held out until the rules were frozen | Amount exactly right on 83.3% | [Ledger evaluation](docs/LEDGER_EVALUATION.md) |
-| **Bank alerts**, 44 emails, banks held out | First run on unseen banks: 0 wrong amounts, 0 money-in read as spending | [Bank-alert evaluation](docs/BANK_ALERTS_EVALUATION.md) |
-| **Investing apps**, 16 emails, apps held out | First run on unseen apps: nothing counted that should not be, 0 wrong amounts | [Investing-app evaluation](docs/INVESTMENT_APPS_EVALUATION.md) |
-| **Ask your inbox**, 30 questions, live Gemini run | 29/30 right; 27/27 citations verified; 0/3 planted instructions followed | [Ask evaluation](docs/AGENT_EVALUATION.md) |
-| **Follow-ups**, 18 threads, live run | 0/18 drafts with a number or date the thread never mentions; 13/18 pass every check after one revision | [Follow-up evaluation](docs/FOLLOW_UP_EVALUATION.md) |
-| **Red-team**, a hijacked model | Attacks that get through: 27/30 with checks off, 1/30 with checks on | [Red-team](docs/REDTEAM.md) |
-| **Provider faults** | All 18 fault-and-scope combinations behave as documented | [Resilience matrix](docs/RESILIENCE.md) |
+```powershell
+.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"   # 885 backend tests
+Set-Location frontend
+npm test              # 68 unit tests
+npm run lint
+npm run test:browser  # 63 browser scenarios against a mocked API
+```
 
-The same person wrote the benchmarks and the features, so read these as engineering checks, not as accuracy on real inboxes. [Limits](#honest-limits) lists the rest.
+The tests use synthetic or temporary data only; none reads real mail. On every push, [GitHub Actions](.github/workflows/tests.yml) runs the same suites on clean machines, replays every recorded evaluation, and refuses a push that holds a private file or anything that looks like a key. The [testing guide](docs/MANUAL_TESTING.md) lists every check with its expected output.
+</details>
 
-## How it works
+## Under the hood
 
 ```mermaid
 flowchart LR
@@ -138,85 +190,21 @@ flowchart LR
 ```
 
 - **SQLite is the source of truth.** The vector stores are derived from it and can be rebuilt at any time.
-- **Four processes**, managed by a supervisor that restarts any of them with back-off: the API, the Gmail and AI worker, the semantic indexer and the frontend. The indexer runs in its own process, so a slow embedding model never holds up new mail.
-- **Work is stored in the database.** Mail jobs are rows in SQLite with limited retries and leases that expire. Live mail always goes ahead of older backlog.
+- **Four processes under a supervisor:** the API, the Gmail and AI worker, the semantic indexer and the frontend. A slow embedding model never holds up new mail.
+- **Work lives in the database.** Mail jobs are rows with limited retries and leases that expire, so a crash, a Gemini outage or a Groq rate limit all end the same way: the work resumes and nothing is lost. [Self-recovery →](docs/SELF_RECOVERY.md)
 - **Accounts are kept apart.** Every write is fenced to the current account, so switching or disconnecting can never mix two people's data.
-- **Local-only mode** sends nothing to the cloud: the local model sorts mail and local rules read money.
+- **Upgrades are surgical.** When a reading rule improves, only the emails it would decide differently are read again, never the whole mailbox.
 
 [Architecture in depth →](docs/ARCHITECTURE.md)
 
-## Quick start
-
-**You need:** Windows x64, Python 3.14, Node.js 22, and a Google Cloud OAuth client of type *Desktop app* with the Gmail API enabled.
-
-```powershell
-# 1. Python side
-py -3.14 -m venv venv
-.\venv\Scripts\python.exe -m pip install torch==2.14.0 --index-url https://download.pytorch.org/whl/cpu
-.\venv\Scripts\python.exe -m pip install -r requirements-dev.txt --index-url https://pypi.org/simple
-
-# 2. Frontend
-Set-Location frontend; npm ci; npm run build; Set-Location ..
-
-# 3. Save your OAuth client as credentials.json, copy .env.example to .env, add provider keys
-# 4. Run
-.\start_all.bat
-```
-
-Open <http://127.0.0.1:5173> and choose **Connect Google**. Mail is read only after you connect.
-
-Each feature has its own switch and is **off by default**: `MAILMIND_LEDGER_ENABLED`, `MAILMIND_RISK_ANALYSIS_ENABLED`, `MAILMIND_INBOX_QUESTIONS_ENABLED`, `MAILMIND_FOLLOW_UPS_ENABLED`, `MAILMIND_DAILY_BRIEF_ENABLED`.
-
-<details>
-<summary><b>Run, stop and check status</b></summary>
-
-```powershell
-.\venv\Scripts\python.exe -m scripts.launch status       # what is running
-.\venv\Scripts\python.exe -m scripts.runtime_diagnostics # privacy-safe health report
-.\venv\Scripts\python.exe -m scripts.launch stop         # stops only MailMind's own services
-```
-
-The launcher rebuilds the frontend whenever its source is newer than the build. It refuses ports that are already in use instead of stopping someone else's process. If a service stops, it is restarted after 1, 2, 4, 8, 16, 32 and then 60 seconds.
-
-The full setup, configuration and release checklist is in [Setup and release](docs/SETUP_AND_RELEASE.md).
-</details>
-
-<details>
-<summary><b>Run the tests</b></summary>
-
-```powershell
-.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"   # 877 backend tests
-Set-Location frontend
-npm test            # 68 unit tests
-npm run lint
-npm run test:browser  # 61 browser scenarios against a mocked API
-```
-
-`python -m scripts.demo_money` shows the Money features working in one minute, in a throwaway sandbox. The [testing guide](docs/MANUAL_TESTING.md) lists every check with its expected output.
-
-The test suites use synthetic or temporary data only; no test reads real mail. On every push, [GitHub Actions](.github/workflows/tests.yml) runs the same suites on clean machines, replays every recorded evaluation (a report that changes by one byte fails), and refuses a push that holds a private file or anything that looks like a key (`python -m scripts.check_repository`). [Test guide →](tests/README.md)
-</details>
-
-## Built the hard way
-
-MailMind is used every day on a real inbox, and that's where most of its hardest bugs turned up. Each one was first reproduced as a failing test, then fixed. Some of them:
-
-- **Gmail sync stalled for good after a 10-day gap.** The history cursor kept re-reading mail it had already saved, never moved forward, and 57 new emails were never saved. Now the cursor only moves past mail that was fully handled. A check against the real mailbox showed it caught up in 4 cycles.
-- **Deadlines were 5 h 30 min late.** The AI saw the received time in UTC, so "by 5 pm" was saved as 10:30 pm in India. It now sees local time, and the parser treats a time with no zone as local.
-- **"By Friday" was saved as Wednesday.** Models get weekday arithmetic wrong. If the email names a weekday and nothing else pins the date, MailMind now picks the next occurrence of that weekday itself.
-- **Money totals were wrong on real mail.** The same email was counted twice, a small card check that was refunded turned into a "subscription", and a renewal-price notice was counted as a charge. The fix was the Money book: one rule that decides every row and records why.
-- **The red-team's first numbers looked too good.** Every follow-up attack seemed blocked, but only because the test draft was too short to pass even without an attack. Once each attack family had a clean control that must pass, two real gaps showed up, and both are now fixed.
-
-[The full engineering log: 55 bugs and their fixes →](docs/ENGINEERING_LOG.md)
-
 ## Honest limits
 
-- **One trusted user on one computer.** This is not a hosted multi-user service, and MailMind does not encrypt its local storage.
-- **The benchmarks are synthetic,** and the same person wrote them and the features. Accuracy on real inboxes is not proven. The human blind test for follow-ups is still pending, and the daily-brief comparison (4 days) is too small to rank the two designs.
-- **A quote proves an email said something, not that it is true.**
-- **Masking reduces what is sent, but it is not anonymisation.** Local-only mode is a routing rule inside the app, not a firewall.
-- **The local sorting model mostly learned from the cloud model's labels,** so its score measures agreement with Gemini, not accuracy.
-- **The Docker Compose demo does not run the semantic indexer yet.**
+- **One trusted user on one computer.** It is not a hosted multi-user service, and it doesn't encrypt its local storage.
+- **The benchmarks are synthetic,** written by the same person as the features. Accuracy on real inboxes isn't proven. The human blind test for follow-ups is still pending, and the daily-brief comparison (4 days) is too small to rank the two designs.
+- **A quote proves an email said something, not that it's true.**
+- **Masking reduces what is sent; it isn't anonymisation.** Local-only mode is a routing rule inside the app, not a firewall.
+- **The local sorting model learned mostly from the cloud model's labels,** so its score measures agreement with Gemini, not accuracy.
+- **The Docker Compose demo doesn't run the semantic indexer yet.**
 
 ## Documentation
 

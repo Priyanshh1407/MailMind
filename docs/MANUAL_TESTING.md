@@ -66,7 +66,7 @@ Repository check: no private files or secrets found
 
 The file is named; the secret is never printed.
 
-### A2. Backend: 877 tests (about 7 minutes)
+### A2. Backend: 885 tests (about 7 minutes)
 
 ```bash
 $PY -m unittest discover -s tests -p "test_*.py" 2>&1 | tail -3
@@ -75,7 +75,7 @@ $PY -m unittest discover -s tests -p "test_*.py" 2>&1 | tail -3
 **Expected:**
 
 ```text
-Ran 877 tests in ...s
+Ran 885 tests in ...s
 
 OK
 ```
@@ -112,7 +112,7 @@ cd frontend && npm run lint && npm run build 2>&1 | tail -1; cd ..
 
 **Expected:** lint prints no problems, and the build ends with `✓ built in ...s`.
 
-### A5. Browser tests: 61 (about 6 to 8 minutes)
+### A5. Browser tests: 63 (about 6 to 8 minutes)
 
 ```bash
 cd frontend && npx playwright test --reporter=line 2>&1 | tail -2; cd ..
@@ -121,7 +121,7 @@ cd frontend && npx playwright test --reporter=line 2>&1 | tail -2; cd ..
 **Expected:**
 
 ```text
-  61 passed (...m)
+  63 passed (...m)
 ```
 
 These run the real dashboard in Chromium against a fake API with synthetic data. If one fails, its trace is in `frontend/test-results/`; open it with `npx playwright show-trace <path to trace.zip>`.
@@ -203,8 +203,8 @@ It copies only the public files (never `data/`, `.env` or credentials) into a te
 
 ```text
   "counts": {
-    "backend": "877",
-    "frontend_browser": "61"
+    "backend": "885",
+    "frontend_browser": "63"
   },
 ```
 
@@ -269,7 +269,7 @@ $PY -m scripts.demo_money
 2. BILLS
    Your electricity bill           Rs 1,840.00  counted (spent)
    Payment received                Rs 1,840.00  not_counted (pays_bill)
-   Your credit card statement        Rs 430.00  not_counted (card_statement)
+   Your credit card statement      Rs 8,450.00  not_counted (card_statement)
    November: spent Rs 25,202.00, of which bills Rs 1,840.00; money received Rs 45,000.00 (never spending)
 
 3. INVESTING APPS (counted only when units x NAV = amount)

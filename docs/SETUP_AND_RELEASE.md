@@ -227,7 +227,7 @@ Each rewrites its report in `docs/`; `git status` should then show no change.
 .\venv\Scripts\python.exe -m scripts.check_clean_release
 ~~~
 
-At the latest automated verification (20 November 2026), all 797 backend tests, 68 frontend unit tests and 57 browser scenarios, frontend lint, and the production build passed; the no-mock live check (`npm run test:live`) passed 42 of 42 against a copy of real data. The clean-release check passed every step from a fresh copy and newly installed environment (with the 687 backend tests at that point).
+At the latest automated verification (27 November 2026), all 885 backend tests, 68 frontend unit tests and 63 browser scenarios, frontend lint, and the production build passed, and every recorded evaluation rebuilt its report byte for byte; the no-mock live check (`npm run test:live`) passed 42 of 42 against a copy of real data. The clean-release check passed every step from a fresh copy and newly installed environment (with the 687 backend tests at that point).
 
 ## Release checklist
 
