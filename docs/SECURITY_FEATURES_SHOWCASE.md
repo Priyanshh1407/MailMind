@@ -196,6 +196,10 @@ The scam check also warns the person before any AI reads such an email. An email
 
 Money, Ask and the brief replace each amount with a numbered placeholder before any provider call and fill the real value in locally. The provider chooses which placeholder is the total without seeing a number; the evaluation recorder fails if any amount appears in a request.
 
+### A forged "payment received" cannot silence a bill
+
+A credit-card bill marked paid stops its reminders, so a payment email may settle a bill only when its sender has not failed the bank's checks and is a bank's own address or the same domain as the statement (`card_bills.can_settle`). A look-alike domain or a stranger's mailbox leaves the bill **Due**, and a test covers each case. Reminders on Telegram still name neither the card nor the amount.
+
 ## 17. Honest limits
 
 MailMind deliberately does not claim:

@@ -66,7 +66,7 @@ Repository check: no private files or secrets found
 
 The file is named; the secret is never printed.
 
-### A2. Backend: 895 tests (about 7 minutes)
+### A2. Backend: 903 tests (about 7 minutes)
 
 ```bash
 $PY -m unittest discover -s tests -p "test_*.py" 2>&1 | tail -3
@@ -75,7 +75,7 @@ $PY -m unittest discover -s tests -p "test_*.py" 2>&1 | tail -3
 **Expected:**
 
 ```text
-Ran 895 tests in ...s
+Ran 903 tests in ...s
 
 OK
 ```
@@ -203,7 +203,7 @@ It copies only the public files (never `data/`, `.env` or credentials) into a te
 
 ```text
   "counts": {
-    "backend": "895",
+    "backend": "903",
     "frontend_browser": "66"
   },
 ```
@@ -755,6 +755,78 @@ A ticket says "Total Fare" or "booking confirmed", not "paid", and its category 
 
 - [ ] Each is **Counted as spent** with the amount shown; Spent goes up by ₹7,216 in all.
 - [ ] A fare advert ("Fares starting at Rs 99, book now") sent the same way is **not** counted.
+
+### M7d Credit cards: bills, payments and how you paid
+
+Three kinds of card email, and only one of them is spending:
+
+| Email | What it is | Counted? | Paid by |
+| --- | --- | --- | --- |
+| "Rs 1,000 spent on your credit card at Amazon" | a purchase made **with** the card | **Yes**, once | **Card** |
+| "Statement: Rs 1,000 due by 15 Dec" | the bill for those purchases | No (a reminder to pay) | **Card bills and payments** |
+| "Payment of Rs 1,000 received towards your credit card" | paying the bill off, from your bank | No (money moved to the card) | **Card bills and payments** |
+
+Counting the statement or its payment as well would count the Amazon purchase two or three times.
+
+**Before you start:** if Teach MailMind ever asked about **Test Sender** and you answered "my own accounts", leave that rule in place. It proves a rule for the sender's name never turns a statement into a transfer (test R1).
+
+Send each email below from your test Gmail, in order, a minute apart.
+
+**Card bills** (Overview → **Credit cards** tile, and **Plan ahead → Credit-card bills**)
+
+| # | Subject | Body | Expect |
+| --- | --- | --- | --- |
+| CB1 | `Your HDFC Bank credit card statement` | `Your credit card statement is ready. Total Amount Due: Rs. 9,000.00. Minimum Amount Due: Rs. 450.00. Payment Due Date: 15 December 2026.` | **HDFC Bank**, **Due 15 Dec**, ₹9,000, minimum ₹450. Under the statement in the tile: "Due 15 Dec" and **Open statement**. Not added to Spent. |
+| CB2 | `Payment received` | `We have received your payment of Rs 9,000.00 towards your HDFC Bank credit card.` | CB1 turns **Paid ₹9,000 on <today>** in green, with **Open payment** (opens this email). Its reminder stops. Spent unchanged. |
+| CB3 | `Your Kotak credit card statement` | `Total Amount Due: Rs. 5,000.00. Minimum Amount Due: Rs. 250.00. Payment Due Date: 20 December 2026.` | **Kotak Mahindra Bank**, Due 20 Dec. |
+| CB4 | `Payment received` | `We have received your payment of Rs 100.00 towards your Kotak credit card.` | CB3 stays **Due**: ₹100 is below the ₹250 minimum. |
+| CB5 | `Your Axis Bank credit card statement` | `Total Amount Due: Rs. 3,000.00. Minimum Amount Due: Rs. 150.00. Payment Due Date: 20 November 2026.` | **Overdue**, in red. |
+| CB6 | `Your RBL credit card statement` | `Your credit card statement is ready. Total Amount Due: Rs. 2,000.00.` | **No due date stated**. No date is guessed and no reminder is set. |
+| CB7 | `Your Union Bank of India credit card statement` | `Total Amount Due: Rs. 1,500.00. Payment Due Date: 18 December 2026.` | Named **Union Bank of India** (not "Bank of India"). |
+| CB8 | `Your IndusInd credit card statement` | `Total Amount Due: Rs. 4,000.00. Minimum Amount Due: Rs. 200.00. Payment Due Date: 22 December 2026.` | Due 22 Dec. |
+| CB9 | `Payment received` | `We have received your payment of Rs 4,000.00 towards your ICICI credit card.` | CB8 stays **Due**: a payment to another card never settles it. |
+| CB11 | `Payment received`, sent from a **different** email address than CB3 (any other mailbox you own) | `We have received your payment of Rs 5,000.00 towards your Kotak credit card.` | CB3 stays **Due**. A payment email settles a bill only when it comes from a bank's own address or the same domain as the statement, and has not failed the sender checks. Otherwise a forged "payment received" could stop your reminders. |
+| CB10 | `Your SBI Card statement` | `Thank you for your payment of Rs 1,000. Total Amount Due: Rs. 7,000.00. Payment Due Date: 25 December 2026.` | Still a statement, **Due ₹7,000**. The thank-you line is not read as a payment. |
+
+- [ ] The tile's **Next bill due** is the soonest unpaid bill (the overdue CB5 first).
+- [ ] **Show statements and bill payments** (under the tile) opens Transactions with **Paid by: Card bills and payments**, listing CB1 to CB10 and nothing else from this section.
+- [ ] After CB1 to CB10, **Spent has not changed**.
+
+**How you paid** (Overview → **How you paid**, and **Transactions → Paid by**)
+
+| # | Subject | Body | Expect |
+| --- | --- | --- | --- |
+| PM1 | `Transaction alert` | `Rs 799.00 spent on your HDFC Bank credit card ending 1111 at FLIPKART on 30 Nov 2026.` | Counted, ₹799. **Paid by: Card**. The Credit cards tile's **Spent by card** goes up by ₹799. |
+| PM2 | `Your order is confirmed` | `Order total Rs 350. Paid via UPI.` | **Paid by: UPI**. |
+| PM3 | `Your order is confirmed` | `Order total Rs 420. Thank you for shopping with us.` | **Paid by: Not stated (receipt)**. |
+| PM4 | `Payment successful` | `Your payment of Rs 499 on your credit card ending 2222 at Netflix was successful.` | Counted as spending, **Paid by: Card**. Not a bill payment. |
+| PM5 | `Payment confirmation` | `Rs 1,200 paid using net banking to Airtel.` | **Paid by: Net banking**. |
+| PM6 | `Your order is confirmed` | `Order total Rs 300.`, then about ten lines of any text, then `We accept UPI, cards and net banking.` | **Not stated (receipt)**. A footer listing the ways a shop accepts payment never decides. |
+| PM7 | `Reminder` | `Pay your credit card bill of Rs 6,000 by 2 December.` | **Not counted: Credit-card statement**, and listed under **Card bills and payments**. A reminder to pay the card is the same purchases again, never spending. It does not settle any bill. |
+| PM8 | `Your electricity bill` | `Your electricity bill of Rs 640 is due on 5 December 2026.` | **Counted as spent**, ₹640. Only a *card's* bill is kept out; other bills still count when they arrive. |
+
+- [ ] In **Paid by**, each choice shows its count, and **Card bills and payments** is a separate choice from **Card**.
+- [ ] **Paid by: Card** lists PM1 and PM4 only, never a statement or a bill payment.
+- [ ] **Paid by: Not stated** lists PM3 and PM6, and no card statement or bill payment.
+- [ ] **Export CSV** with a Paid by choice set downloads only those rows.
+- [ ] Spent has gone up by exactly **₹4,208** (799 + 350 + 420 + 499 + 1,200 + 300 + 640).
+
+**Rules never change a statement**
+
+- [ ] **R1.** With the "Test Sender = my own accounts" rule saved, every statement above is still a card bill, never a transfer.
+- [ ] **R2.** Remove that rule (**Transactions → My rules**). The statements and their paid or due status stay exactly the same.
+
+**Loading** (Transactions)
+
+| # | Do | Expect |
+| --- | --- | --- |
+| L1 | Change **Category** | **Loading transactions…** over the rows at once, rows dimmed, then the filtered list. |
+| L2 | Change **Paid by** | The same, straight away (it used to wait up to 5 seconds with no sign of loading). |
+| L3 | Type in the search box while it loads | You can keep typing; the search and filters are never covered. |
+| L4 | Month arrows, **All months**, **Older / Newer**, the status chips | The overlay each time, gone when the new list arrives. |
+| L5 | Switch Overview, Transactions and Subscriptions quickly | Every button stays clickable. |
+| L6 | A filter that matches nothing | The overlay, then "Nothing matches these filters." |
+| L7 | F12, Ctrl+Shift+M, 390 px wide, then L1 | The overlay fits the list; nothing scrolls sideways. The tile's paid / due line wraps under the card's name. |
 
 ### M8 Teach MailMind (asked once, never again)
 
