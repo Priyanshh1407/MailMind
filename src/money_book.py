@@ -95,7 +95,10 @@ CARD_BILL_PAID = re.compile(r'(?i)\bpayment\b(?:[^.]|\.(?=\d)){0,80}?\btowards\s
 
 _CARD_STATEMENT = re.compile(
     r'(?i)\b(?:credit card statement|card statement|statement (?:for|of) your (?:\w+ ){0,3}credit card|'
-    r'credit card\b[^\n]{0,160}?\b(?:total|minimum) amount due|(?:total|minimum) amount due\b[^\n]{0,160}?\bcredit card)')
+    r'credit card\b[^\n]{0,160}?\b(?:total|minimum) amount due|(?:total|minimum) amount due\b[^\n]{0,160}?\bcredit card|'
+    # A reminder to pay the card's bill is the same bill again, never spending.
+    r'(?:pay|clear|settle)\s+your\s+(?:\w+\s+){0,3}credit\s+card\s+(?:bill|dues|outstanding)|'
+    r'credit\s+card\s+(?:bill|dues|outstanding)\b[^.\n]{0,60}?\b(?:is\s+)?due\b)')
 
 # A subscription email that states a price or a future charge, without saying
 # money was taken: "will automatically renew at ₹1,999/month".

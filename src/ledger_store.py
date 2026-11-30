@@ -426,7 +426,9 @@ def ledger_summary(conn, account_id, month, today=None):
                              'amount_minor': entry['amount_minor'], 'currency': entry['currency'],
                              'day': _received(entry['occurred_at']).isoformat(), 'evidence': entry.get('evidence') or ''}
                             for entry in rows if entry['reason'] == 'card_statement'],
-             'bill_payments': sum(1 for entry in rows if entry['reason'] == 'transfer' and entry['category'] == 'card_payment')}
+             'bill_payments': sum(1 for entry in rows if entry['reason'] == 'transfer' and entry['category'] == 'card_payment'),
+             # This month's statements and bill payments: the "Card bills and payments" choice of Paid by.
+             'card_bill_rows': sum(1 for entry in rows if paid_by(entry) == 'card_bill')}
     # Every card bill (all months): its due date, amounts and whether it is paid.
     from .card_bills import card_bills, next_due
     bill_today = today or datetime.now(ZoneInfo(DEFAULT_TIMEZONE)).date()
@@ -544,8 +546,19 @@ def plan_ahead(conn, account_id, today=None):
 
 ENTRY_FILTERS = ('all', 'counted', 'not_counted', 'needs_check')
 # How a payment was made, as its bank alert says; 'none' is a payment whose
-# email does not say (a shop's receipt).
-METHOD_FILTERS = ('upi', 'card', 'netbanking', 'neft', 'imps', 'rtgs', 'nach', 'atm', 'cheque', 'none')
+# email does not say (a shop's receipt); 'card_bill' is a credit-card statement
+# or the payment of one (paying off the card, never a purchase made with it).
+METHOD_FILTERS = ('upi', 'card', 'card_bill', 'netbanking', 'neft', 'imps', 'rtgs', 'nach', 'atm', 'cheque', 'none')
+
+
+def paid_by(entry):
+    """The Paid by group of one book entry. A card's statement and the payment
+    of its bill are "card_bill", whatever the bank alert says the bill was paid
+    with: they are kept apart from "card" (purchases made with the card), so
+    the card's spending is never counted twice."""
+    if entry.get('category') == 'card_payment':
+        return 'card_bill'
+    return entry.get('method') or 'none'
 
 
 def filter_entries(entries, *, month=None, merchant=None, status='all', category=None, kind=None, search=None,
@@ -563,7 +576,7 @@ def filter_entries(entries, *, month=None, merchant=None, status='all', category
     if kind:
         entries = [entry for entry in entries if entry['kind'] == kind]
     if method:
-        entries = [entry for entry in entries if (entry.get('method') or 'none') == method]
+        entries = [entry for entry in entries if paid_by(entry) == method]
     if search:
         needle = ' '.join(search.casefold().split())
         entries = [entry for entry in entries if needle in ' '.join(

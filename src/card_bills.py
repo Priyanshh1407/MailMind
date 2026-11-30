@@ -80,6 +80,26 @@ def minimum_due(entry):
     return None
 
 
+def _sender_domain(entry):
+    from email.utils import parseaddr
+    from .email_signals import domain_of
+    return domain_of(parseaddr(entry.get('sender') or '')[1])
+
+
+def can_settle(payment, statement):
+    """May this payment email mark the statement's bill paid? Marking a bill
+    paid stops its reminders, so a forged "payment received" must never do it:
+    the sender must not have failed the bank's checks, and must be a bank's
+    own address or the same domain that sent the statement."""
+    from .bank_alerts import bank_of
+    if payment.get('sender_verified') == 0 or payment.get('reason') == 'unverified_sender':
+        return False
+    if bank_of(payment.get('sender')):
+        return True
+    domain = _sender_domain(payment)
+    return bool(domain) and domain == _sender_domain(statement)
+
+
 def card_bills(entries, today, local_day):
     """Every credit-card statement in the book, newest first, with its due
     date, amounts and whether it is paid. `entries` are book entries (each
@@ -101,6 +121,7 @@ def card_bills(entries, today, local_day):
         card = issuer(statement)
         last = (due or day).toordinal() + GRACE_DAYS
         candidates = [payment for payment in payments if payment['entry_id'] not in used
+                      and can_settle(payment, statement)
                       and day <= local_day(payment['occurred_at'])
                       and local_day(payment['occurred_at']).toordinal() <= last
                       and payment['currency'] == statement['currency']

@@ -145,12 +145,30 @@ class CardBillTests(unittest.TestCase):
         rows = [{'entry_id': 1, 'email_id': 'statement', 'reason': 'card_statement', 'category': 'card_payment',
                  'status': 'not_counted', 'currency': 'INR', 'amount_minor': 845000, 'merchant_display': 'HDFC Bank',
                  'occurred_at': '2026-12-10T06:00:00.000000Z', 'subject': 'Your HDFC Bank credit card statement',
-                 'body': self.STATEMENT}]
+                 'body': self.STATEMENT, 'sender': 'HDFC Bank <cards@hdfcbank.net>'}]
         if payment:
             rows.append({'entry_id': 2, 'email_id': 'payment', 'reason': 'transfer', 'category': 'card_payment',
                          'status': 'not_counted', 'currency': 'INR', 'merchant_display': 'HDFC Bank Credit Card',
-                         'subject': '', 'body': '', **payment})
+                         'subject': '', 'body': '', 'sender': 'HDFC Bank <alerts@hdfcbank.net>', **payment})
         return rows
+
+    def test_a_forged_payment_email_never_marks_a_bill_paid(self):
+        """Marking a bill paid stops its reminders: a "payment received" from
+        a stranger, or one that failed the bank's sender checks, must not."""
+        from datetime import date
+        from src.card_bills import card_bills
+        when = {'amount_minor': 845000, 'occurred_at': '2026-12-22T06:00:00.000000Z'}
+        for forged in ({'sender': 'HDFC Bank <payments@hdfc-cards-help.example>'},        # a look-alike domain
+                       {'sender': 'Someone <someone@gmail.com>'},                         # a stranger's mailbox
+                       {'sender_verified': 0},                                           # failed the sender checks
+                       {'reason': 'unverified_sender'}):
+            with self.subTest(forged=forged):
+                bill = card_bills(self.entries({**when, **forged}), date(2026, 12, 23), self.day)[0]
+                self.assertEqual(bill['status'], 'due')
+        # The statement's own domain (not a known bank) may settle it, as in a test mailbox.
+        rows = self.entries({**when, 'sender': 'Cards <pay@card-issuer.example>'})
+        rows[0]['sender'] = 'Cards <statements@card-issuer.example>'
+        self.assertEqual(card_bills(rows, date(2026, 12, 23), self.day)[0]['status'], 'paid')
 
     @staticmethod
     def day(value):
@@ -286,6 +304,16 @@ class CardBillFromAnySenderTests(LedgerBase):
                          ('card_statement', 'card_payment', None))
         self.assertEqual(book['c3']['method'], 'card')
 
+    def test_paid_by_keeps_card_bills_and_payments_apart_from_card_purchases(self):
+        from src.ledger_store import list_entries
+        with connection(self.settings.db_path) as conn:
+            def ids(method):
+                return sorted(entry['email_id'] for entry in list_entries(conn, A, month='2026-11', method=method)[0])
+            self.assertEqual(ids('card_bill'), ['c1', 'c2'])   # the statement and its payment
+            self.assertEqual(ids('card'), ['c3'])              # only the purchase made with the card
+            self.assertEqual(ids('none'), [])                  # neither falls under "Not stated" any more
+        self.assertEqual(self.summary()['cards']['card_bill_rows'], 2)
+
 
 class CardWordsTests(unittest.TestCase):
     def test_the_cards_bank_is_read_from_the_email_not_the_senders_name(self):
@@ -313,6 +341,24 @@ class CardWordsTests(unittest.TestCase):
                      'Your payment of Rs 499 on your credit card ending 1234 at Netflix was successful.',
                      'Pay your credit card bill by 2 December.'):
             self.assertFalse(CARD_BILL_PAID.search(text), text)
+
+    def test_a_reminder_to_pay_the_card_bill_is_never_spending_but_other_bills_still_are(self):
+        from src.money_book import build_book
+
+        def decided(body, kind='bill'):
+            row = {'entry_id': 1, 'email_id': 'e', 'kind': kind, 'amount_minor': 600000, 'currency': 'INR',
+                   'merchant': 'Test Sender', 'occurred_at': '2026-11-30T08:00:00.000000Z', 'evidence': body,
+                   'sender': 'Test Sender <t@gmail.com>', 'subject': 'Reminder', 'body': body}
+            entry = build_book([row]).entries[0]
+            return entry['status'], entry['reason']
+        for body in ('Pay your credit card bill of Rs 6,000 by 2 December.',
+                     'Your HDFC credit card bill of Rs 6,000 is due on 2 December.',
+                     'Please clear your credit card dues of Rs 6,000.'):
+            with self.subTest(body=body):
+                self.assertEqual(decided(body), ('not_counted', 'card_statement'))
+        self.assertEqual(decided('Your electricity bill of Rs 6,000 is due on 2 December.'), ('counted', 'spent'))
+        self.assertEqual(decided('Your credit card bill payment of Rs 6,000 was successful.', 'transfer'),
+                         ('not_counted', 'transfer'))
 
     def test_the_payment_method_comes_from_the_receipts_own_words_never_a_footer(self):
         from src.money_book import build_book
