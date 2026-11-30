@@ -359,7 +359,7 @@ export function MoneyPanel({ snapshot, loading = false, query, setQuery, disable
     <h3>{title} <small>({day ? entries.length : ledger.entries?.total ?? 0}{status === 'all' ? '' : ' ' + STATUS_LABELS[status].toLowerCase()})</small></h3>
     {/* One row: which payments (All, Counted, Not counted), then search and the filters beside them. */}
     {full && <TransactionFilters query={query} setQuery={setQuery} categories={categories} kinds={KIND_LABELS}
-      methods={summary.by_method || []} methodLabels={METHOD_LABELS} onExport={exportCsv} exporting={exporting}>
+      methods={[...(summary.by_method || []), { method: 'card_bill', count: summary.cards?.card_bill_rows || 0 }]} methodLabels={METHOD_LABELS} onExport={exportCsv} exporting={exporting}>
       {statusChips}
     </TransactionFilters>}
     {/* The filters in force sit with the filters, each removable with one click. */}
@@ -402,7 +402,7 @@ export function MoneyPanel({ snapshot, loading = false, query, setQuery, disable
       </div>}
     </div>
     <div className={'money-body' + (loading && view !== 'transactions' ? ' busy' : '')} aria-busy={loading || switching}>
-    {view === 'overview' && <MoneyDashboard summary={summary} ledger={ledger} monthly={monthly} activeCount={active.length} reviewCount={reviewCount}
+    {view === 'overview' && <MoneyDashboard summary={summary} ledger={ledger} monthly={monthly} activeCount={active.length} reviewCount={reviewCount} onSource={setSource}
       drill={drill} setView={setView} api={api} setMonth={value => setQuery(previous => ({ ...previous, ledgerMonth: value, ledgerOffset: 0 }))}>
       {others.length > 0 && <p className='usage-note'>Also this month: {others.map(([key, value]) => formatMoney(value.spent_minor, key) + ' spent').join(', ')} (other currencies are never added together).</p>}
       <Calculation calculation={summary.calculation} totals={totals} bills={totals.bills_minor} needsCheck={summary.needs_check_payments}

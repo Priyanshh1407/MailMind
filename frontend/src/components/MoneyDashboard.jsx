@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
-import { ArrowRight, ChevronDown, CircleHelp, IndianRupee, PiggyBank, Receipt, Repeat, Scale } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, CircleHelp, IndianRupee, PiggyBank, Receipt, Repeat, Scale } from 'lucide-react';
 import { allParts, categoryColor, MORE, SERIES } from '../chartPalette';
 import { daysUntil, formatDay, formatMoney, METHOD_LABELS, monthLabel } from '../money';
 import { BreakdownDialog } from './MoneyBreakdown';
@@ -102,8 +102,17 @@ function PaidBy({ methods, currency, onPick }) {
 // Credit cards: spending by card is counted one purchase at a time (from the
 // card alerts), so the statements are listed here for their total due and
 // never added again.
-function Cards({ cards, currency, onCardPayments, onStatements, onPlan }) {
+// "Paid ₹6,200 on 27 Nov" or "Due 2 Dec": a statement's bill, from the card bills.
+function billLine(bill) {
+  if (!bill) return '';
+  if (bill.status === 'paid') return `Paid ${formatMoney(bill.paid_minor, bill.currency)} on ${formatDay(bill.paid_on)}`;
+  if (!bill.due_on) return 'No due date stated';
+  return (bill.status === 'overdue' ? 'Overdue since ' : 'Due ') + formatDay(bill.due_on);
+}
+
+function Cards({ cards, currency, onCardPayments, onStatements, onPlan, onSource }) {
   const statements = cards?.statements || [];
+  const bills = Object.fromEntries((cards?.bills || []).map(bill => [bill.email_id, bill]));
   const next = cards?.next_due;
   return <div className='cards-tile'>
     {next ? <button type='button' className={'next-bill ' + next.status} onClick={onPlan}>
@@ -120,11 +129,18 @@ function Cards({ cards, currency, onCardPayments, onStatements, onPlan }) {
         : 'No card purchases found this month. Card spending appears here from your bank’s card alerts.'}</small>
     </div>
     <h4 className='dash-subhead'>Statements this month</h4>
-    {statements.length ? <ul className='statement-list'>{statements.map(item => <li key={item.email_id}>
-      <span><strong>{item.issuer}</strong><small>{formatDay(item.day)} · total due</small></span>
-      <span className='not-added'>{formatMoney(item.amount_minor, item.currency)}<em>not added</em></span>
-    </li>)}</ul> : <p className='breakdown-empty'>No credit-card statement this month.</p>}
-    <p className='dash-note'>A statement's total is the same purchases again, so it is shown for its due amount and never added to Spent. {statements.length > 0 && <button type='button' className='link-button' onClick={onStatements}>Open the statements</button>}</p>
+    {statements.length ? <ul className='statement-list'>{statements.map(item => {
+      const bill = bills[item.email_id];
+      return <li key={item.email_id}>
+        <span><strong>{item.issuer}</strong><small>{formatDay(item.day)} · total due</small>
+          {bill && <span className={'statement-bill ' + bill.status}>{bill.status === 'paid' && <Check size={12} aria-hidden='true' />}{billLine(bill)}
+            {onSource && <button type='button' className='link-button' onClick={() => onSource({ email_id: bill.paid_email_id || item.email_id, evidence: '' })}
+              aria-label={(bill.paid_email_id ? 'Open the payment email for ' : 'Open the statement for ') + item.issuer}>{bill.paid_email_id ? 'Open payment' : 'Open statement'}</button>}
+          </span>}</span>
+        <span className='not-added'>{formatMoney(item.amount_minor, item.currency)}<em>not added</em></span>
+      </li>;
+    })}</ul> : <p className='breakdown-empty'>No credit-card statement this month.</p>}
+    <p className='dash-note'>A statement's total is the same purchases again, and paying it moves money to the card, so neither is added to Spent. {(statements.length > 0 || cards?.bill_payments > 0) && <button type='button' className='link-button' onClick={onStatements}>Show statements and bill payments</button>}</p>
   </div>;
 }
 
@@ -182,7 +198,7 @@ export function RenewalStrip({ subscriptions }) {
   </div>;
 }
 
-export function MoneyDashboard({ summary, ledger, monthly, activeCount, reviewCount, drill, setView, setMonth, api, children }) {
+export function MoneyDashboard({ summary, ledger, monthly, activeCount, reviewCount, drill, setView, setMonth, api, onSource, children }) {
   const [figure, setFigure] = useState(null);
   const currency = summary.currency;
   const totals = summary.totals[currency] || { spent_minor: 0, refunds_minor: 0, bills_minor: 0, net_minor: 0 };
@@ -241,7 +257,7 @@ export function MoneyDashboard({ summary, ledger, monthly, activeCount, reviewCo
       </Tile>
       <Tile title='Credit cards' label='Credit cards' link='Card payments' onLink={() => drill({ status: 'counted', method: 'card' })}>
         <Cards cards={summary.cards} currency={currency} onPlan={() => setView('plan')} onCardPayments={() => drill({ status: 'counted', method: 'card' })}
-          onStatements={() => drill({ status: 'not_counted', kind: 'bill', search: 'statement' })} />
+          onStatements={() => drill({ method: 'card_bill' })} onSource={onSource} />
       </Tile>
     </div>
     {children}

@@ -34,7 +34,7 @@ export function monthLabel(month, style = 'long') {
 }
 
 export const KIND_LABELS = { purchase: 'Purchase', subscription: 'Subscription', refund: 'Refund', bill: 'Bill due', debit: 'Debit', investment: 'Investment', transfer: 'Transfer (own accounts)', credit: 'Money received' };
-export const METHOD_LABELS = { atm: 'ATM', upi: 'UPI', card: 'Card', nach: 'Auto-debit', neft: 'NEFT', imps: 'IMPS', rtgs: 'RTGS', cheque: 'Cheque', netbanking: 'Net banking', none: 'Not stated (receipt)' };
+export const METHOD_LABELS = { atm: 'ATM', upi: 'UPI', card: 'Card', card_bill: 'Card bills and payments', nach: 'Auto-debit', neft: 'NEFT', imps: 'IMPS', rtgs: 'RTGS', cheque: 'Cheque', netbanking: 'Net banking', none: 'Not stated (receipt)' };
 // What a payee rule says the money is (Teach MailMind, My rules).
 export const RULE_KIND_LABELS = { spending: 'Spending', investment: 'Investment (not spending)', transfer: 'Transfer between my accounts (not spending)', money_in: 'Money I received' };
 // "Bank alert · HDFC Bank · account ••4821 · UPI": where a payment came from.

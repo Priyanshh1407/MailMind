@@ -1716,3 +1716,30 @@ button.money-metric:hover {
 .payment-lines ol > li .payment-meta small {
   color: var(--muted);
 }
+
+/* Credit cards tile: under each statement, its bill (paid, due or overdue) and the email that settled it. */
+.statement-bill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.statement-bill.paid {
+  color: var(--success);
+}
+
+.statement-bill.overdue {
+  color: var(--spam);
+}
+
+.statement-bill svg {
+  flex: none;
+}
+
+.statement-bill .link-button {
+  font-size: 11.5px;
+}

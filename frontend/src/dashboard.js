@@ -1,6 +1,6 @@
 import { ACTION_TYPES } from './api.js';
 // How a payment was made; 'none' is a receipt that does not say (METHOD_FILTERS on the server).
-export const LEDGER_METHODS = ['upi', 'card', 'netbanking', 'neft', 'imps', 'rtgs', 'nach', 'atm', 'cheque', 'none'];
+export const LEDGER_METHODS = ['upi', 'card', 'card_bill', 'netbanking', 'neft', 'imps', 'rtgs', 'nach', 'atm', 'cheque', 'none'];
 
 export const CATEGORIES = ['IMPORTANT', 'UPDATES', 'SPAM', 'NEEDS_REVIEW'];
 export const ACTION_PAGE_LIMIT = 50;
