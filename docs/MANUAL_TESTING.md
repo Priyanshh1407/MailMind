@@ -112,7 +112,7 @@ cd frontend && npm run lint && npm run build 2>&1 | tail -1; cd ..
 
 **Expected:** lint prints no problems, and the build ends with `✓ built in ...s`.
 
-### A5. Browser tests: 66 (about 6 to 8 minutes)
+### A5. Browser tests: 67 (about 6 to 8 minutes)
 
 ```bash
 cd frontend && npx playwright test --reporter=line 2>&1 | tail -2; cd ..
@@ -121,7 +121,7 @@ cd frontend && npx playwright test --reporter=line 2>&1 | tail -2; cd ..
 **Expected:**
 
 ```text
-  66 passed (...m)
+  67 passed (...m)
 ```
 
 These run the real dashboard in Chromium against a fake API with synthetic data. If one fails, its trace is in `frontend/test-results/`; open it with `npx playwright show-trace <path to trace.zip>`.
@@ -204,7 +204,7 @@ It copies only the public files (never `data/`, `.env` or credentials) into a te
 ```text
   "counts": {
     "backend": "906",
-    "frontend_browser": "66"
+    "frontend_browser": "67"
   },
 ```
 
@@ -996,6 +996,83 @@ When a real alert or confirmation arrives in Main's inbox, check it once.
 Blank out names, account numbers and amounts first. A new wording can be added to the benchmark (`scripts/build_bank_alerts_benchmark.py` or `scripts/build_investment_apps_benchmark.py`) so it is tested for good.
 
 ---
+
+## C11. Screen sizes, the header and phones
+
+These need no test emails. Use Chrome's device toolbar so you can try every size on this computer:
+
+1. Open MailMind and press **F12**, then **Ctrl+Shift+M** (the phone-and-tablet icon).
+2. In the bar at the top, choose a device (for example **iPhone SE**) or type a width and height.
+3. The rotate icon next to the size turns a phone sideways.
+
+Check each size in this table. At every size, scroll the page from top to bottom in every section: **nothing may stick out past the right edge, and the page must never scroll sideways.**
+
+| Size | What to try |
+|---|---|
+| 320 × 568 (smallest phone) | Everything below |
+| 390 × 844 (iPhone 12–15) | Everything below |
+| 667 × 375 (phone on its side) | UI1, UI3, UI5 |
+| 768 × 1024 (tablet) | UI1, UI3, UI5 |
+| 1024 × 768 and 1366 × 768 (laptops) | UI1, UI2, UI3 |
+| 1920 × 1080 (desktop) | UI1, UI2 |
+
+### UI1 Every section can be reached
+
+- [ ] **Portrait phone (320, 390):** the six sections show as a grid, **three a row**: Inbox, Money, Action Center / Usage, Ask, Follow-ups. None is hidden off the edge, and none needs a sideways swipe.
+- [ ] **Phone on its side, tablet:** all six sit on one row below the MailMind name.
+- [ ] **Laptops (below 1440 wide):** MailMind and the two buttons (**Systems healthy**, your account) are on the top row, with the buttons at the **right**; the six sections take the full row below.
+- [ ] **1440 and wider:** name, sections and buttons share one row.
+
+### UI2 A section switched to lands below the header
+
+The header stays at the top while you scroll (except on phones). Switching section must show the section's top **just below** the header, never under it.
+
+1. At **1366 × 768**, click **Action Center**. Its title ("Action Center") is fully visible just under the header.
+2. Click **Usage**: same. Click **Inbox**: the page goes back to the very top.
+3. **Make the header taller on purpose:** press **Ctrl +** two or three times (zoom 125–150%), so the header grows or wraps. Click **Action Center** again: its title is still fully visible below the header.
+4. Press **Ctrl 0** to reset the zoom.
+
+Expected: at every zoom, no section title hides under the header. *(Before this fix the room above a section was a fixed 88 px; a taller header, from other fonts or zoom, covered the top of the section.)*
+
+### UI3 The two header popovers
+
+1. Click **Systems healthy** (on phones, the shield icon). The **System status** panel opens.
+2. Click your account (on phones, the person icon). The account menu opens.
+
+Expected at every size:
+- [ ] Each panel is **fully on screen**, never cut off at the left or right.
+- [ ] Each panel is drawn **over** the page. On a phone, the stat cards must not show through or over it.
+- [ ] **Esc** or clicking outside closes it.
+
+### UI4 Inbox on a phone (320, 390)
+
+- [ ] The eight overview cards are two a row, and their numbers and labels are not cut.
+- [ ] On an email: **Why this category?**, **Classification details**, **History** and **Set label** open, and their text wraps inside the card.
+- [ ] The search box, **Category** and **Search now** fit the width, and **Previous page** / **Next page** fit.
+
+### UI5 Money on every size
+
+- [ ] **Overview, Transactions, Subscriptions, Investments, Plan ahead, Needs your check** all show. On a phone they wrap onto two or three lines instead of hiding off the edge.
+- [ ] **Overview → Last 12 months → View values:** the table of months opens **inside** its card. On a phone you can swipe the table sideways, but the page itself does not move.
+- [ ] Click **Spent** and **Net**: the "How … adds up" panel fits the screen, and **Close** is reachable.
+- [ ] **Transactions:** the calendar fits. **Correct** opens the form inside the payment's card, and **Open source** opens the email in a panel that fits.
+- [ ] **Investments (phone):** each fund shows its name on one line, then its working on the next (for example "₹2,500 + ₹500 =" and the total at the right). The figures are never stacked one per line. The "by fund" table swipes inside its card.
+- [ ] **Plan ahead:** the credit-card bills and festival boxes fit, and "How this was worked out" opens inside its box.
+
+### UI6 Action Center, Usage, Ask and Follow-ups on a phone
+
+- [ ] **Action Center:** **Open, Due soon, Overdue, Snoozed, Completed** wrap onto two lines. On an action, **Complete**, **Dismiss**, **Open source** and the snooze date and **Snooze** button fit the card.
+- [ ] **Usage:** **Today / Week / Month** switch. The chart fits, the "By provider" and "By operation" bars fit, and the red-team table swipes inside its card.
+- [ ] **Ask:** ask *"When is my next bill due?"*. The answer, its sources and "How this was answered" fit the width.
+- [ ] **Follow-ups:** pick a sent email. The draft box and its buttons fit, and the text wraps.
+
+### UI7 Signed out
+
+Choose **Account → Disconnect Google** only if you are ready to reconnect afterwards, or check this on a spare account:
+- [ ] At 320 the MailMind name, the shield, **Connect Google** and the person icon all fit (the buttons may take a second line, aligned right).
+- [ ] The "Google is disconnected" card fits.
+
+The browser test **"every section, popover and dialog fits phones, tablets and laptops"** checks UI1, UI3 and UI5's overflow rules automatically at 320 × 568, 667 × 375, 768 × 1024 and 1366 × 768 (see A5).
 
 ## Cleaning up
 

@@ -42,7 +42,7 @@ MailMind does not read or process account mail before the Google connection succ
 
 ### Navigation and overview
 
-**Inbox**, **Action Center** and **Usage** sit in the top navbar (with **Money** right after **Inbox** when it is on), so you can switch sections from anywhere. **Money**, **Ask** and **Follow-ups** appear there too when those features are switched on. On narrow screens they move to their own row under the logo. Opening **Action Center** or **Usage** scrolls the page so that section starts just below the navbar; opening **Inbox** returns to the top, where the overview is.
+**Inbox**, **Action Center** and **Usage** sit in the top navbar (with **Money** right after **Inbox** when it is on), so you can switch sections from anywhere. **Money**, **Ask** and **Follow-ups** appear there too when those features are switched on. Below 1440 pixels wide they move to their own row under the logo, with the status and account buttons staying at the top right; on a phone held upright they form a grid of three a row, so every section is always in sight. Every page works from a 320-pixel phone to a wide desktop: nothing runs off the edge, and wide tables (a chart's values, the investments by fund) scroll inside their own card. Opening **Action Center** or **Usage** scrolls the page so that section starts just below the navbar, however tall the navbar is (larger text and zoom included); opening **Inbox** returns to the top, where the overview is.
 
 Below the navbar, one overview of eight cards in the same design covers the whole account:
 

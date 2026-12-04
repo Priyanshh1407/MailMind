@@ -84,7 +84,7 @@ Set-Location ..
 Current verified result:
 
 - 68 Node unit tests passed;
-- 66 Playwright browser scenarios passed (27 November 2026);
+- 67 Playwright browser scenarios passed (4 December 2026), including one that checks every section, popover and dialog at a phone, a phone on its side, a tablet and a laptop size;
 - lint passed;
 - production build passed.
 

@@ -8,7 +8,7 @@
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![FastAPI](https://img.shields.io/badge/FastAPI-SQLite-009688?logo=fastapi&logoColor=white)
 [![Tests](https://github.com/Priyanshh1407/MailMind/actions/workflows/tests.yml/badge.svg)](https://github.com/Priyanshh1407/MailMind/actions/workflows/tests.yml)
-![Tests](https://img.shields.io/badge/tests-906%20backend%20%C2%B7%2068%20unit%20%C2%B7%2066%20browser-2ea44f)
+![Tests](https://img.shields.io/badge/tests-906%20backend%20%C2%B7%2068%20unit%20%C2%B7%2067%20browser-2ea44f)
 ![Local first](https://img.shields.io/badge/data-stays%20on%20your%20machine-6f42c1)
 
 [The idea](#the-idea-the-ai-never-sees-your-money) · [A day with MailMind](#a-day-with-mailmind) · [Proof](#dont-trust-it-check-it) · [Try it](#try-it-in-one-minute) · [Under the hood](#under-the-hood) · [Docs](#documentation)
@@ -164,7 +164,7 @@ The launcher rebuilds the frontend whenever its source is newer than the build, 
 Set-Location frontend
 npm test              # 68 unit tests
 npm run lint
-npm run test:browser  # 66 browser scenarios against a mocked API
+npm run test:browser  # 67 browser scenarios against a mocked API
 ```
 
 The tests use synthetic or temporary data only; none reads real mail. On every push, [GitHub Actions](.github/workflows/tests.yml) runs the same suites on clean machines, replays every recorded evaluation, and refuses a push that holds a private file or anything that looks like a key. The [testing guide](docs/MANUAL_TESTING.md) lists every check with its expected output.

@@ -18,7 +18,8 @@ The current interface follows a dark, compact dashboard design with:
 - single-line email action controls where space permits;
 - system-health and account popovers;
 - dismissible success/error feedback;
-- mobile overflow protection;
+- mobile overflow protection: every section, popover and dialog fits from 320 px phones (portrait and landscape) to 1920 px desktops, with section tabs in a three-a-row grid on portrait phones and wide tables scrolling inside their cards;
+- a sticky header whose real height (measured, so larger text and zoom are covered) sets the room kept above a section switched to;
 - Framer Motion animations; and
 - reduced-motion behavior.
 
@@ -165,7 +166,7 @@ The browser suite uses synthetic in-browser API fixtures. It exercises account m
 
 It does not sign in to Google, read real mail, call live cloud providers, or send Telegram messages.
 
-At the 27 November 2026 verification, the frontend unit suite has 68 passing tests and the browser suite 66 passing scenarios, covering every new tab, the scam panel, the daily brief, the security report, and the shared panel design (two rows of five overview cards, pills that fit inside their cards). Lint and the production build also pass.
+At the 27 November 2026 verification, the frontend unit suite has 68 passing tests and the browser suite 67 passing scenarios (4 December 2026), covering every new tab, the scam panel, the daily brief, the security report, and the shared panel design (two rows of five overview cards, pills that fit inside their cards). Lint and the production build also pass.
 
 ## Live check
 
