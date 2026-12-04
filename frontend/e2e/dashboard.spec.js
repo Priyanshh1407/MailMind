@@ -1060,6 +1060,14 @@ test('switching sections scrolls Action Center and Usage to their start, and Inb
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('tab',{name:'Action Center'})).toHaveAttribute('aria-selected','true');
   await expect.poll(async()=>(await below('actions')).scrollY).toBeGreaterThan(0);
+  // A taller header (its tabs wrapped by other fonts, a larger font size or zoom) still never covers the
+  // section: the room kept above it follows the header's real height. Found on GitHub's Linux runner,
+  // where the header was 27 px taller than a fixed 88 px allowed for.
+  await page.getByRole('tab',{name:'Inbox'}).click();
+  await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBe(0);
+  await page.addStyleTag({content:'.dashboard-header{padding-bottom:60px !important}'});
+  await page.getByRole('tab',{name:'Action Center'}).click();
+  await expect.poll(async()=>{const {gap}=await below('actions');return gap>=0&&gap<40;},{timeout:5000}).toBe(true);
 });
 test('a rejected Google login asks to sign in again and says why',async({page})=>{
   const state=await setup(page);
