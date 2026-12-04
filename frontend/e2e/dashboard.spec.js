@@ -1045,7 +1045,9 @@ test('switching sections scrolls Action Center and Usage to their start, and Inb
   const below=async key=>page.evaluate(id=>{const header=document.querySelector('.dashboard-header').getBoundingClientRect().bottom;return {scrollY:window.scrollY,gap:document.getElementById(id).getBoundingClientRect().top-header};},'panel-'+key);
   await page.getByRole('tab',{name:'Action Center'}).click();
   await expect.poll(async()=>(await below('actions')).scrollY).toBeGreaterThan(0);
-  let at=await below('actions');expect(at.gap).toBeGreaterThanOrEqual(0);expect(at.gap).toBeLessThan(40);
+  // Wait for the position to settle (a slower machine can still be laying out the slim summary): it must end
+  // just below the header, never under it.
+  await expect.poll(async()=>{const {gap}=await below('actions');return gap>=0&&gap<40;},{timeout:5000}).toBe(true);
   await page.getByRole('tab',{name:'Usage'}).click();
   await expect(page.locator('.recharts-responsive-container')).toBeVisible();
   await expect.poll(async()=>(await below('usage')).gap).toBeLessThan(40);
