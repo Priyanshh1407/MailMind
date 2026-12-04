@@ -8,7 +8,7 @@
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![FastAPI](https://img.shields.io/badge/FastAPI-SQLite-009688?logo=fastapi&logoColor=white)
 [![Tests](https://github.com/Priyanshh1407/MailMind/actions/workflows/tests.yml/badge.svg)](https://github.com/Priyanshh1407/MailMind/actions/workflows/tests.yml)
-![Tests](https://img.shields.io/badge/tests-905%20backend%20%C2%B7%2068%20unit%20%C2%B7%2066%20browser-2ea44f)
+![Tests](https://img.shields.io/badge/tests-906%20backend%20%C2%B7%2068%20unit%20%C2%B7%2066%20browser-2ea44f)
 ![Local first](https://img.shields.io/badge/data-stays%20on%20your%20machine-6f42c1)
 
 [The idea](#the-idea-the-ai-never-sees-your-money) · [A day with MailMind](#a-day-with-mailmind) · [Proof](#dont-trust-it-check-it) · [Try it](#try-it-in-one-minute) · [Under the hood](#under-the-hood) · [Docs](#documentation)
@@ -60,7 +60,7 @@ Everything else follows from that bet:
 
 <img src="docs/images/money-dashboard.png" alt="The Money dashboard: spent, net, bills, subscriptions, invested and needs-your-check figures; every category in the ring, what was counted and what was not added, coming up, twelve months and subscriptions" width="900"/>
 
-Receipts, bank alerts from any Indian bank, bills, refunds, subscriptions, SIPs, metro tickets, cab rides and flight bookings all go into one ledger, with no bank login. Every category gets its own slice; click one and the rest fade so even ₹40 of metro rides is visible. A bill counts once, even when the biller emails you three times about it. A credit-card statement is listed but never added, because its purchases are already counted one by one; instead, MailMind reads its due date and minimum due, reminds you 5 days before, and marks the bill paid when your payment arrives. **How you paid** splits the month into UPI, card, net banking and the rest. [The Money design →](docs/MONEY.md)
+Receipts, bank alerts from any Indian bank, bills, refunds, subscriptions, SIPs, metro tickets, cab rides and flight bookings all go into one ledger, with no bank login. Every category gets its own slice; click one and the rest fade so even ₹40 of metro rides is visible. A bill counts once, even when the biller emails you three times about it. A credit-card statement is listed but never added, because its purchases are already counted one by one; instead, MailMind reads its due date and minimum due, reminds you 5 days before, and marks the bill paid when your payment arrives, but only a payment from your bank or the card's own sender: a forged "payment received" cannot silence a reminder. **How you paid** splits the month into UPI, card, net banking and the rest, and keeps paying off the card apart from spending on it, so nothing is counted twice. [The Money design →](docs/MONEY.md)
 
 **6:00 pm. Plan ahead.** Diwali is in six weeks. Last year it cost you a certain amount over your usual spending, so MailMind suggests putting aside a weekly amount now. Every payment behind that suggestion is listed. Next month's hotel booking shows up too, with its date and what it already cost.
 
@@ -160,7 +160,7 @@ The launcher rebuilds the frontend whenever its source is newer than the build, 
 <summary><b>Run the tests</b></summary>
 
 ```powershell
-.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"   # 905 backend tests
+.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"   # 906 backend tests
 Set-Location frontend
 npm test              # 68 unit tests
 npm run lint

@@ -198,7 +198,7 @@ Money, Ask and the brief replace each amount with a numbered placeholder before 
 
 ### A forged "payment received" cannot silence a bill
 
-A credit-card bill marked paid stops its reminders, so a payment email may settle a bill only when its sender has not failed the bank's checks and is a bank's own address or the same domain as the statement (`card_bills.can_settle`). A look-alike domain or a stranger's mailbox leaves the bill **Due**, and a test covers each case. Reminders on Telegram still name neither the card nor the amount.
+A credit-card bill marked paid stops its reminders, so a payment email may settle a bill only when its sender has not failed the bank's checks and is a bank's own address or the statement's own organisation (`card_bills.can_settle`). On a public mail service such as Gmail anyone can have an address, so there only the statement's exact address counts. A look-alike domain, a stranger's mailbox or another address on the same mail service leaves the bill **Due**, and a test covers each case. Reminders on Telegram still name neither the card nor the amount.
 
 ## 17. Honest limits
 
