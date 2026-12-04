@@ -66,7 +66,7 @@ Repository check: no private files or secrets found
 
 The file is named; the secret is never printed.
 
-### A2. Backend: 904 tests (about 7 minutes)
+### A2. Backend: 905 tests (about 7 minutes)
 
 ```bash
 $PY -m unittest discover -s tests -p "test_*.py" 2>&1 | tail -3
@@ -75,7 +75,7 @@ $PY -m unittest discover -s tests -p "test_*.py" 2>&1 | tail -3
 **Expected:**
 
 ```text
-Ran 904 tests in ...s
+Ran 905 tests in ...s
 
 OK
 ```
@@ -203,7 +203,7 @@ It copies only the public files (never `data/`, `.env` or credentials) into a te
 
 ```text
   "counts": {
-    "backend": "904",
+    "backend": "905",
     "frontend_browser": "66"
   },
 ```
@@ -785,7 +785,7 @@ Send each email below from your test Gmail, in order, a minute apart.
 | CB7 | `Your Union Bank of India credit card statement` | `Total Amount Due: Rs. 1,500.00. Payment Due Date: 18 December 2026.` | Named **Union Bank of India** (not "Bank of India"). |
 | CB8 | `Your IndusInd credit card statement` | `Total Amount Due: Rs. 4,000.00. Minimum Amount Due: Rs. 200.00. Payment Due Date: 22 December 2026.` | Due 22 Dec. |
 | CB9 | `Payment received` | `We have received your payment of Rs 4,000.00 towards your ICICI credit card.` | CB8 stays **Due**: a payment to another card never settles it. The payment itself is **Not counted** (a credit-card bill payment), whichever AI read it: Gemini or the Groq fallback, which may call it a "debit". |
-| CB11 | `Payment received`, sent from a **different** email address than CB3 (any other mailbox you own) | `We have received your payment of Rs 5,000.00 towards your Kotak credit card.` | CB3 stays **Due**. A payment email settles a bill only when it comes from a bank's own address or the same domain as the statement, and has not failed the sender checks. Otherwise a forged "payment received" could stop your reminders. |
+| CB11 | `Payment received`. Send it from a **different email address** than the one that sent CB3: a third mailbox, or ask someone to send it. MailMind reads only the inbox it is connected to, so the address must not be that inbox either (that would be "from you") | `We have received your payment of Rs 5,000.00 towards your Kotak credit card.` | CB3 stays **Due**, although this pays its full ₹5,000. A payment email settles a bill only when it comes from a bank's own address or the same domain as the statement, and has not failed the sender checks: otherwise a forged "payment received" could stop your reminders. In **Transactions** the payment itself is listed, not counted, under **Card bills and payments**. |
 | CB10 | `Your SBI Card statement` | `Thank you for your payment of Rs 1,000. Total Amount Due: Rs. 7,000.00. Payment Due Date: 25 December 2026.` | Still a statement, **Due ₹7,000**. The thank-you line is not read as a payment. |
 
 - [ ] The tile's **Next bill due** is the soonest unpaid bill (the overdue CB5 first).
@@ -802,7 +802,7 @@ Send each email below from your test Gmail, in order, a minute apart.
 | PM4 | `Payment successful` | `Your payment of Rs 499 on your credit card ending 2222 at Netflix was successful.` | Counted as spending, **Paid by: Card**. Not a bill payment. |
 | PM5 | `Payment confirmation` | `Rs 1,200 paid using net banking to Airtel.` | **Paid by: Net banking**. |
 | PM6 | `Your order is confirmed` | `Order total Rs 300.`, then about ten lines of any text, then `We accept UPI, cards and net banking.` | **Not stated (receipt)**. A footer listing the ways a shop accepts payment never decides. |
-| PM7 | `Reminder` | `Pay your credit card bill of Rs 6,000 by 2 December.` | **Not counted: Credit-card statement**, and listed under **Card bills and payments**. A reminder to pay the card is the same purchases again, never spending. It does not settle any bill. |
+| PM7 | `Reminder` | `Pay your credit card bill of Rs 6,000 by 2 December.` | **Not counted: Credit-card statement**, listed under **Card bills and payments**: a reminder to pay the card is the same purchases again, never spending. In the card bills it is named **Credit card** (no bank is named, and the sender's name is not the card) and is **due 2 Dec**: a date without a year is the one nearest the day the email arrived, so sent after 2 Dec it shows **Overdue**. It does not settle any bill. |
 | PM8 | `Your electricity bill` | `Your electricity bill of Rs 640 is due on 5 December 2026.` | **Counted as spent**, ₹640. Only a *card's* bill is kept out; other bills still count when they arrive. |
 
 - [ ] In **Paid by**, each choice shows its count, and **Card bills and payments** is a separate choice from **Card**.

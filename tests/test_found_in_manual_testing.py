@@ -324,13 +324,35 @@ class CardWordsTests(unittest.TestCase):
                 ('Statement', 'Your Union Bank of India credit card statement.', 'Union Bank of India'),
                 ('Statement', 'Your Bank of India credit card statement.', 'Bank of India'),
                 ('Statement', 'Your SBI Card statement is ready.', 'SBI Card'),
-                ('Your credit card statement', 'Total Amount Due: Rs 500.', 'Test Sender')):
+                # No bank named: a person's or a test sender's name is never the card (PM7, 4 Dec 2026).
+                ('Your credit card statement', 'Total Amount Due: Rs 500.', 'Credit card')):
             with self.subTest(body=body or subject):
                 self.assertEqual(issuer({'sender': 'Test Sender <t@gmail.com>', 'subject': subject, 'body': body,
                                          'merchant_display': 'Test Sender'}), expected)
         # A real bank address decides first.
         self.assertEqual(issuer({'sender': 'Axis Bank <alerts@axisbank.com>', 'subject': 'Your ICICI card', 'body': ''}),
                          'Axis Bank')
+        # A sender's name that is a bank's or a card's is kept (a bank MailMind has no rule for).
+        self.assertEqual(issuer({'sender': 'Cards <s@issuer.example>', 'subject': 'Reminder', 'body': '',
+                                 'merchant_display': 'Bank of Maharashtra Card'}), 'Bank of Maharashtra Card')
+
+    def test_a_reminders_due_date_without_a_year_is_the_one_nearest_the_email(self):
+        """PM7 (4 Dec 2026): "Pay your credit card bill of Rs 6,000 by 2 December"
+        showed no due date; the year is the one nearest the day it arrived."""
+        from datetime import date
+        from src.card_bills import due_date
+        arrived = date(2026, 12, 4)
+        for body, expected in (
+                ('Pay your credit card bill of Rs 6,000 by 2 December.', date(2026, 12, 2)),   # just passed: overdue
+                ('Your credit card bill of Rs 6,000 is due on 2nd December.', date(2026, 12, 2)),
+                ('Pay by 5 January.', date(2027, 1, 5)),                                         # early next year
+                ('Payment Due Date: 28 December 2025.', date(2025, 12, 28)),                     # a stated year wins
+                ('Statement ready. Total Amount Due: Rs 2,000.', None),                          # never guessed
+                ('Your bill of Rs 500 by Swiggy.', None)):
+            with self.subTest(body=body):
+                self.assertEqual(due_date({'subject': '', 'body': body}, arrived), expected)
+        # Without the day the email arrived, a yearless date is not given at all.
+        self.assertIsNone(due_date({'subject': '', 'body': 'Pay your credit card bill of Rs 6,000 by 2 December.'}))
 
     def test_only_a_payment_towards_your_card_is_a_card_bill_payment(self):
         from src.money_book import CARD_BILL_PAID

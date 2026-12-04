@@ -21,11 +21,17 @@ import re
 
 from .ledger import find_amounts
 from .money_book import merchant_key, same_payee
-from .plan_ahead import _DATE, _parse_date
+from .plan_ahead import _DATE, _MONTH, _parse_date
 
 GRACE_DAYS = 5  # a payment a few days after the due date still settles that bill
 
-_DUE = re.compile(r'(?i)\b(?:payment\s+due\s+date|due\s+date|pay(?:ment)?\s+by|due\s+on|payable\s+by)\s*[:\-]?\s*(?:on\s*)?(' + _DATE + ')')
+# "Payment Due Date: 2 December 2026", "due on ...", "pay by ...", and a
+# reminder's "Pay your credit card bill of Rs 6,000 by 2 December".
+_DUE_CUE = (r'(?i)\b(?:payment\s+due\s+date|due\s+date|pay(?:ment)?\s+by|due\s+on|payable\s+by|'
+            r'(?:pay|bill)\b[^.\n]{0,60}?\bby)\s*[:\-]?\s*(?:on\s*)?')
+_DUE = re.compile(_DUE_CUE + '(' + _DATE + ')')
+# The same cue with a day and month but no year ("by 2 December").
+_DUE_NO_YEAR = re.compile(_DUE_CUE + r'(\d{1,2})(?:st|nd|rd|th)?\s+(' + _MONTH + r')\b(?![\s\-/.,]*\d)')
 # A card's bank, named in the statement or payment email (the sender's display
 # name is free text, and a forwarded or test email has someone else's). The
 # longer names first, so "Bank of India" is not read inside "Union Bank of India".
@@ -55,7 +61,10 @@ def issuer(entry):
                  for match in [pattern.search(text)] if match]
         if found:
             return min(found)[2]
-    return entry.get('merchant_display') or entry.get('merchant')
+    # The sender's name only when it is a bank's or a card's (a person's name,
+    # or a test sender's, is not the card).
+    named = entry.get('merchant_display') or entry.get('merchant') or ''
+    return named if re.search(r'(?i)\b(?:bank|card)\b', named) else 'Credit card'
 
 
 _MINIMUM = re.compile(r'(?i)\bmin(?:imum)?\.?\s+(?:amount\s+)?(?:due|payable)\b')
@@ -65,9 +74,24 @@ def _text(entry):
     return re.sub(r'\s+', ' ', f"{entry.get('subject') or ''}\n{(entry.get('body') or '')[:6000]}")
 
 
-def due_date(entry):
+def _nearest_year(day, month, received):
+    """A yearless "2 December" is the one nearest the day the email arrived:
+    a reminder sent on 4 Dec about "2 December" means this year's, not next
+    year's. Without the email's day, no date is given."""
+    if received is None:
+        return None
+    found = [_parse_date(f'{day} {month} {year}') for year in (received.year - 1, received.year, received.year + 1)]
+    found = [value for value in found if value]
+    return min(found, key=lambda value: abs((value - received).days)) if found else None
+
+
+def due_date(entry, received=None):
     """The statement's payment due date, or None when it states none."""
-    match = _DUE.search(_text(entry))
+    text = _text(entry)
+    match = _DUE.search(text)
+    if not match:
+        yearless = _DUE_NO_YEAR.search(text)
+        return _nearest_year(yearless.group(1), yearless.group(2), received) if yearless else None
     return _parse_date(match.group(1)) if match else None
 
 
@@ -116,7 +140,7 @@ def card_bills(entries, today, local_day):
     bills = []
     for statement in statements:
         day = local_day(statement['occurred_at'])
-        due = due_date(statement)
+        due = due_date(statement, day)
         minimum = minimum_due(statement)
         card = issuer(statement)
         last = (due or day).toordinal() + GRACE_DAYS
