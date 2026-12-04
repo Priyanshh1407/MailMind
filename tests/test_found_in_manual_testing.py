@@ -342,6 +342,21 @@ class CardWordsTests(unittest.TestCase):
                      'Pay your credit card bill by 2 December.'):
             self.assertFalse(CARD_BILL_PAID.search(text), text)
 
+    def test_a_card_bill_payment_is_never_spending_whatever_kind_the_reader_gave_it(self):
+        """CB9 (4 Dec 2026): the fallback reader (Groq) called a card-bill
+        payment a "debit", and only purchase and bill were checked, so it was
+        counted as Rs 4,000 spent."""
+        from src.money_book import build_book
+        body = 'We have received your payment of Rs 4,000.00 towards your ICICI credit card.'
+        for kind in ('purchase', 'subscription', 'debit', 'bill'):
+            with self.subTest(kind=kind):
+                row = {'entry_id': 1, 'email_id': 'e', 'kind': kind, 'amount_minor': 400000, 'currency': 'INR',
+                       'merchant': 'ICICI credit card', 'occurred_at': '2026-12-04T14:13:11.000000Z', 'evidence': body,
+                       'sender': 'Test Sender <t@gmail.com>', 'subject': 'Payment received', 'body': body}
+                entry = build_book([row]).entries[0]
+                self.assertEqual((entry['kind'], entry['status'], entry['category'], entry.get('method')),
+                                 ('transfer', 'not_counted', 'card_payment', None))
+
     def test_a_reminder_to_pay_the_card_bill_is_never_spending_but_other_bills_still_are(self):
         from src.money_book import build_book
 

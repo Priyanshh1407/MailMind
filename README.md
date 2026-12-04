@@ -8,7 +8,7 @@
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![FastAPI](https://img.shields.io/badge/FastAPI-SQLite-009688?logo=fastapi&logoColor=white)
 [![Tests](https://github.com/Priyanshh1407/MailMind/actions/workflows/tests.yml/badge.svg)](https://github.com/Priyanshh1407/MailMind/actions/workflows/tests.yml)
-![Tests](https://img.shields.io/badge/tests-903%20backend%20%C2%B7%2068%20unit%20%C2%B7%2066%20browser-2ea44f)
+![Tests](https://img.shields.io/badge/tests-904%20backend%20%C2%B7%2068%20unit%20%C2%B7%2066%20browser-2ea44f)
 ![Local first](https://img.shields.io/badge/data-stays%20on%20your%20machine-6f42c1)
 
 [The idea](#the-idea-the-ai-never-sees-your-money) · [A day with MailMind](#a-day-with-mailmind) · [Proof](#dont-trust-it-check-it) · [Try it](#try-it-in-one-minute) · [Under the hood](#under-the-hood) · [Docs](#documentation)
@@ -160,7 +160,7 @@ The launcher rebuilds the frontend whenever its source is newer than the build, 
 <summary><b>Run the tests</b></summary>
 
 ```powershell
-.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"   # 903 backend tests
+.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"   # 904 backend tests
 Set-Location frontend
 npm test              # 68 unit tests
 npm run lint

@@ -66,7 +66,7 @@ Repository check: no private files or secrets found
 
 The file is named; the secret is never printed.
 
-### A2. Backend: 903 tests (about 7 minutes)
+### A2. Backend: 904 tests (about 7 minutes)
 
 ```bash
 $PY -m unittest discover -s tests -p "test_*.py" 2>&1 | tail -3
@@ -75,7 +75,7 @@ $PY -m unittest discover -s tests -p "test_*.py" 2>&1 | tail -3
 **Expected:**
 
 ```text
-Ran 903 tests in ...s
+Ran 904 tests in ...s
 
 OK
 ```
@@ -203,7 +203,7 @@ It copies only the public files (never `data/`, `.env` or credentials) into a te
 
 ```text
   "counts": {
-    "backend": "903",
+    "backend": "904",
     "frontend_browser": "66"
   },
 ```
@@ -784,7 +784,7 @@ Send each email below from your test Gmail, in order, a minute apart.
 | CB6 | `Your RBL credit card statement` | `Your credit card statement is ready. Total Amount Due: Rs. 2,000.00.` | **No due date stated**. No date is guessed and no reminder is set. |
 | CB7 | `Your Union Bank of India credit card statement` | `Total Amount Due: Rs. 1,500.00. Payment Due Date: 18 December 2026.` | Named **Union Bank of India** (not "Bank of India"). |
 | CB8 | `Your IndusInd credit card statement` | `Total Amount Due: Rs. 4,000.00. Minimum Amount Due: Rs. 200.00. Payment Due Date: 22 December 2026.` | Due 22 Dec. |
-| CB9 | `Payment received` | `We have received your payment of Rs 4,000.00 towards your ICICI credit card.` | CB8 stays **Due**: a payment to another card never settles it. |
+| CB9 | `Payment received` | `We have received your payment of Rs 4,000.00 towards your ICICI credit card.` | CB8 stays **Due**: a payment to another card never settles it. The payment itself is **Not counted** (a credit-card bill payment), whichever AI read it: Gemini or the Groq fallback, which may call it a "debit". |
 | CB11 | `Payment received`, sent from a **different** email address than CB3 (any other mailbox you own) | `We have received your payment of Rs 5,000.00 towards your Kotak credit card.` | CB3 stays **Due**. A payment email settles a bill only when it comes from a bank's own address or the same domain as the statement, and has not failed the sender checks. Otherwise a forged "payment received" could stop your reminders. |
 | CB10 | `Your SBI Card statement` | `Thank you for your payment of Rs 1,000. Total Amount Due: Rs. 7,000.00. Payment Due Date: 25 December 2026.` | Still a statement, **Due ₹7,000**. The thank-you line is not read as a payment. |
 

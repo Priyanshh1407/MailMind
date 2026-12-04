@@ -333,13 +333,13 @@ def build_book(rows, *, decisions=None, events=(), account_address=None, today=N
             # bill, whatever the reader called it: it then pairs with its bill
             # (Payment of a counted bill) instead of looking like a duplicate.
             entry['kind'] = 'purchase'
-        if (entry['kind'] in ('purchase', 'bill') and not entry.get('user_corrected')
+        if (entry['kind'] in (*SPEND_KINDS, 'bill') and not entry.get('user_corrected')
                 and not _CARD_STATEMENT.search(_text(entry))
                 and CARD_BILL_PAID.search(re.sub(r'\s+', ' ', _text(entry, 1500)))):
             # Paying a card bill is money moved to the card, never spending
             # (the card's purchases are counted one by one).
             entry['kind'] = 'transfer'
-        if (not entry.get('method') and entry['kind'] in ('purchase', 'bill', 'subscription', 'refund')
+        if (not entry.get('method') and entry['kind'] in (*SPEND_KINDS, 'bill', 'refund')
                 and not _CARD_STATEMENT.search(_text(entry))):
             # How it was paid, from the email's own words when no bank alert
             # said ("spent on your credit card", "paid via UPI"): the quote and
