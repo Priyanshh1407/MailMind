@@ -547,21 +547,7 @@ button.money-metric:hover {
 .summary-chevron { transition: transform .15s ease; }
 .money-calculation[open] .summary-chevron { transform: rotate(180deg); }
 
-/* Transactions: back link and the filters in use */
-.money-back {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  margin-bottom: 10px;
-}
-
-.money-back .link-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
+/* Transactions: the filters in use */
 .filter-chips {
   display: flex;
   flex-wrap: wrap;

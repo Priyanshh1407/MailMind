@@ -712,8 +712,9 @@ test('Money: how you paid, credit cards, a way back to the whole chart, and filt
   // A payment method opens Transactions filtered by it.
   await paid.getByRole('button',{name:/^Card: /}).click();
   await expect.poll(()=>state.ledgerQueries.some(query=>query.includes('method=card'))).toBe(true);
-  // Nothing sits beside "Overview": the filters in force are under the search row.
-  await expect(panel.locator('.money-back .filter-chips')).toHaveCount(0);
+  // One Overview button only (the section tab), and the filters in force sit under the search row.
+  await expect(panel.getByRole('button',{name:'Overview',exact:true})).toHaveCount(1);
+  await expect(panel.locator('.money-back')).toHaveCount(0);
   await expect(panel.locator('.filters-in-use')).toContainText('Paid by Card');
   await expect(panel.locator('.money-filter-bar').getByLabel('Paid by')).toHaveValue('card');
   await panel.locator('.filters-in-use').getByRole('button',{name:'Clear all'}).click();

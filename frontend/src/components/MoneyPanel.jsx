@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState, useTransition } from 'react';
-import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, IndianRupee, ListChecks, Pencil, PiggyBank, Receipt, Repeat, RotateCcw, ShieldCheck, TriangleAlert, Undo2, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, IndianRupee, ListChecks, Pencil, PiggyBank, Receipt, Repeat, RotateCcw, ShieldCheck, TriangleAlert, Undo2, X } from 'lucide-react';
 import { Surface, SectionTitle } from './ui/Surface';
 import { SourceEmailDialog } from './SourceEmailDialog';
 import { CategorySelect, InvestmentTrend, MyRules, PlanAhead, RenewalCalendar, ReviewQueue, SpendingCalendar, SubscriptionHistory, TransactionFilters } from './MoneyViews';
@@ -352,9 +352,6 @@ export function MoneyPanel({ snapshot, loading = false, query, setQuery, disable
       title='Payments from every month and investment confirmations that are in no total until you decide'>Needs your check<span className='money-count'>{reviewCount}</span></button>
   </div>;
   const entryList = (title, full) => <section className='money-entries' id='money-transactions' aria-label='Transactions'>
-    {full && <div className='money-back'>
-      <button type='button' className='link-button' onClick={() => setView('overview')}><ArrowLeft size={13} aria-hidden='true' />Overview</button>
-    </div>}
     {full && !query.ledgerAllMonths && <SpendingCalendar summary={summary} selected={day} onDay={value => setDay(previous => previous === value ? '' : value)} />}
     <h3>{title} <small>({day ? entries.length : ledger.entries?.total ?? 0}{status === 'all' ? '' : ' ' + STATUS_LABELS[status].toLowerCase()})</small></h3>
     {/* One row: which payments (All, Counted, Not counted), then search and the filters beside them. */}
