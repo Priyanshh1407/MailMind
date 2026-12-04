@@ -820,10 +820,17 @@ html {
 
 /* ── Navbar sections and one overview ───────────────────────────
    Inbox / Action Center / Usage live in the header between the brand and the
-   status/account controls. Below 1024px they move to their own full-width row. */
+   status/account controls. Below 1440px the three no longer fit on one line, so the
+   tabs move to their own full-width row and the buttons stay at the top right. */
 .dashboard-header {
   flex-wrap: wrap;
   row-gap: 10px;
+}
+
+/* Whatever wraps, the status and account buttons keep to the right edge, so their
+   popovers (which open leftwards from the button) always stay on screen. */
+.header-actions {
+  margin-left: auto;
 }
 
 .header-nav {
@@ -845,7 +852,7 @@ html {
   }
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 1439px) {
   .header-nav {
     order: 3;
     flex-basis: 100%;
@@ -877,6 +884,33 @@ html {
 @media (max-width: 680px) {
   html {
     scroll-padding-top: 12px;
+  }
+
+  /* Not sticky, but still above the page, so its popovers open over the cards. */
+  .dashboard-header {
+    position: relative;
+    z-index: 40;
+  }
+}
+
+/* Portrait phones: every section stays in sight. The tabs make a grid (three a row,
+   or two by two when there are four) instead of a strip that hides the last ones
+   off-screen. A landscape phone still fits them on one row. */
+@media (max-width: 520px) {
+  .header-nav .dashboard-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    overflow: visible;
+  }
+
+  .header-nav .dashboard-tabs:has(> button:nth-child(4):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .header-nav .dashboard-tabs button {
+    padding: 8px 4px;
+    white-space: normal;
+    text-align: center;
   }
 }
 

@@ -33,10 +33,13 @@ export function HealthPopover({ snapshot, stale }) {
   const localModel = localModelSummary(local);
   const providerName = value => value === 'disabled_local_only' ? 'Disabled' : value === 'unconfigured' ? 'Not configured' : 'Configured';
 
+  // Also the button's name: on phones and tablets its text is hidden and only the icon shows.
+  const summary = healthy ? 'Systems healthy' : stale ? 'Systems need attention' : 'Checking systems';
+
   return <div ref={container} className="health-menu-container">
-    <button className={'header-pill health-trigger ' + (healthy ? 'healthy' : '')} type="button" aria-expanded={open} aria-controls="health-popover" onClick={() => setOpen(value => !value)}>
+    <button className={'header-pill health-trigger ' + (healthy ? 'healthy' : '')} type="button" aria-label={summary} aria-expanded={open} aria-controls="health-popover" onClick={() => setOpen(value => !value)}>
       <ShieldCheck size={16} />
-      <span>{healthy ? 'Systems healthy' : stale ? 'Systems need attention' : 'Checking systems'}</span>
+      <span>{summary}</span>
       <ChevronDown size={14} className={open ? 'rotate-icon' : ''} />
     </button>
     {open && <section id="health-popover" className="health-popover" aria-label="System health details">

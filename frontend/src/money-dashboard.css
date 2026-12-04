@@ -68,6 +68,7 @@
 
 .dash-tile {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 10px;
   min-width: 0;
@@ -821,6 +822,10 @@ button.money-metric:hover {
   text-transform: uppercase;
 }
 
+.table-scroll > .money-table {
+  margin-top: 0;
+}
+
 .money-table td {
   padding: 7px 8px;
   border-bottom: 1px solid var(--line);
@@ -1068,6 +1073,10 @@ button.money-metric:hover {
   max-width: 100%;
 }
 
+@media (max-width: 680px) {
+  .money-toolbar .money-views { flex-wrap: wrap; overflow: visible; }
+}
+
 @media (max-width: 520px) {
   .money-panel .section-title { flex-wrap: wrap; }
   .money-panel .assurance-badge { white-space: normal; }
@@ -1157,6 +1166,19 @@ button.money-metric:hover {
 .invest-funds .money-amount {
   font-variant-numeric: tabular-nums;
   text-align: right;
+}
+
+/* Phones: the fund on its own line, then its working and total, so the sum is
+   never squeezed into a column one figure wide. */
+@media (max-width: 520px) {
+  .invest-funds li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+  }
+
+  .invest-fund-name {
+    grid-column: 1 / -1;
+  }
 }
 
 /* The note under the counted bar: investments have their own figure. */

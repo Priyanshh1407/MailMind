@@ -117,7 +117,7 @@ export function SubscriptionHistory({ data, onSource }) {
     {items.map(item => <details key={item.key}>
       <summary><strong>{item.merchant}</strong><span>{SUBSCRIPTION_STATUS[item.status]} · {monthlyWorking(item)} · {item.spending_category}</span></summary>
       <p className='money-rules'>{item.status_reason}</p>
-      <table className='money-table'>
+      <div className='table-scroll'><table className='money-table'>
         <thead><tr><th scope='col'>Charged on</th><th scope='col'>Amount</th><th scope='col'>Change</th><th scope='col'><span className='visually-hidden'>Proof</span></th></tr></thead>
         <tbody>{item.history.map((charge, index) => {
           const before = item.history[index - 1];
@@ -129,7 +129,7 @@ export function SubscriptionHistory({ data, onSource }) {
             <td><button type='button' className='link-button' onClick={() => onSource({ email_id: charge.email_id, evidence: '' })}>Open</button></td>
           </tr>;
         })}</tbody>
-      </table>
+      </table></div>
     </details>)}
   </section>;
 }
@@ -159,12 +159,12 @@ export function InvestmentTrend({ data }) {
       <header><h3>{monthLabel(data.month)} by fund</h3></header>
       {thisMonth.length ? <Suspense fallback={null}><Donut parts={thisMonth} total={data.invested_minor} centre='invested' label={'Invested in ' + monthLabel(data.month) + ' by fund'} /></Suspense>
         : <p className='breakdown-empty'>Nothing invested this month.</p>}
-      {data.by_folio?.length > 0 && <table className='money-table'>
+      {data.by_folio?.length > 0 && <div className='table-scroll'><table className='money-table'>
         <thead><tr><th scope='col'>Fund</th><th scope='col'>Folio</th><th scope='col'>Installments</th><th scope='col'>Amount</th></tr></thead>
         <tbody>{data.by_folio.map(row => <tr key={row.fund + row.folio + row.scheme}>
           <td>{row.fund}<small>{row.scheme}</small></td><td>{row.folio}</td><td>{row.count}</td><td>{formatMoney(row.amount_minor, 'INR')}</td>
         </tr>)}</tbody>
-      </table>}
+      </table></div>}
       <p className='money-rules'>Only proved installments are counted. This is where this month&apos;s money went, not what your investments are worth today.</p>
     </section>
   </div>;

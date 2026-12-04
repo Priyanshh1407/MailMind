@@ -1202,3 +1202,34 @@ test('an AI limit shows a calm alert with the wait and a Retry all button',async
   state.ai={state:'ok',reason:null,waiting:0,retry_in_seconds:null};
   await expect(page.getByText('AI is sorting mail again')).toBeVisible({timeout:15000});
 });
+test('every section, popover and dialog fits phones, tablets and laptops',async({page})=>{
+  test.setTimeout(240000);
+  await page.emulateMedia({reducedMotion:'reduce'});await page.setViewportSize({width:1366,height:768});await setup(page);
+  const fits=()=>page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth);
+  const onScreen=selector=>page.evaluate(selector=>{const box=document.querySelector(selector).getBoundingClientRect();return box.left>=0&&box.right<=document.documentElement.clientWidth;},selector);
+  const views=page.locator('#panel-money .money-views');
+  for(const [width,height] of [[320,568],[667,375],[768,1024],[1366,768]]){
+    const size=width+'x'+height;
+    await page.setViewportSize({width,height});await page.evaluate(()=>window.scrollTo(0,0));
+    // Every section's tab can be seen and pressed, none hidden off the edge.
+    for(const tab of await page.getByRole('tab').all()){await expect(tab).toBeInViewport({ratio:1});}
+    // Both header popovers open over the page and stay on screen (the health button also has a name when its text is hidden).
+    for(const [button,popover] of [[page.getByRole('button',{name:'Systems healthy'}),'.health-popover'],[page.getByRole('button',{name:'Account options'}),'.account-popover']]){
+      await button.click();
+      await expect.poll(()=>onScreen(popover),{message:size+' '+popover}).toBe(true);
+      const covered=await page.evaluate(selector=>{const box=document.querySelector(selector).getBoundingClientRect();const top=document.elementFromPoint(box.left+box.width/2,box.top+24);return !document.querySelector(selector).contains(top);},popover);
+      expect(covered,size+' '+popover+' is drawn over the page').toBe(false);
+      await page.keyboard.press('Escape');
+      if(await page.locator(popover).count())await button.click();
+      await expect(page.locator(popover)).toHaveCount(0);
+    }
+    for(const name of ['Inbox','Action Center','Usage','Ask','Follow-ups']){await page.getByRole('tab',{name}).click();await expect.poll(fits,{message:size+' '+name}).toBe(true);}
+    await page.getByRole('tab',{name:'Money'}).click();
+    for(const name of ['Overview','Transactions','Subscriptions','Investments','Plan ahead']){await views.getByRole('button',{name}).click();await expect.poll(fits,{message:size+' Money '+name}).toBe(true);}
+    // An opened values table scrolls inside its card instead of widening the page.
+    await views.getByRole('button',{name:'Overview'}).click();
+    const values=page.locator('#panel-money details.chart-table').first();
+    if(!await values.evaluate(node=>node.open))await values.locator('summary').click();
+    await expect.poll(fits,{message:size+' chart values'}).toBe(true);
+  }
+});
