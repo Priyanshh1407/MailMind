@@ -104,24 +104,32 @@ def minimum_due(entry):
     return None
 
 
-def _sender_domain(entry):
+def _sender_address(entry):
     from email.utils import parseaddr
-    from .email_signals import domain_of
-    return domain_of(parseaddr(entry.get('sender') or '')[1])
+    return parseaddr(entry.get('sender') or '')[1].strip().casefold()
 
 
 def can_settle(payment, statement):
     """May this payment email mark the statement's bill paid? Marking a bill
-    paid stops its reminders, so a forged "payment received" must never do it:
-    the sender must not have failed the bank's checks, and must be a bank's
-    own address or the same domain that sent the statement."""
+    paid stops its reminders, so a forged "payment received" must never do it.
+    The sender must not have failed the bank's checks, and must be a bank's own
+    address, or the statement's own organisation (its registrable domain). On a
+    public mail service (Gmail, Outlook...) anyone can have an address, so there
+    only the very address that sent the statement counts."""
     from .bank_alerts import bank_of
+    from .email_signals import domain_of
+    from .risk_analysis import FREEMAIL, registrable
     if payment.get('sender_verified') == 0 or payment.get('reason') == 'unverified_sender':
         return False
     if bank_of(payment.get('sender')):
         return True
-    domain = _sender_domain(payment)
-    return bool(domain) and domain == _sender_domain(statement)
+    paid_from, billed_from = _sender_address(payment), _sender_address(statement)
+    domain, statement_domain = domain_of(paid_from), domain_of(billed_from)
+    if not domain or not statement_domain:
+        return False
+    if domain in FREEMAIL or statement_domain in FREEMAIL:
+        return paid_from == billed_from
+    return registrable(domain) == registrable(statement_domain)
 
 
 def card_bills(entries, today, local_day):

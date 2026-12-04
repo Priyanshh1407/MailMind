@@ -165,10 +165,25 @@ class CardBillTests(unittest.TestCase):
             with self.subTest(forged=forged):
                 bill = card_bills(self.entries({**when, **forged}), date(2026, 12, 23), self.day)[0]
                 self.assertEqual(bill['status'], 'due')
-        # The statement's own domain (not a known bank) may settle it, as in a test mailbox.
-        rows = self.entries({**when, 'sender': 'Cards <pay@card-issuer.example>'})
+        # The statement's own organisation (not a known bank) may settle it.
+        rows = self.entries({**when, 'sender': 'Cards <pay@alerts.card-issuer.example>'})
         rows[0]['sender'] = 'Cards <statements@card-issuer.example>'
         self.assertEqual(card_bills(rows, date(2026, 12, 23), self.day)[0]['status'], 'paid')
+
+    def test_on_a_public_mail_service_only_the_statements_own_address_settles_it(self):
+        """CB11 (4 Dec 2026): a "payment received" from another Gmail address
+        marked the Kotak bill paid, because both were gmail.com. Anyone can
+        have a Gmail address, so there only the very same address counts."""
+        from datetime import date
+        from src.card_bills import card_bills
+        when = {'amount_minor': 845000, 'occurred_at': '2026-12-22T06:00:00.000000Z'}
+        for payer, expected in (('Someone else <another.person@gmail.com>', 'due'),
+                                ('Tester <Cards.Tester@gmail.com>', 'paid'),          # the same address, any case
+                                ('Someone <cards.tester@outlook.com>', 'due')):
+            with self.subTest(payer=payer):
+                rows = self.entries({**when, 'sender': payer})
+                rows[0]['sender'] = 'Tester <cards.tester@gmail.com>'
+                self.assertEqual(card_bills(rows, date(2026, 12, 23), self.day)[0]['status'], expected)
 
     @staticmethod
     def day(value):
