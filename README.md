@@ -109,7 +109,7 @@ MailMind runs every day on a real inbox, and that's where its hardest lessons ca
 - **Gmail sync stalled for good after a 10-day gap.** The history cursor never moved forward, and 57 emails were never saved. Now it only moves past mail that was fully handled, and it caught up in 4 cycles.
 - **Deadlines were 5 h 30 min late, and "by Friday" became Wednesday.** The AI saw UTC and got weekday arithmetic wrong. Now times are local, and MailMind works out the weekday itself.
 
-[All 63 bugs and their fixes →](docs/ENGINEERING_LOG.md)
+[All 76 bugs and their fixes →](docs/ENGINEERING_LOG.md)
 
 ## Try it in one minute
 
